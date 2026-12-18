@@ -1,0 +1,29 @@
+# Passage-based Physics sets (original experiments)
+SUBJ="PHY"
+PAS={
+"A":"""In a photoelectric effect experiment, monochromatic light of several frequencies illuminated a metal surface in vacuum. The stopping potential V₀ (the minimum reverse voltage that reduces the photocurrent to zero) was measured for each frequency. Use h = 6.6 × 10⁻³⁴ J·s, e = 1.6 × 10⁻¹⁹ C.
+
+Table 1
+Frequency (10¹⁴ Hz) | Stopping potential V₀ (V)
+6.0 | 0.48
+7.0 | 0.90
+8.0 | 1.31
+9.0 | 1.73
+
+At a fixed frequency, the experimenters doubled the light intensity and observed that the photocurrent doubled but the stopping potential did not change.""",
+"B":"""In a resonance tube experiment, a tuning fork of frequency 512 Hz is held above the open end of a vertical tube partially filled with water. The water level is lowered slowly, and the first two resonances (loud sound) are heard when the air column lengths are L₁ = 16.0 cm and L₂ = 49.0 cm. The temperature of the air is 20 °C.
+
+The experimenters then repeated the experiment on a hot day (35 °C) with the same fork.""",
+}
+Q=[
+("Photoelectric effect","4E",2,"The slope of the V₀ versus frequency graph is closest to:",["4.1 × 10⁻¹⁵ V·s","6.6 × 10⁻³⁴ V·s","1.6 × 10⁻¹⁹ V·s","0.41 V·s"],"Einstein's equation gives eV₀ = hf − φ, so V₀ = (h/e)f − φ/e. The slope is h/e = 6.6 × 10⁻³⁴/1.6 × 10⁻¹⁹ = 4.1 × 10⁻¹⁵ V·s. Check from the data: (1.73 − 0.48)/(3.0 × 10¹⁴) = 4.2 × 10⁻¹⁵.",["Slope = h/e.","6.6 × 10⁻³⁴ is h in J·s.","1.6 × 10⁻¹⁹ is e in coulombs.","This value is not the slope in V·s."],"A"),
+("Photoelectric effect","4E",2,"What is the approximate work function of the metal?",["2.0 eV","0.5 eV","4.0 eV","1.0 eV"],"Extrapolating to V₀ = 0 gives a threshold frequency of about 4.8 × 10¹⁴ Hz, so φ = hf₀ ≈ (4.14 × 10⁻¹⁵ eV·s)(4.8 × 10¹⁴ Hz) ≈ 2.0 eV.",["φ = hf₀ at threshold.","0.5 eV is the stopping potential at the lowest frequency.","4.0 eV is double the threshold energy.","1.0 eV is half the value."],"A"),
+("Photoelectric effect","4E",2,"Doubling the light intensity at a fixed frequency doubled the photocurrent but did not change V₀. This shows that:",["Intensity changes the number of photons but not the energy of each photon","Intensity changes the energy of each photon","Photons are not involved","The work function changes"],"Each photon carries energy hf, fixed by frequency. More intensity means more photons per second, so more ejected electrons but the same maximum kinetic energy.",["Photon number versus photon energy.","Photon energy depends on frequency only.","The photon model explains the data.","The work function is a property of the metal."],"A"),
+("Photoelectric effect","4E",2,"Light with a frequency of 4.0 × 10¹⁴ Hz is incident on the metal. What is observed?",["No photoelectrons are emitted, no matter how intense the light","Photoelectrons with 0.5 eV maximum kinetic energy","Photoelectrons are emitted only at high intensity","Photoelectrons with 2 eV maximum kinetic energy"],"The photon energy is hf ≈ 1.7 eV, below the work function of about 2.0 eV, so no electrons are ejected.",["Below threshold frequency, intensity cannot compensate.","The photon energy is less than φ.","Intensity does not substitute for photon energy.","2 eV would require photons above threshold."],"A"),
+("Photoelectric effect","4E",3,"For light with a frequency of 9.0 × 10¹⁴ Hz, what is the maximum kinetic energy of the emitted electrons?",["1.7 eV","3.7 eV","2.0 eV","5.7 eV"],"KEmax = eV₀ = 1.73 eV at that frequency (equivalently hf − φ = 3.7 − 2.0 eV).",["The stopping potential in volts gives KEmax in eV.","3.7 eV is the photon energy.","2.0 eV is the work function.","5.7 eV adds instead of subtracts."],"A"),
+("Standing waves","4D",2,"What is the wavelength of the sound in the tube?",["66 cm","33 cm","16.5 cm","132 cm"],"Successive resonances in a tube closed at one end are separated by λ/2. L₂ − L₁ = 33.0 cm, so λ = 66 cm.",["The spacing is half a wavelength.","33 cm is λ/2.","16.5 cm is λ/4.","132 cm doubles λ."],"B"),
+("Standing waves","4D",2,"The speed of sound calculated from the data is approximately:",["340 m/s","170 m/s","680 m/s","34 m/s"],"v = fλ = 512 Hz × 0.66 m = 338 m/s, close to the accepted value at 20 °C (343 m/s).",["Multiply frequency by wavelength.","170 m/s uses λ/2.","680 m/s doubles the wavelength.","34 m/s is a factor of 10 too small."],"B"),
+("Standing waves","4D",2,"At the first resonance, the air column of length L₁ = 16.0 cm contains:",["A node at the water surface and an antinode near the open end","An antinode at the water surface and a node at the open end","Nodes at both ends","Antinodes at both ends"],"The water surface is a rigid boundary (displacement node), while the open end is nearly an antinode.",["Displacement node at the closed end, antinode at the open end.","This reverses the boundary conditions.","Only a node occurs at the closed end.","An antinode cannot be at a rigid boundary."],"B"),
+("Standing waves","4D",2,"Where would the third resonance be heard?",["About 82 cm","About 115 cm","About 66 cm","About 98 cm"],"Resonances occur every λ/2 = 33 cm: 16, 49, 82 cm.",["Add another 33 cm to 49 cm.","115 cm would be the fourth resonance.","66 cm is λ.","98 cm is not a multiple."],"B"),
+("Standing waves","4D",2,"On the hot day, the same fork produces its first resonance at a column length that is:",["Longer than 16.0 cm, because the speed of sound is higher","Shorter than 16.0 cm, because the frequency increases","The same, because the frequency is fixed","Shorter than 16.0 cm, because the wavelength decreases"],"The frequency is set by the fork, so λ = v/f increases when v increases with temperature. The resonance lengths (λ/4, 3λ/4) increase.",["Higher v at the same f gives a longer λ.","The fork's frequency does not change.","The resonance length depends on λ, which changes.","The wavelength increases with temperature."],"B"),
+]
