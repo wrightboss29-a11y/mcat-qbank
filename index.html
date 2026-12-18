@@ -1408,11 +1408,12 @@ const next=()=>go(1);
 /* ---------- section simulation: exam-style, answers graded only at the end ---------- */
 const SIM={CP:[59,95],BB:[59,95],PS:[59,95],CARS:[53,90]}; // questions, minutes (real exam length; scaled down when the bank is smaller)
 const simPool=sec=>bank().filter(q=>q.section===sec&&!q.card);
-function startSim(sec){
+function startSim(sec,full){
+  if(!full)ui.full=null;
   const [N,mins]=SIM[sec],pool=simPool(sec);
   if(pool.length<8){ui.msg='A simulation needs at least 8 '+SEC[sec]+' questions. Add more in Bank.';return render()}
   const ids=groupPassages(pickSets(pool,N).map(q=>q.id)),m=Math.max(1,Math.round(mins*ids.length/N));
-  ui.quiz={sim:true,timed:true,title:SEC[sec]+' simulation',ids,i:0,deadline:Date.now()+m*6e4,mins:m,t0:Date.now(),picks:{},flags:{},spent:{},orders:{},struck:{},re:{},res:[],review:false,sure:false,picked:null,done:false,ms:0};
+  ui.quiz={sim:true,sec,timed:true,title:SEC[sec]+' simulation',ids,i:0,deadline:Date.now()+m*6e4,mins:m,t0:Date.now(),picks:{},flags:{},spent:{},orders:{},struck:{},re:{},res:[],review:false,sure:false,picked:null,done:false,ms:0};
   render();window.scrollTo(0,0);
 }
 function simGo(i){const Q=ui.quiz;if(Q.i<Q.ids.length)Q.spent[Q.ids[Q.i]]=(Q.spent[Q.ids[Q.i]]||0)+Date.now()-Q.t0;Q.t0=Date.now();Q.i=i;Q.review=false;Q.sure=false;render();window.scrollTo(0,0)}
@@ -1420,7 +1421,18 @@ function simFinish(){
   const Q=ui.quiz;if(!Q||!Q.sim||Q.i>=Q.ids.length)return;
   Q.spent[Q.ids[Q.i]]=(Q.spent[Q.ids[Q.i]]||0)+Date.now()-Q.t0;
   Q.ids.forEach(id=>{const q=byId(id),pk=Q.picks[id],ok=pk===q.answer,ms=Q.spent[id]||0;grade(q,ok,ms,null);Q.res.push({id,ok,picked:pk,ms,un:pk==null,re:false,conf:null})});
+  if(ui.full)ui.full.res.push({sec:Q.sec,ok:Q.res.filter(x=>x.ok).length,n:Q.ids.length});
   Q.i=Q.ids.length;Q.review=false;render();window.scrollTo(0,0);
+}
+// Full-length exam: the four sections in real exam order. The scaled score is a rough linear estimate, not the AAMC's conversion.
+const FULL=['CP','CARS','BB','PS'],est=(ok,n)=>Math.round(118+14*ok/Math.max(1,n));
+function startFull(){ui.full={res:[]};startSim(FULL[0],true)}
+function fullBlock(){
+  const F=ui.full;if(!F)return null;const k=F.res.length,done=k>=FULL.length;
+  return h('div',{class:'card','data-full':1},h('h2',{},done?'Full-length exam complete':'Full-length exam: section '+k+' of 4 done'),
+    h('table',{},F.res.map(r=>h('tr',{},h('td',{},SEC[r.sec]),h('td',{},r.ok+' / '+r.n),h('td',{},'≈ '+est(r.ok,r.n))))),
+    done?h('p',{class:'msg'},'Rough total ≈ '+F.res.reduce((t,r)=>t+est(r.ok,r.n),0)+' (118–132 per section). This is an estimate from percent correct, not the official AAMC scale; use it for trends only.')
+    :h('div',{},h('p',{class:'muted'},'Take your break (the real exam allows 10 minutes), then start '+SEC[FULL[k]]+'.'),h('button',{class:'primary',onclick:()=>startSim(FULL[k],true)},'Start '+SEC[FULL[k]])));
 }
 function simView(){
   const Q=ui.quiz,n=Q.ids.length,q=byId(Q.ids[Q.i]),id=q.id,o=order(Q,q),left=()=>Math.ceil((Q.deadline-Date.now())/1000);
@@ -1720,9 +1732,20 @@ function practiceView(){
     h('h2',{},'Section simulation'),
     h('p',{class:'muted'},'Exam conditions: one timer, move freely, flag and review, nothing graded until you finish. Keys: 1–4 pick, arrows move, F flags. Real length is 59 questions in 95 minutes (CARS 53 in 90); with fewer questions in your bank it scales down.'),
     ui.msg&&h('p',{class:'msg',role:'status'},ui.msg),
+    sheetBlock2(),
+    h('div',{class:'row'},h('button',{class:'primary',onclick:startFull},'Full-length exam (all 4 sections, about 6 hours)')),
     h('div',{class:'row'},Object.keys(SIM).map(k=>{const n=Math.min(SIM[k][0],simPool(k).length);return h('button',{onclick:()=>startSim(k)},SEC[k]+' ('+n+' q, '+Math.max(1,Math.round(SIM[k][1]*n/SIM[k][0]))+' min)')})));
 }
 
+// Quick reference. The real exam gives you only a periodic table, so practice without it before test day.
+const SHEET=[['Mechanics','v = v₀ + at · x = v₀t + ½at² · v² = v₀² + 2ax · F = ma · f = μN · W = Fd cosθ · KE = ½mv² · U = mgh · P = W/t · p = mv · Δp = FΔt · a = v²/r · τ = rF sinθ · U = ½kx² · T = 2π√(m/k) · T = 2π√(L/g)'],
+['Fluids and heat','P = P₀ + ρgh · A₁v₁ = A₂v₂ · P + ½ρv² + ρgh = constant · F_b = ρVg · Q = mcΔT · Q = mL · ΔU = Q − W · efficiency = 1 − T_c/T_h · PV = nRT · KE avg = (3/2)k_BT'],
+['Electricity and magnetism','F = kq₁q₂/r² · E = kq/r² · V = kq/r · V = IR · P = IV · R = ρL/A · C = εA/d · U = ½CV² · τ = RC · F = qvB sinθ · r = mv/(qB) · ε = −ΔΦ/Δt'],
+['Waves and light','v = fλ · β = 10 log(I/I₀) · f′ = f(v ± v_d)/(v ∓ v_s) · n = c/v · n₁sinθ₁ = n₂sinθ₂ · 1/f = 1/o + 1/i · m = −i/o · f = R/2 · E = hf · KE_max = hf − φ'],
+['General chemistry','pH = −log[H⁺] · pH = pKa + log([A⁻]/[HA]) · K_w = 10⁻¹⁴ · ΔG = ΔH − TΔS · ΔG° = −RT ln K = −nFE° · E = E° − (0.0592/n) log Q · A = εlc · t½ = 0.693/k (first order) · k = Ae^(−Ea/RT) · ΔT = i·K·m · π = iMRT · M₁V₁ = M₂V₂'],
+['Biology and biochemistry','v = Vmax[S]/(Km + [S]) · p² + 2pq + q² = 1 · E_ion = (61.5 mV/z) log([out]/[in]) at 37 °C · GFR = U·V/P · pI = average of the two pKa values around the neutral form'],
+['Constants','R = 8.31 J/(mol·K) = 0.0821 L·atm/(mol·K) · F = 96,485 C/mol · N_A = 6.02 × 10²³ · h = 6.63 × 10⁻³⁴ J·s · c = 3.0 × 10⁸ m/s · e = 1.60 × 10⁻¹⁹ C · k = 8.99 × 10⁹ N·m²/C² · g = 9.8 m/s² (10 for estimates)']];
+const sheetBlock2=()=>h('details',{},h('summary',{},'Equation and constant sheet'),SHEET.map(([t,x])=>h('p',{class:'muted'},h('b',{},t+': '),x)));
 let lastIn=Date.now(),tTick=0;
 ['pointerdown','keydown','scroll','touchstart'].forEach(e=>addEventListener(e,()=>lastIn=Date.now(),{passive:true}));
 setInterval(()=>{if(document.visibilityState!=='visible'||Date.now()-lastIn>12e4)return;
@@ -2115,6 +2138,7 @@ function summary(){
   return h('div',{class:'card'},
     h('h2',{},Q.title+' complete'),h('div',{class:'tiles'},tile(r+' / '+(Q.timed?Q.ids.length:F.length),'Correct first time'),tile(fmt(Math.round(Q.res.reduce((t,x)=>t+x.ms,0)/Math.max(1,Q.res.length)/1000)),'Average time (target '+fmt(TARGET_S)+')'),Q.res.some(x=>x.re)&&tile(back,'Recovered after a miss'),Q.sim&&tile(Math.round(100*r/Q.ids.length)+'%','Score ('+(Q.ids.length-Q.res.filter(x=>x.un).length)+' answered, '+Q.mins+' min allowed)')),
     Q.timed?Q.res.map(x=>{const q=byId(x.id);return h('div',{class:'item'},h('div',{},h('span',{class:'verdict '+(x.ok?'good':'bad')},x.ok?'Correct':x.un?'Unanswered':'Incorrect'),h('p',{},q.q),h('p',{class:'muted'},'Answer: '+q.choices[q.answer]),h('p',{class:'why'},q.why)))}):F.filter(x=>!x.ok).length?[h('h2',{},'Missed (they return tomorrow)'),F.filter(x=>!x.ok).map(x=>h('div',{class:'item'},h('p',{},byId(x.id).q)))]:h('p',{},'No misses.'),
+    Q.sim&&fullBlock(),
     (m=>m.length>0&&h('button',{onclick:()=>startQuiz(m,'Retry missed')},'Retry missed ('+m.length+')'))([...new Set(F.filter(x=>!x.ok).map(x=>x.id))].filter(byId)),
     h('button',{class:'primary',onclick:()=>{ui.quiz=null;ui.tab='today';render()}},'Back to Today'));
 }
