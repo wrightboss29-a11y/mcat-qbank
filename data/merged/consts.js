@@ -1,0 +1,41 @@
+const CARS5=`When the cleaning of a famous ceiling fresco was finished late in the twentieth century, visitors who had known the work for decades complained that its colors now looked garish, almost cheap. The restorers replied that the somber browns the public loved were not the painter’s at all but the residue of candle smoke, glue applied by earlier restorers, and centuries of grime. On this account, the shock was only the shock of seeing the work as it was made.
+
+The restorers’ argument is persuasive as far as it goes, but it rests on an assumption worth examining: that a painting’s true identity is fixed at the moment the artist sets down the brush. Paintings, however, are physical objects that live in time. Varnish yellows, pigments shift, and the eyes of viewers are themselves shaped by what earlier generations saw. A nineteenth-century collector who praised the “golden tone” of an old master was praising something real, even if the painter never intended it. To strip that tone away is not to recover an original but to choose one moment in the object’s history over all the others.
+
+Nor can restorers know with certainty what that first moment looked like. Some painters added thin final glazes that are chemically similar to later varnish, and a solvent strong enough to remove the one can remove the other. The confident language of “revealing” an original therefore hides a judgment call, and sometimes an irreversible one.
+
+None of this means that dirt should be left where it is. Grime can damage pigment, and a painting that cannot be seen serves no one. The point is rather that restoration is closer to interpretation than to discovery. A restorer who admits as much is more likely to proceed slowly, to test small areas first, and to leave a record that later experts can question. The worst restorations of the past were not the work of careless people but of confident ones.`;
+const CARS6=`For most of the twentieth century, a nation’s progress was summarized by a single figure: the total value of the goods and services it produced. The figure was never meant to carry so much weight. Its architects warned that it measured activity, not welfare, and that a country could raise it by cutting down its forests or by spending more on prisons. Yet a single number has a power that a list of qualifications lacks. It can be printed in a headline, compared across years, and used to rank one government against another.
+
+In recent decades, economists and statisticians have proposed alternatives. Some combine measures of health, education, and income into a composite index. Others survey citizens directly, asking how satisfied they are with their lives. The survey approach has an obvious appeal: if the purpose of policy is to make people’s lives go better, why not ask them whether it has?
+
+The difficulty is that answers to such questions are less stable than they appear. People asked about their life satisfaction on a sunny day report higher scores than people asked on a rainy one. The order of questions matters too: asking about a person’s romantic life just before asking about overall satisfaction makes the earlier answer loom large. Defenders of the method reply that such effects wash out over large samples and that the same objections could be raised against any measurement of human beings. They are partly right. But a measure meant to guide policy must do more than average out noise; it must respond to the things policy can change. Weather cannot be legislated.
+
+The lesson is not that the old figure should be restored to its throne, nor that people’s reports of their own lives are worthless. It is that no single number can stand in for a judgment about how a society is doing. The attraction of any index, old or new, lies in the hope that it will spare us the labor of argument. That hope is the one thing every index should disappoint.`;
+const CARS7=`The word amateur once carried no hint of insult. It comes from the Latin for “lover,” and it named someone who pursued an activity for its own sake rather than for pay. The gentleman naturalists of earlier centuries, who ground their own lenses and kept notebooks of beetles, were amateurs in this sense, and much of what we now call natural history rests on their unpaid labor. Only later, as the professions organized themselves around credentials and salaries, did the word come to mean someone who does a thing badly.
+
+The shift is understandable. A surgeon who treated her work as a hobby would be alarming, and in fields where error is costly we are right to demand training, licensing, and accountability. But something has been lost in extending this attitude to every human activity. When we assume that only the paid and certified can do a thing well, we discourage the many people who might do it simply because they find it absorbing. A city with a thousand amateur choirs is musically richer than one with a single excellent orchestra and a silent public.
+
+There is also a kind of knowledge the amateur is better placed to gain. A professional must produce results on schedule and within the boundaries of a discipline. The amateur answers to no one and can follow a question wherever it leads, even into territory no department claims. Many discoveries have come from such wandering, though it would be a mistake to romanticize it: far more amateur projects end in nothing at all.
+
+What the amateur offers, finally, is not a rival to expertise but a different relationship to an activity. The professional asks whether the work is good enough; the amateur asks whether it is worth doing. Both questions matter, and a culture that forgets the second will eventually find the first harder to answer.`;
+const SCI7=`Researchers recruited 160 adult daily smokers. Half were randomly assigned to write for ten minutes about the personal value most important to them (self-affirmation group). The other half wrote about a value they rated as unimportant (control group). All participants then read the same strongly worded, evidence-based message about the health risks of smoking.
+
+Immediately afterward, participants rated how personally at risk they felt (1 = not at all, 7 = extremely) and how strongly they intended to quit within six months (1 to 7). One month later, participants reported by phone how many cigarettes they smoked per day.
+
+Table 1 Mean outcomes by group
+Group | Perceived risk | Intention to quit | Change in cigarettes per day at one month
+Self-affirmation | 5.4 | 4.9 | –3.1
+Control | 4.6 | 4.1 | –1.2
+
+The difference between groups was largest among participants who smoked more than 20 cigarettes per day. The researchers proposed that a threatening health message normally triggers defensive processing, in which people discount evidence that threatens their sense of being a competent, good person, and that affirming an unrelated value reduces this defensiveness.`;
+const SCI8=`A rare disorder of muscle metabolism was traced through several families. In every family studied, affected individuals were almost all males, and every affected male had parents who were both unaffected. No affected father ever passed the disorder to a son, but all daughters of affected fathers who later had children had about half of their sons affected.
+
+In a survey of a large population in Hardy–Weinberg equilibrium for this gene, 40 of every 10,000 males were affected. Genetic testing found that the disease allele is a loss-of-function variant in a gene that encodes a glycolytic enzyme expressed in skeletal muscle.`;
+const SCI9=`A student is given 2.0 g of a mixture of three compounds dissolved in 50 mL of diethyl ether (density 0.71 g/mL): benzoic acid (pKa 4.2), 4-chloroaniline (pKa of its conjugate acid ≈ 4.0), and naphthalene, a neutral hydrocarbon.
+
+Step 1: The ether solution is shaken in a separatory funnel with 25 mL of 1 M HCl, and the two layers are separated.
+Step 2: The ether layer is shaken with 25 mL of saturated aqueous NaHCO₃, and the layers are separated again.
+Step 3: The remaining ether layer is dried and evaporated, leaving a white solid.
+
+Each recovered compound is checked by thin-layer chromatography on silica gel, developed with 9:1 hexane:ethyl acetate.`;
