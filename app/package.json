@@ -1,0 +1,32 @@
+{
+ "name": "mcat-qbank",
+ "version": "1.0.0",
+ "description": "MCAT question bank with spaced repetition",
+ "main": "main.js",
+ "author": "MCAT QBank",
+ "license": "MIT",
+ "scripts": {
+  "start": "electron .",
+  "dist": "cp ../index.html index.html && electron-builder --mac zip --arm64 --x64 --publish never"
+ },
+ "build": {
+  "appId": "local.mcat.qbank",
+  "productName": "MCAT QBank",
+  "files": [
+   "main.js",
+   "preload.js",
+   "index.html"
+  ],
+  "mac": {
+   "target": [
+    "zip"
+   ],
+   "category": "public.app-category.education",
+   "identity": null
+  }
+ },
+ "devDependencies": {
+  "electron": "^33.0.0",
+  "electron-builder": "^25.0.0"
+ }
+}

@@ -1,0 +1,11 @@
+const {chromium}=require('playwright');
+(async()=>{const b=await chromium.launch();const p=await b.newPage();const errs=[];p.on('pageerror',e=>errs.push(String(e)));
+await p.goto('file:///home/user/mcat-qbank/index.html');
+await p.click('role=tab[name="Plan"]');
+await p.selectOption('#foc0','1A');await p.selectOption('#foc1','4C');
+const sel=await p.evaluate(()=>S.focus.join());
+const share=await p.evaluate(()=>{let t=0,n=0;for(let i=0;i<30;i++){const q=todayQueue();q.forEach(id=>{n++;if(S.focus.includes(catOf(byId(id))))t++})}return [t/n,todayQueue().length]});
+await p.selectOption('#foc1','');await p.selectOption('#foc0','');
+const none=await p.evaluate(()=>S.focus.length);
+const bad=await p.evaluate(()=>load({focus:['zz','1A','4C','5A']}).focus.join());
+console.log(JSON.stringify({sel,share,none,bad,errs}));await b.close()})();

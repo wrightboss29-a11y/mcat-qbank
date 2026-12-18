@@ -1,0 +1,18 @@
+const {chromium}=require('playwright');
+(async()=>{const b=await chromium.launch();const p=await b.newPage();const errs=[];p.on('pageerror',e=>errs.push(String(e)));
+await p.goto('file:///home/user/mcat-qbank/index.html');
+const pace=await p.textContent('.row .muted:last-child');
+await p.selectOption('#pd','5');
+const left=await p.evaluate(()=>todayQueue().length);
+await p.evaluate(()=>{S.custom.push({id:'cX1',section:'BB',topic:'T',passage:'',q:'Delete me?',choices:['a','b'],answer:0,why:''});save()});
+await p.click('role=tab[name^="Practice"]');
+await p.fill('#pk','delete me');await p.press('#pk','Enter');
+const match=await p.textContent('.card p.muted');
+await p.click('text=Start practice');
+await p.keyboard.press('g');await p.keyboard.press('1');await p.keyboard.press('Enter');
+const g=await p.evaluate(()=>[ans('cX1')?.stage,ans('cX1')?.right,document.querySelector('.verdict').textContent]);
+await p.click('text=Delete question');
+const del=await p.evaluate(()=>[S.custom.length,!!ans('cX1'),document.body.innerText.includes('complete')]);
+await p.click('text=Back to Today');
+const streak=await p.evaluate(()=>streak());
+console.log(JSON.stringify({pace,left,match,g,del,streak,errs}));await b.close()})();

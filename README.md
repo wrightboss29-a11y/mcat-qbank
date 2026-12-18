@@ -1,1 +1,27 @@
-# mcat-qbank
+# MCAT QBank
+
+A single-file (vanilla JS) MCAT question bank with spaced repetition, built to run in a browser or as a Mac app.
+All questions are original; none are copied from UWorld, AAMC, Kaplan, Blueprint or any other publisher.
+
+## What it does
+- Questions organised by **subject** (Biology, Biochemistry, General Chemistry, Organic Chemistry, Physics, Psychology, Sociology, CARS), by MCAT section, by AAMC content category and by difficulty.
+- Explanations for **every answer choice** on most questions, plus a short summary of the key reasoning.
+- Confidence-aware spaced repetition, relearning, undo, saved-for-later, notes, error causes.
+- Section simulations (59 questions / 95 min, CARS 53 / 90 min) with flag-and-review, timed blocks, passage sets.
+- Stats with history, retention, time tracking and per-subject, per-section and per-category breakdowns.
+- Study plan, CARS daily log, Anki cloze export, weak-area focus, final-week mode.
+- Import your own banks (CSV, TSV, JSON) and optional local AI (Ollama, LM Studio or Magnitude) that can write extra questions.
+
+## Layout
+- `index.html` — the whole app.
+- `data/*.py` — authoring sources for the question sets (`oc.py`, `genchem.py`, `bc.py`, `biology.py`, `phy.py`, `psy.py`, `soc.py`, `cars2.py`, …) and the `inject*.py` scripts that wrote them into `index.html`.
+- `app/` — Electron wrapper for the Mac app (`npm install && npm run dist` inside `app/`).
+- `tests/` — Playwright scripts, run with `node tests/<name>.js` (each prints JSON and `errs:[]` when clean).
+
+## Question format
+`{id, section, subj, topic, cat, lvl, passage?, q, choices[4], answer, why, ex[4]}` where `subj` is one of `BIO BC GC OC PHY PSY SOC CARS`, `lvl` is 1–3, `cat` is an AAMC category such as `1A`, and `ex[i]` explains choice `i`.
+
+## Sources and licensing notes
+Questions are written from general subject knowledge organised by the public AAMC *What's on the MCAT Exam* outline.
+OpenStax textbooks (CC BY-NC-SA 4.0) and Khan Academy (CC BY-NC-SA) are good free references for checking facts; nothing is copied from them.
+Keep this project non-commercial and do not add copyrighted question text.

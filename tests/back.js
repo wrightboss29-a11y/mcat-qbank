@@ -1,0 +1,12 @@
+const {chromium}=require('playwright');
+(async()=>{const b=await chromium.launch();const p=await b.newPage();const errs=[];p.on('pageerror',e=>errs.push(String(e)));
+await p.goto('file:///home/user/mcat-qbank/index.html');await p.click('text=Start today');
+await p.keyboard.press('1');await p.keyboard.press('s');await p.keyboard.press('Enter');await p.keyboard.press('Enter');
+await p.keyboard.press('2');await p.keyboard.press('s');await p.keyboard.press('Enter');
+await p.click('text=← Back');
+const back=await p.evaluate(()=>[ui.quiz.i,ui.quiz.done,ui.quiz.res.length,!!document.querySelector('.verdict')]);
+await p.click('text=Next question');
+const fwd=await p.evaluate(()=>[ui.quiz.i,ui.quiz.done,ui.quiz.res.length]);
+await p.keyboard.press('Enter');
+const fresh=await p.evaluate(()=>[ui.quiz.i,ui.quiz.done,Object.keys(S.answers).length]);
+console.log(JSON.stringify({back,fwd,fresh,errs}));await b.close()})();
