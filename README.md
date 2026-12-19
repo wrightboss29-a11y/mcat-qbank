@@ -14,11 +14,18 @@ All questions are original; none are copied from UWorld, AAMC, Kaplan, Blueprint
 - Study plan, CARS daily log, Anki cloze export, weak-area focus, final-week mode.
 - Import your own banks (CSV, TSV, JSON) and optional local AI (Ollama, LM Studio or Magnitude) that can write extra questions.
 
+## Saving and recovery
+- Every answer is written to the device immediately; the page also saves when the window hides or closes, every 30 seconds, and on Cmd/Ctrl+S. The footer shows when it last saved.
+- An unfinished session (practice, timed block, simulation, or the break between full-length sections) is snapshotted and offered as **Resume** on Today after a close or crash. Timers pause while the app is closed.
+- Two rolling automatic backups are kept in the page's storage (Bank tab: restore, copy, or download a file).
+- Mac app: a second copy of progress is written by the main process (`progress.json`, restored on launch if newer), a daily file in `backups/` (14 kept), and **File → Export / Import backup**, which saves your current progress first. Window size is remembered and only one copy of the app can run.
+- A damaged save is kept aside (`mcatqb_corrupt`) instead of being overwritten.
+
 ## Layout
 - `index.html` — the whole app.
 - `data/*.py` — authoring sources for the question sets (`oc.py`, `genchem.py`, `bc.py`, `biology.py`, `phy.py`, `psy.py`, `soc.py`, `cars2.py`, and round 6: `bio2/3.py`, `bc2/3.py`, `genchem2/3.py`, `oc2/3.py`, `phy2/3.py`, `*p.py` (passage sets), `cars3/4.py`, …) and the `inject*.py` scripts (`python3 data/inject6.py <module> …`) that wrote them into `index.html`.
 - `app/` — Electron wrapper for the Mac app (`npm install && npm run dist` inside `app/`).
-- `tests/` — Playwright scripts, run with `node tests/<name>.js` (each prints JSON and `errs:[]` when clean).
+- `tests/` — Playwright scripts, run with `node tests/<name>.js` (each prints JSON and `errs:[]` when clean). `stress.js` (large state, rapid input, bulk and hostile imports), `layout.js` (no overflow from 320 px up) and `autosave.js` (resume, corruption, storage full) exit non-zero on failure. The Mac-app checks run under Electron: `xvfb-run -a node tests/electron.js` and `tests/electron_crash.js`.
 
 ## Question format
 `{id, section, subj, topic, cat, lvl, passage?, q, choices[4], answer, why, ex[4]}` where `subj` is one of `BIO BC GC OC PHY PSY SOC CARS`, `lvl` is 1–3, `cat` is an AAMC category such as `1A`, and `ex[i]` explains choice `i`.
