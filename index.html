@@ -29,6 +29,9 @@ h1,h2,h3,p{margin:0;text-wrap:balance} h1{font:600 24px/1.2 var(--serif)} h2{fon
 input,select,textarea,button{font:inherit;color:inherit}
 input,select,textarea{background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:8px 10px}
 textarea{width:100%;resize:vertical}
+select,input:not([type=checkbox]):not([type=radio]){max-width:100%;min-width:0;text-overflow:ellipsis}
+label{max-width:100%}
+p,.muted,.why,.stem{overflow-wrap:anywhere}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 button{cursor:pointer;border:1px solid var(--line);background:var(--surface);border-radius:6px;padding:8px 14px}
 button:hover{border-color:var(--accent)}
@@ -1307,18 +1310,71 @@ const ans=id=>S.answers[id];
 const typing=()=>/INPUT|TEXTAREA/.test(document.activeElement?.tagName);
 
 /* ---------- persistence: device always, account when the page has db ---------- */
-function save(){
+function save(now){
   S.ts=Date.now();
-  try{localStorage.setItem('mcatqb',JSON.stringify(S));lsOk=true}catch{lsOk=false}
-  if(!dbDoc)return;
+  const j=JSON.stringify(S);
+  try{localStorage.setItem('mcatqb',j);lsOk=true;lastSave=S.ts}
+  catch{ // storage full: drop the rolling copies (they are only a convenience) and try once more
+    try{localStorage.removeItem(BAK);localStorage.setItem('mcatqb',j);lsOk=true;lastSave=S.ts}catch{lsOk=false}}
+  if(window.mcatApp){clearTimeout(pT);pT=setTimeout(pushMain,800)}
+  if(!dbDoc)return paintSync();
   clearTimeout(dbT);
-  dbT=setTimeout(async()=>{try{await dbDoc.set({ts:S.ts,json:JSON.stringify(S)});sync='account'}catch{sync='device'}paintSync()},1500);
+  const push=async()=>{try{await dbDoc.set({ts:S.ts,json:j});sync='account'}catch{sync='device'}paintSync()};
+  if(now)push();else dbT=setTimeout(push,1500);
+  paintSync();
 }
-const syncText=()=>sync==='account'?'Progress is saved to your account.':lsOk?'Progress is saved on this device only.':'Progress is not being saved. Copy a backup from the Bank tab before you leave.';
+const clock=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
+const syncText=()=>(sync==='account'?'Progress is saved to your account.':lsOk?'Progress is saved on this device only.':'Progress is not being saved. Copy a backup from the Bank tab before you leave.')+(lsOk&&lastSave?' Last saved '+clock(lastSave)+'.':'');
+/* ---------- autosave: every answer is written at once; these add a flush when the window hides or closes,
+   a snapshot of an unfinished session so it can be resumed, and rolling daily backups (also a file in the Mac app) ---------- */
+const QKEY='mcatqb_quiz',FKEY='mcatqb_full',BAK='mcatqb_bak';
+let qStr=null,fStr=null,pT,pendingQ=null,pendingF=null,lastBak=0,lastSave=0;
+function snapQuiz(){
+  try{const Q=ui.quiz;
+    if(Q&&Q.i<Q.ids.length){pendingQ=null;qStr=JSON.stringify({v:1,left:Q.deadline?Math.max(0,Q.deadline-Date.now()):0,Q})}else if(!pendingQ)qStr=null;
+    if(ui.full)fStr=JSON.stringify(ui.full);else if(!pendingF)fStr=null;
+    for(const[k,v]of[[QKEY,qStr],[FKEY,fStr]])v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch{}
+  if(window.mcatApp){clearTimeout(pT);pT=setTimeout(pushMain,800)}
+}
+// The Mac app also keeps its own copy of the progress file, written by the main process, because the browser engine
+// writes localStorage to disk lazily and a force-quit or crash could lose the last seconds.
+function pushMain(){try{mcatApp.persist({s:JSON.stringify(S),q:qStr,f:fStr})}catch{}}
+const autoBaks=()=>{try{const b=JSON.parse(localStorage.getItem(BAK)||'[]');return Array.isArray(b)?b.filter(x=>x&&typeof x.json==='string'):[]}catch{return[]}};
+function dailyBackup(force){
+  if(!Object.keys(S.answers).length||(!force&&Date.now()-lastBak<6e5))return;
+  lastBak=Date.now();const j=JSON.stringify(S),d=iso();
+  try{const b=autoBaks();if(b[0]&&b[0].d===d)b[0]={d,n:Object.keys(S.answers).length,json:j};else b.unshift({d,n:Object.keys(S.answers).length,json:j});localStorage.setItem(BAK,JSON.stringify(b.slice(0,2)))}catch{}
+  if(window.mcatApp)try{mcatApp.backup(j)}catch{}
+}
+function flush(){save(true);snapQuiz();dailyBackup(true);if(window.mcatApp)pushMain();return JSON.stringify(S)}
+window.__flush=flush;
+addEventListener('pagehide',flush);
+addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
+// Another window wrote newer progress: take it, so this window cannot overwrite it later.
+addEventListener('storage',e=>{if(e.key!=='mcatqb'||!e.newValue)return;try{const n=JSON.parse(e.newValue);if((n.ts||0)>(S.ts||0)){S=load(n);if(!typing()&&!ui.quiz)render()}}catch{}});
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();flush();ui.msg='Saved.';paintMsg&&paintMsg()}});
+function resumeQ(){const p=pendingQ;if(!p)return;pendingQ=null;ui.quiz=p.Q;if(pendingF&&p.Q.sim&&p.Q.sec===FULL[pendingF.res.length]){ui.full=pendingF;pendingF=null}if(p.Q.deadline)p.Q.deadline=Date.now()+p.left;p.Q.t0=Date.now();render()}
+function dropQ(){pendingQ=null;try{localStorage.removeItem(QKEY)}catch{}render()}
+function nextFull(){const f=pendingF;pendingF=null;ui.full=f;startSim(FULL[f.res.length],true)}
+function dropFull(){pendingF=null;ui.full=null;render()}
+function downloadBackup(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='mcat-qbank-backup-'+iso()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 function paintSync(){const e=$('#sync');if(e)e.textContent=syncText()}
 const timeout=ms=>new Promise((_,r)=>setTimeout(r,ms));
 async function init(){
-  try{const l=JSON.parse(localStorage.getItem('mcatqb')||'null');if(l)S=load(l)}catch{}
+  if(window.mcatApp)try{const m=await Promise.race([mcatApp.load(),timeout(3000)]);
+    if(m&&typeof m.s==='string'){const mt=JSON.parse(m.s).ts||0;let lt=0;try{lt=JSON.parse(localStorage.getItem('mcatqb')||'{}').ts||0}catch{}
+      if(mt>lt){localStorage.setItem('mcatqb',m.s);for(const[k,v]of[[QKEY,m.q],[FKEY,m.f]])v?localStorage.setItem(k,v):localStorage.removeItem(k)}}}catch{}
+  let raw=null;
+  try{raw=localStorage.getItem('mcatqb');const l=JSON.parse(raw||'null');if(l)S=load(l)}
+  catch{ // unreadable: keep the raw text so it can be recovered, and do not let a blank state overwrite it silently
+    try{if(raw)localStorage.setItem('mcatqb_corrupt',raw)}catch{}ui.msg='Your saved progress could not be read. A copy of the damaged data was kept. Restore an automatic backup in the Bank tab.'}
+  qStr=localStorage.getItem(QKEY);fStr=localStorage.getItem(FKEY);
+  try{const q=JSON.parse(localStorage.getItem(QKEY)||'null');
+    // A deleted question would shift every later position, so a session with a missing question is dropped.
+    if(q&&q.v===1&&q.Q&&Array.isArray(q.Q.ids)&&q.Q.ids.length&&q.Q.ids.every(byId)&&Number.isInteger(q.Q.i)&&q.Q.i>=0&&q.Q.i<q.Q.ids.length&&Array.isArray(q.Q.res))pendingQ=q}catch{}
+  try{const f=JSON.parse(localStorage.getItem(FKEY)||'null');
+    if(f&&Array.isArray(f.res)&&f.res.length>0&&f.res.length<FULL.length&&f.res.every(r=>r&&FULL.includes(r.sec)&&Number.isFinite(r.ok)&&Number.isFinite(r.n)))pendingF=f}catch{}
+  if(window.mcatApp)mcatApp.onImport(t=>{ui.quiz=null;ui.tab='bank';ui.msg=importText(t);render()});
   render();
   try{
     if(!window.claude)return;
@@ -1426,7 +1482,7 @@ function simFinish(){
 }
 // Full-length exam: the four sections in real exam order. The scaled score is a rough linear estimate, not the AAMC's conversion.
 const FULL=['CP','CARS','BB','PS'],est=(ok,n)=>Math.round(118+14*ok/Math.max(1,n));
-function startFull(){ui.full={res:[]};startSim(FULL[0],true)}
+function startFull(){pendingF=null;ui.full={res:[]};startSim(FULL[0],true)}
 function fullBlock(){
   const F=ui.full;if(!F)return null;const k=F.res.length,done=k>=FULL.length;
   return h('div',{class:'card','data-full':1},h('h2',{},done?'Full-length exam complete':'Full-length exam: section '+k+' of 4 done'),
@@ -1496,7 +1552,7 @@ document.addEventListener('keydown',e=>{
 
 /* ---------- views ---------- */
 function render(){
-  clearInterval(tick);
+  clearInterval(tick);snapQuiz();
   $('#app').replaceChildren(header(),...(ui.quiz?[quizView()]:[nav(),tabView()]),footer());
 }
 function header(){
@@ -1603,6 +1659,11 @@ function todayView(){
   const wk=[...Array(7)].map((_,i)=>{const d=day()+i+1,n=bank().filter(x=>ans(x.id)&&ans(x.id).due===d).length;
     return h('div',{},new Date(Date.now()+(i+1)*864e5).toLocaleDateString(undefined,{weekday:'short'}),h('b',{},n))});
   return h('div',{class:'card'},
+    ui.msg&&h('p',{class:'msg',role:'status'},ui.msg),
+    pendingQ&&h('div',{class:'msg',role:'status'},h('p',{},'You have an unfinished session: '+pendingQ.Q.title+', question '+(pendingQ.Q.i+1)+' of '+pendingQ.Q.ids.length+'.'),
+      h('div',{class:'row'},h('button',{class:'primary',onclick:resumeQ},'Resume'),h('button',{onclick:dropQ},'Discard'))),
+    pendingF&&!pendingQ&&h('div',{class:'msg',role:'status'},h('p',{},'Full-length exam in progress: '+pendingF.res.length+' of 4 sections done.'),
+      h('div',{class:'row'},h('button',{class:'primary',onclick:nextFull},'Start '+SEC[FULL[pendingF.res.length]]),h('button',{onclick:dropFull},'Discard exam'))),
     h('div',{class:'tiles'},tile(due.length,'Due for review'),tile(finalWeek()?0:Math.max(0,perDay()-(L.new||0)),'New left today'),tile(L.done||0,'Done today'),tile(streak(),'Day streak')),
     finalWeek()&&h('p',{class:'msg'},'Final week: no new questions. Today is due reviews plus redos of what you missed. Print your top misses from the Plan tab.'),
     h('div',{class:'row'},h('label',{class:'muted',for:'pd'},'New questions per day ',h('select',{id:'pd',onchange:e=>{S.perDay=+e.target.value;save();render()}},[5,10,15,20,30].map(n=>h('option',{value:n,selected:perDay()===n},n)))),h('span',{class:'muted'},pace())),
@@ -1749,7 +1810,7 @@ const sheetBlock2=()=>h('details',{},h('summary',{},'Equation and constant sheet
 let lastIn=Date.now(),tTick=0;
 ['pointerdown','keydown','scroll','touchstart'].forEach(e=>addEventListener(e,()=>lastIn=Date.now(),{passive:true}));
 setInterval(()=>{if(document.visibilityState!=='visible'||Date.now()-lastIn>12e4)return;
-  const d=day();S.time[d]=(S.time[d]||0)+5;if(++tTick%6===0)save()},5000);
+  const d=day();S.time[d]=(S.time[d]||0)+5;if(++tTick%6===0){save();dailyBackup()}snapQuiz()},5000);
 function savedView(){
   const ids=Object.keys(S.flags).filter(byId);
   if(!ids.length)return h('div',{class:'card'},h('p',{},'Nothing saved yet. Use “Save for later” on any question to keep it here.'));
@@ -1893,7 +1954,9 @@ function bankView(){
     h('textarea',{id:'imp',rows:5,'aria-label':'JSON to import'}),
     h('div',{class:'row'},h('button',{onclick:()=>{ui.msg=importText($('#imp').value,ui.bn);render()}},'Add'),
       h('button',{onclick:()=>{const t=exportMissed();t?copyOut(t,'Missed questions copied. In Anki use File > Import and paste into a .txt file; fields are separated by tabs.'):(ui.msg='No missed questions yet.',paintMsg())}},'Copy missed as Anki cards'),
-      h('button',{onclick:()=>copyOut(JSON.stringify(S),'Backup copied. Paste it into the box above to restore it later.')},'Copy backup')),
+      h('button',{onclick:()=>copyOut(JSON.stringify(S),'Backup copied. Paste it into the box above to restore it later.')},'Copy backup'),
+      h('button',{onclick:downloadBackup},'Download backup file')),
+    autoBaks().map((b,i)=>h('div',{class:'row'},h('button',{onclick:()=>{if(ui.confirmBak!==i){ui.confirmBak=i;render();return}ui.confirmBak=null;ui.msg=importText(b.json);render()}},ui.confirmBak===i?'Click again to replace current progress':'Restore automatic backup from '+b.d+' ('+(b.n||0)+' answers)'))),
     h('p',{class:'msg',id:'msg',role:'status'},ui.msg),
     h('button',{onclick:()=>{if(!ui.confirmReset){ui.confirmReset=true;render();return}S={...blank(),custom:S.custom,exam:S.exam};ui.confirmReset=false;save();render()}},ui.confirmReset?'Click again to erase all progress':'Reset progress'));
 }
