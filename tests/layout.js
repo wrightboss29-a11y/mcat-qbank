@@ -5,7 +5,7 @@ for(const w of [320,390,768,1280]){
   const p=await b.newPage({viewport:{width:w,height:800}});p.on('pageerror',e=>errs.push(String(e)));
   await p.goto('file:///home/user/mcat-qbank/index.html');
   const over=()=>p.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
-  for(const t of ['Today','Practice','Saved','Plan','Stats','Exams','Bank']){await p.click('role=tab[name^="'+t+'"]');const o=await over();if(o>1)bad.push([w,t,o])}
+  for(const t of ['Today','Practice','Saved','Plan','Stats','Browse','Exams','Bank']){await p.click('role=tab[name^="'+t+'"]');const o=await over();if(o>1)bad.push([w,t,o])}
   // passage with a data table, answered so the per-choice explanations show
   await p.evaluate(()=>{const q=SAMPLE.find(x=>x.id==='r6biop01');startQuiz([q.id],'Practice');ui.quiz.picked=1;ui.quiz.conf='g';submit()});
   let o=await over();if(o>1)bad.push([w,'passage+explanations',o]);

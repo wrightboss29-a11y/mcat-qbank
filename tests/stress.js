@@ -17,7 +17,7 @@ R.kb=await p.evaluate(()=>Math.round(localStorage.getItem('mcatqb').length/1024)
 chk('state under 3 MB',R.kb<3000);
 const t0=Date.now();await p.reload();R.loadMs=Date.now()-t0;chk('load < 3 s',R.loadMs<3000);
 R.tabs={};
-for(const t of ['Today','Practice','Saved','Plan','Stats','Exams','Bank']){const a=Date.now();await p.click('role=tab[name^="'+t+'"]');await p.waitForTimeout(20);R.tabs[t]=Date.now()-a;chk('tab '+t+' < 1.5 s',R.tabs[t]<1500)}
+for(const t of ['Today','Practice','Saved','Plan','Stats','Browse','Exams','Bank']){const a=Date.now();await p.click('role=tab[name^="'+t+'"]');await p.waitForTimeout(20);R.tabs[t]=Date.now()-a;chk('tab '+t+' < 1.5 s',R.tabs[t]<1500)}
 R.saveMs=await p.evaluate(()=>{const a=performance.now();for(let i=0;i<20;i++)save();return Math.round((performance.now()-a)/20)});chk('save < 80 ms',R.saveMs<80);
 // B. rapid-fire answering through the real handlers, with back/flag/strike keys mixed in
 R.rapid=await p.evaluate(async()=>{
@@ -36,6 +36,12 @@ R.render=await p.evaluate(()=>{ui.quiz=null;ui.tab='stats';let timers=0;const si
   const ms=Math.round(performance.now()-a);window.setInterval=si;
   return {ms,per:Math.round(ms/300),domGrowth:document.getElementsByTagName('*').length-n0,timers}});
 chk('render < 40 ms avg',R.render.per<40);chk('timers not leaking',R.render.timers<=300);
+// C2. heavy scheduling state: 400 tags, hundreds of suspended and buried questions, browser bulk operations over every page
+R.anki=await p.evaluate(()=>{const ids=bank().map(q=>q.id);ids.slice(0,400).forEach((id,i)=>{addTag(id,'t'+i%7)});bulk(ids.slice(0,300),'suspend');bulk(ids.slice(300,500),'bury');ui.tab='browse';ui.br=null;
+  const a=performance.now();render();const m1=performance.now()-a;
+  const b=performance.now();bulk(ids,'due',3);bulk(ids.slice(0,600),'flag');bulk(ids.slice(0,100),'forget');const m2=performance.now()-b;
+  const q=todayQueue(),live0=live().length;bulk(ids,'unsuspend');bulk(ids,'unbury');return {browseMs:Math.round(m1),bulkMs:Math.round(m2),queue:q.length,live0,liveAfter:live().length,total:ids.length}});
+chk('browse render fast',R.anki.browseMs<800);chk('bulk ops fast',R.anki.bulkMs<2000);chk('suspend/bury hide questions',R.anki.live0===R.anki.total-500&&R.anki.liveAfter===R.anki.total);
 // D. a full simulation run at scale
 R.sim=await p.evaluate(()=>{ui.quiz=null;startSim('BB');const n=ui.quiz.ids.length;ui.quiz.ids.forEach((id,i)=>{if(i%3)ui.quiz.picks[id]=i%4});simFinish();return [n,ui.quiz.res.length]});
 chk('sim graded all',R.sim[0]===R.sim[1]&&R.sim[0]>40);
