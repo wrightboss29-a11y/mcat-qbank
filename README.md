@@ -7,7 +7,9 @@ All questions are original; none are copied from UWorld, AAMC, Kaplan, Blueprint
 - Questions organised by **subject** (Biology, Biochemistry, General Chemistry, Organic Chemistry, Physics, Psychology, Sociology, CARS), by MCAT section, by AAMC content category and by difficulty.
 - Explanations for **every answer choice** on most questions, plus a short summary of the key reasoning.
 - Confidence-aware spaced repetition, relearning, undo, saved-for-later, notes, error causes.
-- About 1,000 original questions; roughly 220 sit in passage sets with tables and experiments, in the style of the current exam.
+- Memory upgrades: **desired retention** (80–95%) rescales every interval; optional interval fuzz; a miss is offered again after about ten minutes ("try missed again" banner) as well as tomorrow; leeches auto-suspend.
+- Anki-style tools: suspend, bury, tags (with filters), a card **Browse** tab with sorting, bulk actions, forget, set due date and per-card history, **custom study** (review ahead, forgotten recently, cram without touching the schedule), interval preview on rating buttons, day-rollover hour, daily review limit, new-question order.
+- About 1,100 original questions; roughly 220 sit in passage sets with tables and experiments, in the style of the current exam.
 - Section simulations (59 questions / 95 min, CARS 53 / 90 min) with flag-and-review, plus a **full-length exam** that runs all four sections in order and gives a rough score estimate (not the AAMC scale).
 - An equation and constant sheet in Practice (the real exam does not provide one).
 - Stats with history, retention, time tracking and per-subject, per-section and per-category breakdowns.
@@ -23,7 +25,7 @@ All questions are original; none are copied from UWorld, AAMC, Kaplan, Blueprint
 
 ## Layout
 - `index.html` — the whole app.
-- `data/*.py` — authoring sources for the question sets (`oc.py`, `genchem.py`, `bc.py`, `biology.py`, `phy.py`, `psy.py`, `soc.py`, `cars2.py`, and round 6: `bio2/3.py`, `bc2/3.py`, `genchem2/3.py`, `oc2/3.py`, `phy2/3.py`, `*p.py` (passage sets), `cars3/4.py`, …) and the `inject*.py` scripts (`python3 data/inject6.py <module> …`) that wrote them into `index.html`.
+- `data/*.py` — authoring sources for the question sets (`oc.py`, `genchem.py`, `bc.py`, `biology.py`, `phy.py`, `psy.py`, `soc.py`, `cars2.py`, and round 6: `bio2/3.py`, `bc2/3.py`, `genchem2/3.py`, `oc2/3.py`, `phy2/3.py`, `*p.py` (passage sets), `cars3/4/5.py`, round 7 `bio4`, `phy4`, `genchem4`, `oc4`, …) and the `inject*.py` scripts (`python3 data/inject6.py <module> …`) that wrote them into `index.html`.
 - `app/` — Electron wrapper for the Mac app (`npm install && npm run dist` inside `app/`).
 - `tests/` — Playwright scripts, run with `node tests/<name>.js` (each prints JSON and `errs:[]` when clean). `stress.js` (large state, rapid input, bulk and hostile imports), `layout.js` (no overflow from 320 px up) and `autosave.js` (resume, corruption, storage full) exit non-zero on failure. The Mac-app checks run under Electron: `xvfb-run -a node tests/electron.js` and `tests/electron_crash.js`.
 
