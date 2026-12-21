@@ -9,7 +9,7 @@ await p.addInitScript(()=>{
   db:{collection:()=>({doc:()=>({get:async()=>({exists:true,data:()=>remote}),set:async v=>{window.__sets++}})})}
  })[n]};
 });
-await p.goto('file:///home/user/mcat-qbank/index.html');
+await p.goto('file:///home/user/mcat-qbank/index.html');await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
 await p.waitForTimeout(500);
 const restored=await p.evaluate(()=>[Object.keys(S.answers),Object.keys(S.flags),sync]);
 await p.waitForTimeout(1800);

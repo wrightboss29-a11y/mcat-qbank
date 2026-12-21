@@ -2,7 +2,7 @@
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:1000,height:900}});const p=await ctx.newPage();const errs=[],fail=[],R={};p.on('pageerror',e=>errs.push(String(e)));
 const chk=(n,c)=>{if(!c)fail.push(n)};
-await p.goto('file:///home/user/mcat-qbank/index.html');
+await p.goto('file:///home/user/mcat-qbank/index.html');await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
 const ev=(f,a)=>p.evaluate(f,a);
 // 1. desired retention rescales the first interval; the default is unchanged
 R.ret=await ev(()=>{const out={};const ids=SAMPLE.filter(q=>!q.card).slice(0,3).map(q=>q.id);
@@ -71,6 +71,6 @@ R.load=await ev(()=>{const s=load({answers:{},opt:{ret:5,fuzz:'yes',roll:9,maxRe
 chk('options sanitised',JSON.stringify(R.load[0])==='{"maxRev":30,"leechAt":8}'&&JSON.stringify(R.load[1])==='{"a":true}'&&JSON.stringify(R.load[2])==='{"a":3}'&&JSON.stringify(R.load[3])==='{"a":["ok"]}');
 // 13. the options panel works from the page and survives a reload
 await ev(()=>{ui.quiz=null;ui.tab='today';render()});await p.click('summary:has-text("Study options")');await p.selectOption('#o-ret','0.95');await p.check('#o-fuzz');
-await p.reload();R.persist=await ev(()=>[OPT().ret,OPT().fuzz]);chk('options persist',R.persist.join()==='0.95,true');
+await p.reload();await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);R.persist=await ev(()=>[OPT().ret,OPT().fuzz]);chk('options persist',R.persist.join()==='0.95,true');
 chk('no page errors',!errs.length);
 console.log(JSON.stringify({ok:!fail.length,fail,R,errs}));await b.close();process.exit(fail.length?1:0)})();

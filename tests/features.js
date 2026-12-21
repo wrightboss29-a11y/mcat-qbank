@@ -1,6 +1,6 @@
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const p=await b.newPage();const errs=[];p.on('pageerror',e=>errs.push(String(e)));
-await p.goto('file:///home/user/mcat-qbank/index.html');
+await p.goto('file:///home/user/mcat-qbank/index.html');await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
 const pace=await p.textContent('.row .muted:last-child');
 await p.selectOption('#pd','5');
 const left=await p.evaluate(()=>todayQueue().length);

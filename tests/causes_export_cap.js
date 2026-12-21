@@ -1,6 +1,6 @@
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const p=await b.newPage();const errs=[];p.on('pageerror',e=>errs.push(String(e)));
-await p.goto('file:///home/user/mcat-qbank/index.html');
+await p.goto('file:///home/user/mcat-qbank/index.html');await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
 // exam 4 days out: a correct stage-1 answer (3 days) should be capped to 2
 const cap=await p.evaluate(()=>{const d=new Date(Date.now()+4*864e5);S.exam=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');const a=grade({id:'t1'},true,1);return a.due-day()});
 await p.evaluate(()=>{S.exam=''});

@@ -15,7 +15,7 @@ const srv=http.createServer((req,res)=>{
   });
 }).listen(0,async()=>{
   const port=srv.address().port,b=await chromium.launch(),p=await b.newPage(),errs=[];p.on('pageerror',e=>errs.push(String(e)));
-  await p.goto('file:///home/user/mcat-qbank/index.html');await p.waitForTimeout(300);const out={};
+  await p.goto('file:///home/user/mcat-qbank/index.html');await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);await p.waitForTimeout(300);const out={};
   await p.click('role=tab[name^="Bank"]');
   await p.selectOption('#aip','magnitude');
   out.preset=await p.evaluate(()=>[AI.preset,AI.url]);

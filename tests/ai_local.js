@@ -13,7 +13,7 @@ const srv=http.createServer((req,res)=>{
   });
 }).listen(0,async()=>{
   const port=srv.address().port,b=await chromium.launch(),p=await b.newPage(),errs=[];p.on('pageerror',e=>errs.push(String(e)));
-  await p.goto('file:///home/user/mcat-qbank/index.html');
+  await p.goto('file:///home/user/mcat-qbank/index.html');await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
   const off=await p.evaluate(()=>aiOn());                      // off until switched on
   await p.click('role=tab[name^="Bank"]');
   await p.check('#aion');await p.fill('#aiu','http://localhost:'+port+'/v1');await p.press('#aiu','Enter');

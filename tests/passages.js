@@ -1,7 +1,7 @@
 // Round 2: passage sets stay whole; Passages only and Category filters.
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch(),p=await b.newPage(),errs=[];p.on('pageerror',e=>errs.push(String(e)));
-await p.goto('file:///home/user/mcat-qbank/index.html');await p.waitForTimeout(300);const out={};
+await p.goto('file:///home/user/mcat-qbank/index.html');await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);await p.waitForTimeout(300);const out={};
 out.bank=await p.evaluate(()=>{const sci=bank().filter(q=>q.passage&&q.section!=='CARS');
   const ok=sci.every(q=>Array.isArray(q.choices)&&q.choices.length===4&&q.answer>=0&&q.answer<4&&q.why&&CATS[q.cat]);
   const sets={};sci.forEach(q=>sets[q.passage]=(sets[q.passage]||0)+1);return [sci.length,Object.values(sets),ok,new Set(bank().map(q=>q.id)).size===bank().length]});
