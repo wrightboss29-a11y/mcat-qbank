@@ -47,7 +47,7 @@ ipcMain.handle('ai-fetch',async(e,{url,opts})=>{
 function open(){
   const w=win=new BrowserWindow({width:1100,height:850,...readBounds(),minWidth:380,title:'MCAT Question Bank',webPreferences:{contextIsolation:true,sandbox:true,preload:path.join(__dirname,'preload.js')}});
   w.loadFile('index.html');
-  w.webContents.setWindowOpenHandler(({url})=>{shell.openExternal(url);return {action:'deny'}});
+  w.webContents.setWindowOpenHandler(({url})=>{if(/^https?:/.test(url))shell.openExternal(url);return {action:'deny'}});
   w.webContents.on('will-navigate',(e,u)=>{if(!u.startsWith('file:'))e.preventDefault()});
   w.webContents.on('render-process-gone',()=>{if(!w.isDestroyed())w.reload()});
   // Closing first asks the page to save, then stores a backup file, so the last answer is never lost.

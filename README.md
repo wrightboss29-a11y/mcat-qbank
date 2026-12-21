@@ -30,9 +30,9 @@ When merging two devices that both changed, something deleted on one (a flag, a 
 
 ## Layout
 - `index.html` — the whole app.
-- `data/*.py` — authoring sources for the question sets (`oc.py`, `genchem.py`, `bc.py`, `biology.py`, `phy.py`, `psy.py`, `soc.py`, `cars2.py`, and round 6: `bio2/3.py`, `bc2/3.py`, `genchem2/3.py`, `oc2/3.py`, `phy2/3.py`, `*p.py` (passage sets), `cars3/4/5.py`, round 7 `bio4`, `phy4`, `genchem4`, `oc4`, …) and the `inject*.py` scripts (`python3 data/inject6.py <module> …`) that wrote them into `index.html`.
+- `data/*.py` — authoring sources for the question sets (`oc.py`, `genchem.py`, `bc.py`, `biology.py`, `phy.py`, `psy.py`, `soc.py`, `cars2.py`, and round 6: `bio2/3.py`, `bc2/3.py`, `genchem2/3.py`, `oc2/3.py`, `phy2/3.py`, `*p.py` (passage sets), `cars3/4/5.py`, round 7 `bio4`, `phy4`, `genchem4`, `oc4`, and `fix7.py` (content corrections), …) and the `inject*.py` scripts (`python3 data/inject6.py <module> …`) that wrote them into `index.html`.
 - `app/` — Electron wrapper for the Mac app (`npm install && npm run dist` inside `app/`).
-- `tests/` — Playwright scripts, run with `node tests/<name>.js` (each prints JSON and `errs:[]` when clean). `stress.js` (large state, rapid input, bulk and hostile imports), `layout.js` (no overflow from 320 px up) and `autosave.js` (resume, corruption, storage full), `data_safety.js` (round trips, damage, wipes, device sync) exit non-zero on failure. The Mac-app checks run under Electron: `xvfb-run -a node tests/electron.js` and `tests/electron_crash.js`, `tests/electron_safety.js`.
+- `tests/` — Playwright scripts, run with `node tests/<name>.js` (each prints JSON and `errs:[]` when clean). `stress.js` (large state, rapid input, bulk and hostile imports), `layout.js` (no overflow from 320 px up) and `autosave.js` (resume, corruption, storage full), `fixes.js` (audit regressions), `data_safety.js` (round trips, damage, wipes, device sync) exit non-zero on failure. The Mac-app checks run under Electron: `xvfb-run -a node tests/electron.js` and `tests/electron_crash.js`, `tests/electron_safety.js`.
 
 ## Question format
 `{id, section, subj, topic, cat, lvl, passage?, q, choices[4], answer, why, ex[4]}` where `subj` is one of `BIO BC GC OC PHY PSY SOC CARS`, `lvl` is 1–3, `cat` is an AAMC category such as `1A`, and `ex[i]` explains choice `i`.

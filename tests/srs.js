@@ -2,9 +2,9 @@ const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const p=await b.newPage();const errs=[];p.on('pageerror',e=>errs.push(String(e)));
 await p.goto('file:///home/user/mcat-qbank/index.html');await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);await p.waitForTimeout(300);
 // 1. interval ladder, ease, miss reset
-const ladder=await p.evaluate(()=>{const q={id:'z'},o=[];for(const ok of [true,true,true,true,false,true]){const a=grade(q,ok,1);o.push([a.ivl,+a.ease.toFixed(2)])}return o});
+const ladder=await p.evaluate(()=>{const q={id:'z'},o=[];for(const ok of [true,true,true,true,false,true]){const a=grade(q,ok,1);a.due=day();a.ld=day()-a.ivl;o.push([a.ivl,+a.ease.toFixed(2)])}return o});
 // 2. rating adjusts from the base and does not compound
-const rating=await p.evaluate(()=>{const q={id:'r'};grade(q,true,1);grade(q,true,1);const base=ans('r').ivl;
+const rating=await p.evaluate(()=>{const q={id:'r'};grade(q,true,1);ans('r').due=day();ans('r').ld=day()-3;grade(q,true,1);const base=ans('r').ivl;
   rate(q,'e');const e1=ans('r').ivl;rate(q,'e');const e2=ans('r').ivl;rate(q,'h');const h1=ans('r').ivl;rate(q,'g');return [base,e1,e2,h1,ans('r').ivl]});
 // 3. progress saved before per-question intervals existed migrates (old stage 2 = 7 days)
 const legacy=await p.evaluate(()=>{S.answers.old={stage:2,right:1,wrong:0,ms:1,due:0,last:'r'};const a=grade({id:'old'},true,1);return a.ivl});
