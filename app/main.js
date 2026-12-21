@@ -4,18 +4,33 @@ let win=null,closing=false;
 const fromApp=e=>e.senderFrame&&String(e.senderFrame.url).startsWith('file:');
 // Daily backup files in the app's data folder (14 kept), written atomically so a crash cannot leave half a file.
 const bdir=()=>path.join(app.getPath('userData'),'backups');
+const parse=t=>{try{const o=JSON.parse(t);return o&&typeof o==='object'?o:null}catch{return null}};
+const size=o=>o?Object.keys(o.answers||{}).length+(o.custom||[]).length:0;
+const read=f=>{try{return fs.readFileSync(f,'utf8')}catch{return null}};
+// Atomic and flushed to disk, so a crash or power cut cannot leave half a file.
+function put(f,text){fs.mkdirSync(path.dirname(f),{recursive:true});const t=f+'.tmp',fd=fs.openSync(t,'w');try{fs.writeFileSync(fd,text);fs.fsyncSync(fd)}finally{fs.closeSync(fd)}fs.renameSync(t,f)}
+const prune=(re,n)=>fs.readdirSync(bdir()).filter(x=>re.test(x)).sort().slice(0,-n).forEach(x=>fs.unlinkSync(path.join(bdir(),x)));
 function writeBackup(json){
-  try{const o=JSON.parse(json);if(!o||typeof o!=='object'||!Object.keys(o.answers||{}).length)return false; // never replace a good backup with an empty one
-    fs.mkdirSync(bdir(),{recursive:true});
-    const f=path.join(bdir(),'mcatqb-'+new Date().toISOString().slice(0,10)+'.json');fs.writeFileSync(f+'.tmp',json);fs.renameSync(f+'.tmp',f);
-    fs.readdirSync(bdir()).filter(x=>/^mcatqb-[\d-]+\.json$/.test(x)).sort().slice(0,-14).forEach(x=>fs.unlinkSync(path.join(bdir(),x)));return true}catch{return false}
+  try{const o=parse(json);if(!size(o))return false; // never replace a good backup with an empty one
+    const day=new Date().toISOString().slice(0,10),f=path.join(bdir(),'mcatqb-'+day+'.json'),old=read(f);
+    if(old&&size(parse(old))>size(o))put(path.join(bdir(),'mcatqb-'+day+'-earlier.json'),old); // keep the fuller copy too
+    put(f,json);prune(/^mcatqb-\d{4}-\d\d-\d\d\.json$/,30);prune(/-earlier\.json$/,30);return true}catch{return false}
 }
+function writeSafety(json){try{if(!size(parse(json)))return false;put(path.join(bdir(),'safety-'+Date.now()+'.json'),json);prune(/^safety-\d+\.json$/,20);return true}catch{return false}}
+const fromPage=(e,j)=>fromApp(e)&&typeof j==='string'&&j.length<5e7;
+ipcMain.handle('snapshot',(e,j)=>fromPage(e,j)?writeSafety(j):false);
 ipcMain.handle('backup',(e,j)=>fromApp(e)&&typeof j==='string'&&j.length<5e7?writeBackup(j):false);
 // Second copy of the progress, written by this process so a force-quit or crash cannot lose the last seconds (the page's own storage is flushed lazily).
 const progFile=()=>path.join(app.getPath('userData'),'progress.json');
-ipcMain.handle('persist',(e,o)=>{if(!fromApp(e)||!o||typeof o.s!=='string'||o.s.length>5e7)return false;
-  try{const t=progFile()+'.tmp';fs.writeFileSync(t,JSON.stringify({s:o.s,q:typeof o.q==='string'?o.q:null,f:typeof o.f==='string'?o.f:null}));fs.renameSync(t,progFile());return true}catch{return false}});
-ipcMain.handle('load-state',e=>{if(!fromApp(e))return null;try{return JSON.parse(fs.readFileSync(progFile(),'utf8'))}catch{return null}});
+ipcMain.handle('persist',(e,o)=>{if(!o||!fromPage(e,o.s))return false;
+  try{const f=progFile(),old=parse(read(f)),was=old&&parse(old.s),now=parse(o.s);if(!now)return false;
+    if(old&&was){put(f+'.prev',JSON.stringify(old));if(size(was)&&!size(now))writeSafety(old.s)}
+    put(f,JSON.stringify({s:o.s,q:typeof o.q==='string'?o.q:null,f:typeof o.f==='string'?o.f:null}));return true}catch{return false}});
+// The progress file, else the one before it, else the newest backup.
+ipcMain.handle('load-state',e=>{if(!fromApp(e))return null;
+  for(const f of[progFile(),progFile()+'.prev']){const o=parse(read(f));if(o&&parse(o.s))return o}
+  try{for(const x of fs.readdirSync(bdir()).filter(x=>/^mcatqb-\d{4}-\d\d-\d\d\.json$/.test(x)).sort().reverse()){const t=read(path.join(bdir(),x));if(size(parse(t)))return{s:t,q:null,f:null}}}catch{}
+  return null});
 // Window size and position are remembered between launches.
 const stateFile=()=>path.join(app.getPath('userData'),'window.json');
 const readBounds=()=>{try{const b=JSON.parse(fs.readFileSync(stateFile(),'utf8'));return ['width','height'].every(k=>Number.isInteger(b[k])&&b[k]>=380)?b:{}}catch{return {}}};

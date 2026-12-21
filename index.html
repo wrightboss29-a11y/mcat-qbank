@@ -1341,9 +1341,10 @@ const pickSets=(pool,n)=>{const u={};for(const q of pool)(u[q.passage||q.id]||(u
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const HIST_MAX=15000; // newest reviews kept, about 45 bytes each, so storage stays small
 const tsDay=t=>{const d=new Date(t);return Math.floor((t-d.getTimezoneOffset()*6e4-((S.opt&&S.opt.roll)||0)*36e5)/864e5)};
-const blank=()=>({ts:0,answers:{},flags:{},notes:{},custom:[],exam:'',log:{},exams:[],hist:[],time:{},cars:[],focus:[],susp:{},bury:{},tags:{},opt:{}});
+const blank=()=>({v:2,epoch:0,ts:0,answers:{},flags:{},notes:{},custom:[],exam:'',log:{},exams:[],hist:[],time:{},cars:[],focus:[],susp:{},bury:{},tags:{},opt:{}});
 // Copies only well-typed fields, so a corrupt backup or stored copy cannot crash every page load.
-const load=v=>{const b=blank();if(v&&typeof v==='object'){for(const k in b)if(v[k]!=null&&typeof v[k]===typeof b[k]&&Array.isArray(v[k])===Array.isArray(b[k]))b[k]=v[k];if(Number.isInteger(v.perDay))b.perDay=v.perDay}
+const load=v=>{const b=blank();if(v&&typeof v==='object'&&!Array.isArray(v)){for(const k in v)if(!(k in b))b[k]=v[k]; // unknown fields (from a newer version) are carried along, not dropped
+  for(const k in b)if(v[k]!=null&&typeof v[k]===typeof b[k]&&Array.isArray(v[k])===Array.isArray(b[k]))b[k]=v[k];if(Number.isInteger(v.perDay))b.perDay=v.perDay}
   b.focus=b.focus.filter(c=>CATS[c]).slice(0,2);
   {const o=b.opt,n={};b.opt=n; // study options: only known keys inside their allowed ranges
     if(o.ret>=.7&&o.ret<=.99)n.ret=o.ret;if(o.fuzz===true)n.fuzz=true;if(Number.isInteger(o.roll)&&o.roll>=0&&o.roll<=6)n.roll=o.roll;
@@ -1352,11 +1353,20 @@ const load=v=>{const b=blank();if(v&&typeof v==='object'){for(const k in b)if(v[
     b.susp=Object.fromEntries(Object.entries(b.susp).filter(([,v])=>v===true));
     b.bury=Object.fromEntries(Object.entries(b.bury).filter(([,v])=>Number.isInteger(v)));
     b.tags=Object.fromEntries(Object.entries(b.tags).filter(([,v])=>Array.isArray(v)).map(([k,v])=>[k,v.filter(t=>typeof t==='string'&&t.length<=30).slice(0,20)]).filter(([,v])=>v.length))}
-  b.hist=b.hist.filter(e=>Array.isArray(e)&&e.length>=7&&typeof e[1]==='string').slice(-HIST_MAX);
-  b.exams=b.exams.filter(e=>e&&typeof e.date==='string'&&typeof e.name==='string'&&e.s&&typeof e.s==='object'&&Number.isInteger(e.total));
-  b.custom=b.custom.filter(q=>q&&typeof q.id==='string'&&typeof q.q==='string'&&Array.isArray(q.choices)&&Number.isInteger(q.answer));return b};
+  const obj=o=>o&&typeof o==='object'&&!Array.isArray(o),pairs=(o,f)=>Object.fromEntries(Object.entries(o).filter(([,x])=>f(x)));
+  // Damaged numbers are repaired in place so one bad value never costs a question's whole history.
+  b.answers=Object.fromEntries(Object.entries(b.answers).filter(([,a])=>obj(a)).map(([id,a])=>{const n={...a};
+    for(const[k,d]of[['ivl',1],['ease',2.5],['right',0],['wrong',0],['due',0],['ms',0],['t',0],['rl',0],['over',0]])if(n[k]!=null&&!Number.isFinite(n[k]))n[k]=d;
+    n.right=n.right||0;n.wrong=n.wrong||0;
+    if(n.conf!=null)n.conf=obj(n.conf)?Object.fromEntries(Object.entries(n.conf).filter(([k,c])=>['g','u','s'].includes(k)&&Array.isArray(c)&&c.length===2&&c.every(Number.isFinite))):{};
+    return[id,n]}));
+  b.notes=pairs(b.notes,x=>typeof x==='string');b.log=pairs(b.log,obj);b.time=pairs(b.time,Number.isFinite);
+  b.cars=b.cars.filter(x=>obj(x)&&typeof x.d==='string'&&[x.t,x.c,x.n].every(a=>Array.isArray(a)&&a.every(Number.isFinite)));
+  b.hist=b.hist.filter(e=>Array.isArray(e)&&e.length>=7&&typeof e[1]==='string'&&Number.isFinite(e[0])&&Number.isFinite(e[3])).slice(-HIST_MAX);
+  b.exams=b.exams.filter(e=>e&&typeof e.date==='string'&&typeof e.name==='string'&&e.s&&typeof e.s==='object'&&Object.values(e.s).every(Number.isFinite)&&Number.isInteger(e.total));
+  b.custom=b.custom.filter(q=>q&&typeof q.id==='string'&&typeof q.q==='string'&&Array.isArray(q.choices)&&q.choices.every(c=>typeof c==='string')&&Number.isInteger(q.answer));return b};
 
-let lsOk=true, S=blank(), dbDoc=null, sync='device', dbT, tick;
+let lsOk=true, S=blank(), sync='device', dbT, tick;
 // The model server address is a per-device setting, so it is kept out of S (which syncs across devices).
 const AIKEY='mcatqb-ai';
 let AI={on:false,url:'http://localhost:11434/v1',model:'llama3.2:3b',preset:'ollama',key:''};
@@ -1421,90 +1431,223 @@ const byId=id=>bank().find(q=>q.id===id);
 const ans=id=>S.answers[id];
 const typing=()=>/INPUT|TEXTAREA/.test(document.activeElement?.tagName);
 
-/* ---------- persistence: device always, account when the page has db ---------- */
+/* ---------- persistence. Layers, so no single failure loses progress:
+   1. localStorage, written on every change;
+   2. IndexedDB (separate, larger store): a live mirror plus dated, safety and rescue copies;
+   3. the claude.ai account (compressed, split into documents, previous version kept);
+   4. in the Mac app, files written by the main process.
+   Two copies that have both changed are merged, never overwritten. ---------- */
+const QKEY='mcatqb_quiz',FKEY='mcatqb_full',BAK='mcatqb_bak',SYNC='mcatqb_synced';
+let loaded=false; // nothing is written until the stored progress has been read, or a quick close could overwrite it with a blank state
+let qStr=null,fStr=null,pT,mT,pendingQ=null,pendingF=null,lastBak=0,lastSave=0,sig='',syncedTs=0,baks=[],pushing=false,again=false,cloud=null,cloudMeta=null;
+// What counts as the user's work; used so an empty or older copy never replaces a fuller one.
+const count=s=>s?Object.keys(s.answers||{}).length+(s.custom||[]).length+(s.hist||[]).length+Object.keys(s.notes||{}).length+Object.keys(s.flags||{}).length+(s.exams||[]).length:0;
+// A reset or restore raises the epoch, so it wins over older progress elsewhere; otherwise the later change wins.
+const newer=(a,b)=>(a.epoch||0)!==(b.epoch||0)?(a.epoch||0)>(b.epoch||0):(a.ts||0)>(b.ts||0);
+const sigOf=()=>JSON.stringify({...S,ts:0,time:0,v:0});
+function merge(a,b){
+  if((a.epoch||0)!==(b.epoch||0))return (a.epoch||0)>(b.epoch||0)?a:b;
+  const[n,o]=(a.ts||0)>=(b.ts||0)?[a,b]:[b,a],m={...o,...n};
+  for(const k of['flags','susp','tags','notes','answers','bury','log','time'])m[k]={...o[k],...n[k]};
+  for(const id in o.answers){const x=o.answers[id],y=n.answers[id];if(y&&((x.t||0)>(y.t||0)||(!x.t&&!y.t&&x.right+x.wrong>y.right+y.wrong)))m.answers[id]=x}
+  for(const d in o.bury)m.bury[d]=Math.max(o.bury[d],n.bury[d]||0);
+  for(const d in o.time)m.time[d]=Math.max(o.time[d],n.time[d]||0);
+  for(const d in o.log){const x=o.log[d],y=n.log[d];if(y)m.log[d]={done:Math.max(x.done||0,y.done||0),ok:Math.max(x.ok||0,y.ok||0),new:Math.max(x.new||0,y.new||0)}}
+  for(const id in o.tags)if(n.tags[id])m.tags[id]=[...new Set([...n.tags[id],...o.tags[id]])].slice(0,20);
+  const seen=new Set(n.hist.map(e=>e[0]+'|'+e[1]));m.hist=[...n.hist,...o.hist.filter(e=>!seen.has(e[0]+'|'+e[1]))].sort((x,y)=>x[0]-y[0]).slice(-HIST_MAX);
+  const by=(k,key)=>{const have=new Set(n[k].map(key));m[k]=[...n[k],...o[k].filter(x=>!have.has(key(x)))]};
+  by('custom',q=>q.id);by('exams',e=>e.id||e.date+e.name);by('cars',x=>JSON.stringify(x));
+  return m;
+}
+// Small promise wrapper over IndexedDB. Every call fails soft: it is a second copy, never the only one.
+let idbP;
+const idb=()=>idbP||(idbP=new Promise((ok,no)=>{const r=indexedDB.open('mcatqb',1);r.onupgradeneeded=()=>r.result.createObjectStore('kv');r.onsuccess=()=>ok(r.result);r.onerror=()=>no(r.error)}));
+const idbRun=async(mode,f)=>{const db=await idb();return new Promise((ok,no)=>{const t=db.transaction('kv',mode),r=f(t.objectStore('kv'));t.oncomplete=()=>ok(r&&r.result);t.onerror=t.onabort=()=>no(t.error)})};
+const idbSet=(k,v)=>idbRun('readwrite',s=>s.put(v,k)).catch(()=>{});
+const idbDel=k=>idbRun('readwrite',s=>s.delete(k)).catch(()=>{});
+const idbGet=k=>idbRun('readonly',s=>s.get(k)).catch(()=>undefined);
+const KEEP={daily:14,safety:10,rescue:5};
+// Takes a copy: 'daily' (one per day), 'safety' (before anything destructive), 'rescue' (data that could not be read fully).
+function keep(kind,why,raw){
+  if(raw==null&&!count(S))return;
+  const d=iso(),at=Date.now(),json=raw!=null?raw:JSON.stringify(S),e={k:kind+':'+at+':'+Math.random().toString(36).slice(2,6),kind,why,d,at,n:raw!=null?0:Object.keys(S.answers).length,json};
+  if(kind==='rescue'&&baks.some(b=>b.json===json))return;
+  const drop=kind==='daily'?baks.filter(b=>b.kind==='daily'&&b.d===d):[];
+  // A same-day copy with more answers than now is not thrown away: it becomes a safety copy.
+  for(const b of drop)if(b.n>e.n){const s={...b,k:'safety:'+b.at+':kept',kind:'safety',why:'earlier today'};baks.push(s);idbSet(s.k,s)}
+  baks=[e,...baks.filter(b=>!drop.includes(b))].sort((a,b)=>b.at-a.at);idbSet(e.k,e);drop.forEach(b=>idbDel(b.k));
+  const same=baks.filter(b=>b.kind===kind),old=same.slice(KEEP[kind]);baks=baks.filter(b=>!old.includes(b));old.forEach(b=>idbDel(b.k));
+  // The latest safety copy is also written synchronously, so a reload in the same instant cannot lose it.
+  if(kind==='safety')try{localStorage.setItem('mcatqb_safety',JSON.stringify(e))}catch{}
+  if(window.mcatApp&&kind!=='daily')try{mcatApp.snapshot(json)}catch{}
+}
+const autoBaks=()=>baks;
+async function loadBaks(){
+  try{const all=await idbRun('readonly',s=>s.getAll());baks=(all||[]).filter(b=>b&&b.kind&&typeof b.json==='string').sort((a,b)=>b.at-a.at)}catch{}
+  try{const x=JSON.parse(localStorage.getItem('mcatqb_safety')||'null');if(x&&x.kind==='safety'&&typeof x.json==='string'&&!baks.some(b=>b.k===x.k)){baks.push(x);baks.sort((a,b)=>b.at-a.at);idbSet(x.k,x)}}catch{}
+  // copies made by earlier versions lived in localStorage; move them
+  try{const old=JSON.parse(localStorage.getItem(BAK)||'[]');for(const x of old)if(x&&typeof x.json==='string'){const e={k:'daily:old:'+x.d,kind:'daily',d:x.d,at:Date.parse(x.d)||0,n:x.n||0,json:x.json};if(!baks.some(b=>b.k===e.k)){baks.push(e);await idbSet(e.k,e)}}localStorage.removeItem(BAK)}catch{}
+}
+function dailyBackup(force){
+  if(!count(S)||(!force&&Date.now()-lastBak<6e5))return;
+  lastBak=Date.now();keep('daily');
+  if(window.mcatApp)try{mcatApp.backup(JSON.stringify(S))}catch{}
+}
+function writeLocal(j){
+  try{localStorage.setItem('mcatqb',j);lsOk=true;lastSave=Date.now()}
+  catch{ // storage full: drop the extra copies (other copies exist) and try once more
+    try{localStorage.removeItem(BAK);localStorage.removeItem('mcatqb_corrupt');localStorage.removeItem('mcatqb_safety');localStorage.setItem('mcatqb',j);lsOk=true;lastSave=Date.now()}catch{lsOk=false}}
+}
 function save(now){
-  S.ts=Date.now();
-  const j=JSON.stringify(S);
-  try{localStorage.setItem('mcatqb',j);lsOk=true;lastSave=S.ts}
-  catch{ // storage full: drop the rolling copies (they are only a convenience) and try once more
-    try{localStorage.removeItem(BAK);localStorage.setItem('mcatqb',j);lsOk=true;lastSave=S.ts}catch{lsOk=false}}
+  if(!loaded)return;
+  const g=sigOf();if(g!==sig){sig=g;S.ts=Math.max(Date.now(),(S.ts||0)+1)} // only real changes move the clock, so an idle window can never look newer
+  const j=JSON.stringify(S);writeLocal(j);
+  clearTimeout(mT);const mirror=()=>idbSet('latest',j);if(now)mirror();else mT=setTimeout(mirror,500);
   if(window.mcatApp){clearTimeout(pT);pT=setTimeout(pushMain,800)}
-  if(!dbDoc)return paintSync();
-  clearTimeout(dbT);
-  const push=async()=>{try{await dbDoc.set({ts:S.ts,json:j});sync='account'}catch{sync='device'}paintSync()};
-  if(now)push();else dbT=setTimeout(push,1500);
+  if(cloud){clearTimeout(dbT);if(now)push();else dbT=setTimeout(push,3000)}
   paintSync();
 }
+/* The account copy: documents are capped at 256 KB, so the state is compressed, split, and switched over by writing a small manifest last. */
+const CHUNK=200000;
+const b64=u=>{let s='';for(let i=0;i<u.length;i+=32768)s+=String.fromCharCode(...u.subarray(i,i+32768));return btoa(s)};
+const unb64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+const gz=async s=>b64(new Uint8Array(await new Response(new Blob([s]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()));
+const gunzip=s=>new Response(new Blob([unb64(s)]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
+const within=p=>Promise.race([p,timeout(15000)]);
+const snapData=s=>{const ex=s&&(typeof s.exists==='function'?s.exists():s.exists);return ex===false?null:s&&(typeof s.data==='function'?s.data():s.data)||null};
+async function readParts(g){let t='';for(let i=0;i<g.parts;i++){const d=snapData(await within(cloud.doc('state-'+g.gen+'-'+i).get()));if(!d||typeof d.d!=='string')throw new Error('missing part');t+=d.d}
+  return JSON.parse(g.enc==='gz'?await gunzip(t):t)}
+// Returns null if the account is empty, {ts} if unchanged since the last sync, or {ts,v}. Throws if it cannot be read, so nothing is overwritten.
+async function readRemote(){
+  const m=snapData(await within(cloud.doc('state').get()));cloudMeta=m;
+  if(!m)return null;
+  const got=(ts,raw)=>{const v=load(raw),hurt=lossy(raw,v);if(hurt)keep('rescue','account copy could not be read fully',JSON.stringify(raw));return {ts,v,hurt}};
+  if(typeof m.json==='string')return got(m.ts||0,JSON.parse(m.json)); // format of earlier versions
+  if(m.ts===syncedTs)return {ts:m.ts};
+  const descends=Array.isArray(m.seen)&&m.seen.includes(syncedTs); // false if the writer never saw our last copy
+  try{return {...got(m.ts,await readParts(m)),descends}}
+  catch(e){if(m.prev){const r=got(m.ts,await readParts(m.prev));keep('rescue','account copy was damaged',JSON.stringify(r.v));return {...r,hurt:true}}throw e}
+}
+async function writeRemote(){
+  const ts=S.ts,j=JSON.stringify(S),zip=typeof CompressionStream==='function',body=zip?await gz(j):j,gen=ts.toString(36)+Math.random().toString(36).slice(2,6),parts=Math.max(1,Math.ceil(body.length/CHUNK));
+  for(let i=0;i<parts;i++)await within(cloud.doc('state-'+gen+'-'+i).set({d:body.slice(i*CHUNK,(i+1)*CHUNK)}));
+  const was=cloudMeta,prev=was&&was.gen?{gen:was.gen,parts:was.parts,enc:was.enc}:null;
+  const seen=was?[...(was.seen||[]),was.ts].slice(-500):[];
+  cloudMeta={v:2,ts,gen,parts,enc:zip?'gz':'raw',seen,...(prev?{prev}:{})};
+  await within(cloud.doc('state').set(cloudMeta));
+  syncedTs=ts;try{localStorage.setItem(SYNC,String(ts))}catch{}
+  if(was&&was.prev)for(let i=0;i<was.prev.parts;i++)cloud.doc('state-'+was.prev.gen+'-'+i).delete().catch(()=>{});
+}
+function reconcile(r){
+  if(!r||!r.v||r.ts===syncedTs)return;
+  const same=JSON.stringify(r.v)===JSON.stringify(S),unchanged=!r.hurt&&((S.ts===syncedTs&&r.descends)||(!count(S)&&(S.epoch||0)<=(r.v.epoch||0)));
+  if(!same){
+    if(unchanged){if(count(r.v)<count(S))keep('safety','before taking changes from your other device');S=r.v}
+    else{keep('safety','before merging with your other device');S=merge(S,r.v);S.ts=Math.max(Date.now(),r.ts+1,(S.ts||0)+1)}
+  }
+  if(same||unchanged){S.ts=r.ts;syncedTs=r.ts;try{localStorage.setItem(SYNC,String(r.ts))}catch{}}
+  sig=sigOf();writeLocal(JSON.stringify(S));if(!same)swapped();
+}
+// After other data replaces ours: drop a session that names a missing question, and redraw.
+function swapped(){if(ui.quiz&&!ui.quiz.ids.every(byId))ui.quiz=null;if(!ui.quiz&&!typing())render()}
+async function push(){
+  if(!cloud)return;if(pushing){again=true;return}pushing=true;
+  try{do{again=false;reconcile(await readRemote());if(S.ts&&S.ts!==syncedTs)await writeRemote()}while(again);sync='account'}
+  catch{sync='device'}
+  pushing=false;paintSync();
+}
 const clock=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
-const syncText=()=>(sync==='account'?'Progress is saved to your account.':lsOk?'Progress is saved on this device only.':'Progress is not being saved. Copy a backup from the Bank tab before you leave.')+(lsOk&&lastSave?' Last saved '+clock(lastSave)+'.':'');
-/* ---------- autosave: every answer is written at once; these add a flush when the window hides or closes,
-   a snapshot of an unfinished session so it can be resumed, and rolling daily backups (also a file in the Mac app) ---------- */
-const QKEY='mcatqb_quiz',FKEY='mcatqb_full',BAK='mcatqb_bak';
-let qStr=null,fStr=null,pT,pendingQ=null,pendingF=null,lastBak=0,lastSave=0;
+const syncText=()=>(sync==='account'?'Progress is saved to your account.':lsOk?'Progress is saved on this device only.':'Progress is not being saved. Download a backup from the Bank tab before you leave.')+(lsOk&&lastSave?' Last saved '+clock(lastSave)+'.':'');
+/* ---------- autosave: flush when the window hides or closes, and a snapshot of an unfinished session so it can be resumed ---------- */
 function snapQuiz(){
+  if(!loaded)return;
   try{const Q=ui.quiz;
     if(Q&&Q.i<Q.ids.length){pendingQ=null;qStr=JSON.stringify({v:1,left:Q.deadline?Math.max(0,Q.deadline-Date.now()):0,Q})}else if(!pendingQ)qStr=null;
     if(ui.full)fStr=JSON.stringify(ui.full);else if(!pendingF)fStr=null;
     for(const[k,v]of[[QKEY,qStr],[FKEY,fStr]])v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch{}
   if(window.mcatApp){clearTimeout(pT);pT=setTimeout(pushMain,800)}
 }
-// The Mac app also keeps its own copy of the progress file, written by the main process, because the browser engine
-// writes localStorage to disk lazily and a force-quit or crash could lose the last seconds.
-function pushMain(){try{mcatApp.persist({s:JSON.stringify(S),q:qStr,f:fStr})}catch{}}
-const autoBaks=()=>{try{const b=JSON.parse(localStorage.getItem(BAK)||'[]');return Array.isArray(b)?b.filter(x=>x&&typeof x.json==='string'):[]}catch{return[]}};
-function dailyBackup(force){
-  if(!Object.keys(S.answers).length||(!force&&Date.now()-lastBak<6e5))return;
-  lastBak=Date.now();const j=JSON.stringify(S),d=iso();
-  try{const b=autoBaks();if(b[0]&&b[0].d===d)b[0]={d,n:Object.keys(S.answers).length,json:j};else b.unshift({d,n:Object.keys(S.answers).length,json:j});localStorage.setItem(BAK,JSON.stringify(b.slice(0,2)))}catch{}
-  if(window.mcatApp)try{mcatApp.backup(j)}catch{}
-}
-function flush(){save(true);snapQuiz();dailyBackup(true);if(window.mcatApp)pushMain();return JSON.stringify(S)}
+// The Mac app keeps its own copy, written by the main process, because the browser engine writes to disk lazily.
+function pushMain(){if(!loaded)return;try{mcatApp.persist({s:JSON.stringify(S),q:qStr,f:fStr})}catch{}}
+function flush(){if(!loaded)return null;save(true);snapQuiz();dailyBackup(true);if(window.mcatApp)pushMain();return JSON.stringify(S)}
 window.__flush=flush;
 addEventListener('pagehide',flush);
 addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
 // Another window wrote newer progress: take it, so this window cannot overwrite it later.
-addEventListener('storage',e=>{if(e.key!=='mcatqb'||!e.newValue)return;try{const n=JSON.parse(e.newValue);if((n.ts||0)>(S.ts||0)){S=load(n);if(!typing()&&!ui.quiz)render()}}catch{}});
-addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();flush();ui.msg='Saved.';paintMsg&&paintMsg()}});
+addEventListener('storage',e=>{if(e.key!=='mcatqb'||!e.newValue)return;try{const n=load(JSON.parse(e.newValue));if(newer(n,S)){if(count(n)<count(S))keep('safety','before taking changes from another window');S=n;sig=sigOf();swapped()}}catch{}});
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();flush();ui.msg='Saved.';paintMsg()}});
 function resumeQ(){const p=pendingQ;if(!p)return;pendingQ=null;ui.quiz=p.Q;if(pendingF&&p.Q.sim&&p.Q.sec===FULL[pendingF.res.length]){ui.full=pendingF;pendingF=null}if(p.Q.deadline)p.Q.deadline=Date.now()+p.left;p.Q.t0=Date.now();render()}
 function dropQ(){pendingQ=null;try{localStorage.removeItem(QKEY)}catch{}render()}
 function nextFull(){const f=pendingF;pendingF=null;ui.full=f;startSim(FULL[f.res.length],true)}
 function dropFull(){pendingF=null;ui.full=null;render()}
-function downloadBackup(){const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(S)],{type:'application/json'}));a.download='mcat-qbank-backup-'+iso()+'.json';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+async function saveFile(name,text){
+  try{const dl=window.claude&&await claude.use('downloads');if(dl){await dl.save({filename:name,data:text});return}}
+  catch{ui.msg='The download was not allowed. Use Copy backup instead.';return paintMsg()}
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+const downloadBackup=()=>saveFile('mcat-qbank-backup-'+iso()+'.json',JSON.stringify(S));
+// Replaces all progress with a backup: the current progress is copied first, and an empty backup never replaces real work.
+function restore(v,why){
+  const n=load(v);
+  if(!count(n)&&count(S))return 'That backup is empty, so nothing was changed.';
+  keep('safety',why||'before restoring a backup');
+  S=n;S.epoch=Date.now();ui.quiz=null;save(true);return 'Backup restored.';
+}
+function backupRows(){
+  const pick=k=>baks.filter(b=>b.kind===k).slice(0,k==='daily'?3:4),list=[...pick('daily'),...pick('safety'),...pick('rescue')];
+  if(!list.length)return null;
+  return h('div',{},h('h2',{},'Automatic copies'),list.map(b=>{const when=new Date(b.at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+    const label=b.kind==='daily'?'Restore automatic backup from '+b.d+' ('+b.n+' answers)':b.kind==='safety'?'Restore safety copy: '+b.why+' ('+when+', '+b.n+' answers)':'Download rescued data ('+when+')';
+    return h('div',{class:'row'},h('button',{onclick:()=>{
+      if(b.kind==='rescue')return saveFile('mcat-qbank-rescued-'+b.d+'.json',b.json);
+      if(ui.confirmBak!==b.k){ui.confirmBak=b.k;render();return}ui.confirmBak=null;ui.msg=importText(b.json);render()}},ui.confirmBak===b.k?'Click again to replace current progress':label))}));
+}
 function paintSync(){const e=$('#sync');if(e)e.textContent=syncText()}
 const timeout=ms=>new Promise((_,r)=>setTimeout(r,ms));
+// True when loading a stored copy had to leave something out, so the original is worth keeping.
+const lossy=(raw,n)=>!raw||typeof raw!=='object'||Array.isArray(raw)||['answers','notes','flags','tags','log'].some(k=>raw[k]!=null&&(typeof raw[k]!=='object'||Object.keys(raw[k]).length>Object.keys(n[k]).length))
+  ||['custom','exams','cars'].some(k=>raw[k]!=null&&(!Array.isArray(raw[k])||raw[k].length>n[k].length))||(Array.isArray(raw.hist)&&Math.min(raw.hist.length,HIST_MAX)>n.hist.length);
+function readState(text,source){
+  if(typeof text!=='string'||!text)return null;
+  let v;try{v=JSON.parse(text)}catch{}
+  const n=load(v),hurt=!v||lossy(v,n);
+  if(hurt){keep('rescue',source+' could not be read fully',text);try{if(!localStorage.getItem('mcatqb_corrupt'))localStorage.setItem('mcatqb_corrupt',text)}catch{}ui.damaged=true}
+  return v&&typeof v==='object'&&!Array.isArray(v)?{s:n,hurt}:null;
+}
 async function init(){
-  if(window.mcatApp)try{const m=await Promise.race([mcatApp.load(),timeout(3000)]);
-    if(m&&typeof m.s==='string'){const mt=JSON.parse(m.s).ts||0;let lt=0;try{lt=JSON.parse(localStorage.getItem('mcatqb')||'{}').ts||0}catch{}
-      if(mt>lt){localStorage.setItem('mcatqb',m.s);for(const[k,v]of[[QKEY,m.q],[FKEY,m.f]])v?localStorage.setItem(k,v):localStorage.removeItem(k)}}}catch{}
-  let raw=null;
-  try{raw=localStorage.getItem('mcatqb');const l=JSON.parse(raw||'null');if(l)S=load(l)}
-  catch{ // unreadable: keep the raw text so it can be recovered, and do not let a blank state overwrite it silently
-    try{if(raw)localStorage.setItem('mcatqb_corrupt',raw)}catch{}ui.msg='Your saved progress could not be read. A copy of the damaged data was kept. Restore an automatic backup in the Bank tab.'}
+  try{navigator.storage&&navigator.storage.persist&&navigator.storage.persist().catch(()=>{})}catch{}
+  await Promise.race([loadBaks(),timeout(3000)]).catch(()=>{});
+  try{syncedTs=Number(localStorage.getItem(SYNC))||0}catch{}
+  // Take the newest readable copy among this window's storage, the mirror, and the Mac app's file.
+  let local=null,mirror=null,file=null,m=null;
+  try{local=readState(localStorage.getItem('mcatqb'),'saved progress')}catch{}
+  try{mirror=readState(await Promise.race([idbGet('latest'),timeout(3000)]),'mirror copy')}catch{}
+  if(window.mcatApp)try{m=await Promise.race([mcatApp.load(),timeout(3000)]);if(m)file=readState(m.s,'app progress file')}catch{}
+  // An intact copy always beats a damaged one, however new the damaged one claims to be; what survives in the damaged one is merged in.
+  const found=[local,mirror,file].filter(Boolean),newest=a=>a.reduce((x,c)=>!x||newer(c.s,x)?c.s:x,null);
+  let best=newest(found.filter(c=>!c.hurt))||newest(found);
+  for(const c of found)if(c.hurt&&best&&c.s!==best&&(c.s.epoch||0)===(best.epoch||0))best=merge(best,{...c.s,ts:0});
+  if(best){S=best;sig=sigOf()}
+  if(best&&(!local||best!==local.s)){writeLocal(JSON.stringify(S));if(file&&!newer(best,file.s))try{for(const[k,v]of[[QKEY,m.q],[FKEY,m.f]])v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch{}}
+  if(ui.damaged)ui.msg=best&&count(best)?'Some saved data was damaged. Your progress was recovered from a second copy, and the damaged data was kept (Bank tab).':'Your saved progress could not be read. A copy of the damaged data was kept. Restore an automatic backup in the Bank tab.';
+  if(!sig)sig=sigOf();
+  dailyBackup();
   qStr=localStorage.getItem(QKEY);fStr=localStorage.getItem(FKEY);
-  try{const q=JSON.parse(localStorage.getItem(QKEY)||'null');
+  try{const q=JSON.parse(qStr||'null');
     // A deleted question would shift every later position, so a session with a missing question is dropped.
     if(q&&q.v===1&&q.Q&&Array.isArray(q.Q.ids)&&q.Q.ids.length&&q.Q.ids.every(byId)&&Number.isInteger(q.Q.i)&&q.Q.i>=0&&q.Q.i<q.Q.ids.length&&Array.isArray(q.Q.res))pendingQ=q}catch{}
-  try{const f=JSON.parse(localStorage.getItem(FKEY)||'null');
+  try{const f=JSON.parse(fStr||'null');
     if(f&&Array.isArray(f.res)&&f.res.length>0&&f.res.length<FULL.length&&f.res.every(r=>r&&FULL.includes(r.sec)&&Number.isFinite(r.ok)&&Number.isFinite(r.n)))pendingF=f}catch{}
   if(window.mcatApp)mcatApp.onImport(t=>{ui.quiz=null;ui.tab='bank';ui.msg=importText(t);render()});
+  loaded=true;
   render();
   try{
     if(!window.claude)return;
     const [db,user]=await Promise.all([claude.use('db'),claude.use('user')]);
     if(!db||!user)return;
-    dbDoc=db.collection('data/users/'+await user.id()).doc('state');
-    let remote=null,read=false;
-    try{const snap=await Promise.race([dbDoc.get(),timeout(10000)]);
-      const ex=snap&&(typeof snap.exists==='function'?snap.exists():snap.exists);
-      const d=snap&&(typeof snap.data==='function'?snap.data():snap);
-      read=true;
-      if(ex!==false&&d&&d.json)remote={ts:d.ts||0,v:JSON.parse(d.json)}}catch{}
-    // If the account copy could not be read, writing now could erase newer progress from another device.
-    if(!read){dbDoc=null;sync='device'}
-    else if(remote&&remote.ts>(S.ts||0)){S=load(remote.v);try{localStorage.setItem('mcatqb',JSON.stringify(S))}catch{};sync='account'}
-    else if(S.ts){sync='account';save()}
-    else sync='account';
-    if(!ui.quiz&&!typing())render();else paintSync();
+    cloud=db.collection('data/users/'+await user.id());
+    await push();
+    if(!ui.quiz&&!typing())render();
   }catch{}
 }
 
@@ -1536,7 +1679,7 @@ function grade(q,ok,ms,conf){ // conf: g guess, u unsure, s sure (undefined in t
   else{a.ivl=1;a.ease=Math.max(1.3,a.ease-(ok?.15:conf==='s'?.3:.2))} // a confident miss is penalised most
   if(conf){const c=a.conf||(a.conf={});(c[conf]||(c[conf]=[0,0]))[ok?0:1]++;if(!ok&&conf==='s')a.over=(a.over||0)+1}
   a.base=a.ivl;a.baseEase=a.ease;a.rate=null;a.reason=null; // base lets a later rating or reason check adjust without compounding
-  a.due=day()+gap(a.ivl);
+  a.due=day()+gap(a.ivl);a.t=Date.now();
   ok?a.right++:a.wrong++; a.ms+=Math.min(ms,3e5); a.last=ok?'r':'w';
   if(ok)delete a.rl;else a.rl=Date.now()+10*6e4; // a miss is offered again after about ten minutes, as well as tomorrow
   if(!ok&&a.wrong>=OPT().leechAt&&a.wrong>=a.right){S.susp[q.id]=true;addTag(q.id,'leech');a.leeched=true} // Anki's leech rule: stop wasting time on a card that will not stick
@@ -1646,7 +1789,7 @@ function simView(){
     pal);
 }
 function del(id){
-  const Q=ui.quiz;S.custom=S.custom.filter(c=>c.id!==id);for(const m of[S.answers,S.flags,S.notes])delete m[id];
+  const Q=ui.quiz;keep('safety','before deleting a question');S.custom=S.custom.filter(c=>c.id!==id);for(const m of[S.answers,S.flags,S.notes])delete m[id];
   for(let j=Q.ids.length-1;j>=0;j--)if(Q.ids[j]===id){Q.ids.splice(j,1);if(j<Q.res.length)Q.res.splice(j,1);if(j<Q.i)Q.i--} // also drops relearning repeats
   save();go(0);
 }
@@ -1654,7 +1797,7 @@ function del(id){
 const RATE={h:[.6,-.15],g:[1,0],e:[1.5,.15]};
 function resched(q){
   const a=ans(q.id),[f,de]=RATE[a.rate||'g'],cap=a.reason==='n'?1:a.reason==='p'?4:MAX_IVL; // "lucky" returns tomorrow; "partly" within 4 days
-  a.ivl=Math.max(1,Math.min(cap,Math.round(a.base*f)));a.ease=Math.max(1.3,Math.min(3,a.baseEase+de));a.due=day()+gap(a.ivl);save();render();
+  a.ivl=Math.max(1,Math.min(cap,Math.round(a.base*f)));a.ease=Math.max(1.3,Math.min(3,a.baseEase+de));a.due=day()+gap(a.ivl);a.t=Date.now();save();render();
 }
 const nextIvl=(a,k)=>{const cap=a.reason==='n'?1:a.reason==='p'?4:MAX_IVL;return Math.max(1,Math.min(cap,Math.round((a.base||a.ivl||1)*RATE[k][0])))};
 const rate=(q,r)=>{ans(q.id).rate=r;resched(q)};
@@ -1938,11 +2081,12 @@ const stateOf=q=>{const a=ans(q.id);return S.susp[q.id]?'Suspended':buried(q.id)
 const BSTATES={all:()=>true,new:q=>!ans(q.id),due:q=>ans(q.id)&&ans(q.id).due<=day(),missed:q=>ans(q.id)?.last==='w',suspended:q=>S.susp[q.id],buried:q=>buried(q.id),flagged:q=>S.flags[q.id],leech:q=>S.tags[q.id]?.includes('leech')||leech(ans(q.id)),tagged:q=>tagsOf(q.id).length>0};
 const BSORT={due:(a,b)=>(ans(a.id)?ans(a.id).due:1e9)-(ans(b.id)?ans(b.id).due:1e9),interval:(a,b)=>(ans(b.id)?.ivl||0)-(ans(a.id)?.ivl||0),ease:(a,b)=>(ans(a.id)?.ease||9)-(ans(b.id)?.ease||9),misses:(a,b)=>(ans(b.id)?.wrong||0)-(ans(a.id)?.wrong||0),subject:(a,b)=>String(subjOf(a)).localeCompare(subjOf(b)),bank:()=>0};
 function bulk(ids,op,arg){
+  if(op==='forget'||op==='unsuspend'||op==='untag')keep('safety','before '+op+' of '+ids.length+' questions');
   for(const id of ids){
     if(op==='suspend')S.susp[id]=true;else if(op==='unsuspend')delete S.susp[id];
     else if(op==='bury')S.bury[id]=day()+1;else if(op==='unbury')delete S.bury[id];
     else if(op==='forget'){delete S.answers[id]} // back to New; the review history stays in the log
-    else if(op==='due'&&ans(id))ans(id).due=day()+arg;
+    else if(op==='due'&&ans(id)){ans(id).due=day()+arg;ans(id).t=Date.now()}
     else if(op==='flag')S.flags[id]?delete S.flags[id]:(S.flags[id]=true);
     else if(op==='tag')addTag(id,arg);else if(op==='untag')delTag(id,arg);
   }
@@ -2124,7 +2268,7 @@ function examsView(){
     h('div',{class:'row'},SCORE_SECS.map(([k,l])=>h('input',{id:'es'+k,type:'number',min:118,max:132,placeholder:l,'aria-label':l+' score',style:'width:9em',value:E.s[k]??'',oninput:e=>E.s[k]=e.target.value})),
       h('button',{class:'primary',onclick:saveScore},'Save score')),
     exams.length?[exams.map(x=>h('div',{class:'stat'},h('span',{},x.date+' '+x.name),h('div',{class:'bar'},h('i',{style:'width:'+Math.max(0,Math.min(100,Math.round(100*(x.total-472)/56)))+'%'})),
-        h('span',{},x.total+' ('+SCORE_SECS.map(([k])=>x.s[k]).join('/')+')'),h('button',{'aria-label':'Delete '+x.name,onclick:()=>{S.exams=S.exams.filter(y=>y.id!==x.id);save();render()}},'✕'))),
+        h('span',{},x.total+' ('+SCORE_SECS.map(([k])=>x.s[k]).join('/')+')'),h('button',{'aria-label':'Delete '+x.name,onclick:()=>{keep('safety','before deleting a practice score');S.exams=S.exams.filter(y=>y.id!==x.id);save();render()}},'✕'))),
       exams.length>1&&h('p',{class:'muted'},'Change since your first exam: '+(exams[exams.length-1].total-exams[0].total>=0?'+':'')+(exams[exams.length-1].total-exams[0].total)+' points. Sections: Chem/Phys, CARS, Bio/Biochem, Psych/Soc.')]:h('p',{class:'muted'},'No scores yet.'),
     h('h2',{},'Log a missed question'),
     h('p',{class:'muted'},'Log each miss from a full length or Section Bank set by number. No question text is stored. Each miss returns on the repeat schedule.'),
@@ -2174,9 +2318,9 @@ function bankView(){
       h('button',{onclick:()=>{const t=exportMissed();t?copyOut(t,'Missed questions copied. In Anki use File > Import and paste into a .txt file; fields are separated by tabs.'):(ui.msg='No missed questions yet.',paintMsg())}},'Copy missed as Anki cards'),
       h('button',{onclick:()=>copyOut(JSON.stringify(S),'Backup copied. Paste it into the box above to restore it later.')},'Copy backup'),
       h('button',{onclick:downloadBackup},'Download backup file')),
-    autoBaks().map((b,i)=>h('div',{class:'row'},h('button',{onclick:()=>{if(ui.confirmBak!==i){ui.confirmBak=i;render();return}ui.confirmBak=null;ui.msg=importText(b.json);render()}},ui.confirmBak===i?'Click again to replace current progress':'Restore automatic backup from '+b.d+' ('+(b.n||0)+' answers)'))),
+    backupRows(),
     h('p',{class:'msg',id:'msg',role:'status'},ui.msg),
-    h('button',{onclick:()=>{if(!ui.confirmReset){ui.confirmReset=true;render();return}S={...blank(),custom:S.custom,exam:S.exam};ui.confirmReset=false;save();render()}},ui.confirmReset?'Click again to erase all progress':'Reset progress'));
+    h('button',{onclick:()=>{if(!ui.confirmReset){ui.confirmReset=true;render();return}keep('safety','before reset');S={...blank(),custom:S.custom,exam:S.exam,opt:S.opt,epoch:Date.now()};ui.confirmReset=false;save(true);render()}},ui.confirmReset?'Click again to erase all progress':'Reset progress'));
 }
 const exportMissed=()=>bank().filter(q=>ans(q.id)?.last==='w').map(q=>[q.q,q.card?q.back:q.choices[q.answer]+' — '+q.why].map(t=>t.replace(/\s*\n\s*/g,'<br>').replace(/\t/g,' ')).join('\t')).join('\n');
 async function copyOut(t,ok){try{await navigator.clipboard.writeText(t);ui.msg=ok}catch{const b=$('#imp');if(b){b.value=t;ui.msg='Copy the text from the box.'}else ui.msg='Copying failed. Use the Bank tab to copy a backup.'}paintMsg()}
@@ -2248,7 +2392,7 @@ const badWhy=r=>!r||typeof r!=='object'?'not an object':typeof r.front==='string
 function importText(t,pack){
   t=String(t).replace(/^﻿/,'').trim();
   let v;try{v=JSON.parse(t)}catch{v=tableQs(t);if(!v.length)v=tsvCards(t);if(!v.length)return 'That is neither valid JSON nor a table with a header row (question, A, B, C, D, answer) nor tab-separated flashcards. Check the brackets and quotes.'}
-  if(v&&!Array.isArray(v)&&v.answers&&typeof v.answers==='object'){S=load(v);save();return 'Backup restored.'}
+  if(v&&!Array.isArray(v)&&v.answers&&typeof v.answers==='object')return restore(v);
   const arr=Array.isArray(v)?v:v&&v.questions;
   if(!Array.isArray(arr))return 'Expected a JSON array of questions or a backup.';
   const have=new Set(bank().map(q=>q.q));let add=0,dup=0,bad=[];
@@ -2273,7 +2417,7 @@ function banksList(){
   const kb=Math.round(JSON.stringify(S).length/1024);
   return [Object.keys(g).length?Object.entries(g).map(([n,ids])=>h('div',{class:'item'},h('div',{},h('b',{},n),h('p',{class:'muted'},ids.length+' items')),
       h('button',{'aria-label':'Remove bank '+n,onclick:()=>{if(ui.delPack!==n){ui.delPack=n;render();return}
-        const set=new Set(ids);S.custom=S.custom.filter(q=>!set.has(q.id));for(const id of ids){delete S.answers[id];delete S.flags[id];delete S.notes[id]}ui.delPack=null;save();ui.msg='Removed '+n+'.';render()}},ui.delPack===n?'Click again to remove it and its progress':'Remove'))):h('p',{class:'muted'},'No banks added yet.'),
+        const set=new Set(ids);keep('safety','before removing a bank');S.custom=S.custom.filter(q=>!set.has(q.id));for(const id of ids){delete S.answers[id];delete S.flags[id];delete S.notes[id]}ui.delPack=null;save();ui.msg='Removed '+n+'.';render()}},ui.delPack===n?'Click again to remove it and its progress':'Remove'))):h('p',{class:'muted'},'No banks added yet.'),
     h('p',{class:'muted'},'Saved data: about '+(kb>1024?(kb/1024).toFixed(1)+' MB':kb+' KB')+'. Browsers allow about 5 MB, so a very large bank may need splitting.')];
 }
 const SUBJ_SEC={BIO:'BB',BC:'BB',GC:'CP',OC:'CP',PHY:'CP',PSY:'PS',SOC:'PS',CARS:'CARS'};

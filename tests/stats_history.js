@@ -1,7 +1,7 @@
 // Stats page: review history is recorded, survives reload, undo removes it, and every section renders.
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch(),c=await b.newContext(),p=await c.newPage(),errs=[];p.on('pageerror',e=>errs.push(String(e)));
-await p.goto('file:///home/user/mcat-qbank/index.html');await p.waitForTimeout(300);const out={};
+await p.goto('file:///home/user/mcat-qbank/index.html');await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);await p.waitForTimeout(300);const out={};
 out.rec=await p.evaluate(()=>{S.hist=[];startQuiz(['bb01','bb02','bb03'],'T');const Q=ui.quiz;
   for(const ok of [true,false]){const q=byId(Q.ids[Q.i]);Q.picked=ok?q.answer:(q.answer+1)%4;Q.conf=ok?'s':'u';submit();if(Q.i<Q.ids.length-1&&!ok&&0)next();next()}
   return [S.hist.length,S.hist[0].length,S.hist[0][2],S.hist[0][6]]});
@@ -15,7 +15,7 @@ out.tiles=['Answered today','Days studied','Longest streak','Mature (21 days or 
 for(const r of ['90 days','1 year','All time','30 days']){await p.click('role=button[name="'+r+'"]')}
 out.ranges=await p.evaluate(()=>[ui.sr,document.querySelectorAll('.act').length,document.querySelectorAll('.heat i').length]);
 // persistence: reload keeps history, time and log
-await p.reload();await p.waitForTimeout(300);
+await p.reload();await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);await p.waitForTimeout(300);
 out.persist=await p.evaluate(()=>[S.hist.length>=4,Object.keys(S.time).length,Object.keys(S.log).length>=4]);
 // active-time tracker adds time while the page is active
 out.timer=await p.evaluate(async()=>{const d=day(),b=S.time[d]||0;lastIn=Date.now();await new Promise(r=>setTimeout(r,5600));return S.time[d]-b});

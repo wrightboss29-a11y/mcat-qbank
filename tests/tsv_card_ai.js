@@ -5,7 +5,7 @@ const srv=http.createServer((req,res)=>{res.setHeader('Access-Control-Allow-Orig
     res.end(JSON.stringify({choices:[{message:{content:'Sure: '+JSON.stringify({cards:[{front:'Key idea of competitive inhibition?',back:'Km up, Vmax unchanged.'}]})}}]}))})
 }).listen(0,async()=>{
   const b=await chromium.launch(),p=await b.newPage(),errs=[];p.on('pageerror',e=>errs.push(String(e)));
-  await p.goto('file:///home/user/mcat-qbank/index.html');
+  await p.goto('file:///home/user/mcat-qbank/index.html');await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
   // tab-separated import: Anki-style <br>, optional section and topic, junk lines skipped, JSON still works
   const tsv=await p.evaluate(()=>{const m=importText('Front one\tBack<br>line two\tPS\tMemory\nno tab here\nFront two\tBack two');return [m,S.custom.map(c=>[c.card,c.section,c.topic,c.back])]});
   const bad=await p.evaluate(()=>importText('just some words'));

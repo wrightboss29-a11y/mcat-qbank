@@ -4,7 +4,7 @@ const URL='file:///home/user/mcat-qbank/index.html';
 (async()=>{const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:900,height:900}});const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(String(e)));p.on('dialog',d=>d.accept().catch(()=>{}));
 const R={},fail=[];const chk=(n,c)=>{if(!c)fail.push(n)};
 // A. heavy but realistic state: every question answered, full history, 300 flashcards, notes and flags
-await p.goto(URL);
+await p.goto(URL);await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
 await p.evaluate(()=>{
   const now=Date.now(),d=day();
   for(const q of bank()){S.answers[q.id]={ivl:1+q.id.length%40,ease:2.5,right:3,wrong:1,ms:40000,due:d+(q.id.length%30)-5,last:q.id.length%4?'r':'w',base:5,baseEase:2.5,conf:{s:[3,1]}};S.notes[q.id]='note '+q.id;if(q.id.length%5===0)S.flags[q.id]=true}
@@ -15,7 +15,7 @@ await p.evaluate(()=>{
 });
 R.kb=await p.evaluate(()=>Math.round(localStorage.getItem('mcatqb').length/1024));
 chk('state under 3 MB',R.kb<3000);
-const t0=Date.now();await p.reload();R.loadMs=Date.now()-t0;chk('load < 3 s',R.loadMs<3000);
+const t0=Date.now();await p.reload();await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);R.loadMs=Date.now()-t0;chk('load < 3 s',R.loadMs<3000);
 R.tabs={};
 for(const t of ['Today','Practice','Saved','Plan','Stats','Browse','Exams','Bank']){const a=Date.now();await p.click('role=tab[name^="'+t+'"]');await p.waitForTimeout(20);R.tabs[t]=Date.now()-a;chk('tab '+t+' < 1.5 s',R.tabs[t]<1500)}
 R.saveMs=await p.evaluate(()=>{const a=performance.now();for(let i=0;i<20;i++)save();return Math.round((performance.now()-a)/20)});chk('save < 80 ms',R.saveMs<80);

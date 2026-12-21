@@ -1,6 +1,6 @@
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const p=await b.newPage();const errs=[];p.on('pageerror',e=>errs.push(String(e)));
-await p.goto('file:///home/user/mcat-qbank/index.html');
+await p.goto('file:///home/user/mcat-qbank/index.html');await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
 // weak drill: 4 attempts at 25% on Metabolism -> offered; strong topic -> not offered
 const weak=await p.evaluate(()=>{S.answers.bb02={ivl:1,ease:2,right:1,wrong:3,ms:1,due:0,last:'w'};ui.tab='today';render();
   const ws=weakSet();return [ws.weak,ws.ids.length>0,ws.ids.every(id=>byId(id).topic==='Metabolism'),document.body.innerText.includes('Drill weak topics: Metabolism')]});
