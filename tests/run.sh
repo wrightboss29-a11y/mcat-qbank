@@ -1,0 +1,17 @@
+#!/bin/sh
+# sh tests/run.sh           all browser tests, 4 at a time
+# sh tests/run.sh fixes srs only those
+# sh tests/run.sh mac       Electron checks (Linux, needs xvfb)
+cd "$(dirname "$0")/.." || exit 1
+out=$(mktemp -d)
+if [ "$1" = mac ]; then
+  cp index.html app/index.html; names="electron electron_crash electron_safety"; run="xvfb-run -a node"; jobs=1
+else
+  names=${*:-$(cd tests && ls *.js | grep -v '^electron' | sed 's/\.js$//')}; run=node; jobs=4
+fi
+printf '%s\n' $names | xargs -P $jobs -I{} sh -c "timeout 500 $run tests/{}.js >$out/{}.out 2>&1 || echo FAIL >>$out/{}.out"
+bad=0
+for n in $names; do
+  if tail -1 $out/$n.out | grep -q '^FAIL' || grep -q '"errs":\[[^]]' $out/$n.out; then bad=1; echo "FAIL $n"; tail -4 $out/$n.out | cut -c1-400; fi
+done
+rm -rf "$out"; [ $bad = 0 ] && echo "all passed"; exit $bad
