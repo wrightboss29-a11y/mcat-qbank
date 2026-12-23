@@ -1,6 +1,6 @@
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:390,height:800}});const errs=[];p.on('pageerror',e=>errs.push(String(e)));
-await p.goto('file:///home/user/mcat-qbank/index.html');await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
+await p.goto('file://'+require('path').join(__dirname,'..','index.html'));await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
 await p.click('role=tab[name^="Practice"]');
 await p.selectOption('#psubj','OC');await p.selectOption('#plvl','3');
 const m=await p.evaluate(()=>document.body.innerText.match(/\d+ questions match/)[0]);
@@ -9,7 +9,7 @@ await p.click('text=Start practice');
 const q=await p.evaluate(()=>{const Q=ui.quiz;return [Q.ids.every(id=>subjOf(byId(id))==='OC'),Q.ids.every(id=>byId(id).lvl===3)]});
 await p.locator('.choice').first().click();await p.keyboard.press('s');await p.keyboard.press('Enter');
 const ex=await p.evaluate(()=>[document.querySelectorAll('.exs p').length,document.querySelector('.tag').textContent,document.querySelectorAll('.exs .good').length]);
-await p.screenshot({path:'/tmp/claude-0/-home-user/7806a5ca-ec26-5f86-9993-2a4fde89c3ad/scratchpad/ex.png',fullPage:true});
+await p.screenshot({path:require('path').join(require('os').tmpdir(),'ex.png'),fullPage:true});
 await p.evaluate(()=>{ui.quiz=null;ui.tab='stats';render()});
 const st=await p.evaluate(()=>document.body.innerText.includes('By subject'));
 const imp=await p.evaluate(()=>{const c=clean({q:'x',choices:['a','b','c','d'],answer:1,subj:'OC',lvl:2,ex:['1','2','3','4']});const d=clean({q:'x',choices:['a','b','c','d'],answer:1,subj:'zz',lvl:9,ex:['1']});return [c.subj,c.lvl,c.ex.length,d.subj,d.lvl,d.ex]});

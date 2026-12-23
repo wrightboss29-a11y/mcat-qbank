@@ -1,6 +1,6 @@
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const p=await b.newPage();const errs=[];p.on('pageerror',e=>errs.push(String(e)));
-await p.goto('file:///home/user/mcat-qbank/index.html');await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);await p.click('text=Start today');
+await p.goto('file://'+require('path').join(__dirname,'..','index.html'));await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);await p.click('text=Start today');
 await p.keyboard.press('1');await p.keyboard.press('s');await p.keyboard.press('Enter');await p.keyboard.press('Enter');
 await p.keyboard.press('2');await p.keyboard.press('s');await p.keyboard.press('Enter');
 await p.click('text=← Back');

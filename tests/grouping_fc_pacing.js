@@ -1,6 +1,6 @@
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const p=await b.newPage();const errs=[];p.on('pageerror',e=>errs.push(String(e)));
-await p.goto('file:///home/user/mcat-qbank/index.html');await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
+await p.goto('file://'+require('path').join(__dirname,'..','index.html'));await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
 const order=await p.evaluate(()=>{startQuiz(['ca01','bb01','ca02','bb02','ca03'],'T');return ui.quiz.ids.join(',')});
 // answer two questions (one right, one wrong), then check stats by concept and the summary pacing tile
 await p.evaluate(()=>{ui.quiz=null;startQuiz(['bb01','ps01'],'T');let Q=ui.quiz;Q.picked=byId('bb01').answer;(ui.quiz.conf=ui.quiz.picked===byId(ui.quiz.ids[ui.quiz.i]).answer?'s':'u',submit());next();Q=ui.quiz;Q.picked=(byId('ps01').answer+1)%4;(ui.quiz.conf=ui.quiz.picked===byId(ui.quiz.ids[ui.quiz.i]).answer?'s':'u',submit());next();Q=ui.quiz;Q.picked=byId(Q.ids[Q.i]).answer;Q.conf='s';submit();next()});

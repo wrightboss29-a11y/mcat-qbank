@@ -2,7 +2,7 @@
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:1000,height:900}});const p=await ctx.newPage();const errs=[],fail=[],R={};p.on('pageerror',e=>errs.push(String(e)));
 const chk=(n,c)=>{if(!c)fail.push(n)};
-await p.goto('file:///home/user/mcat-qbank/index.html');await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
+await p.goto('file://'+require('path').join(__dirname,'..','index.html'));await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
 const ev=(f,a)=>p.evaluate(f,a);
 // 1. desired retention rescales the first interval; the default is unchanged
 R.ret=await ev(()=>{const out={};const ids=SAMPLE.filter(q=>!q.card).slice(0,3).map(q=>q.id);

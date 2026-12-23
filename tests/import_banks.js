@@ -1,8 +1,8 @@
 // Question-bank import: CSV/TSV/JSON files, quoting, reasons for skipped rows, named banks.
 const fs=require('fs'),{chromium}=require('playwright');
 (async()=>{const b=await chromium.launch(),p=await b.newPage(),errs=[];p.on('pageerror',e=>errs.push(String(e)));
-await p.goto('file:///home/user/mcat-qbank/index.html');await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);await p.waitForTimeout(300);const out={};
-const dir='/tmp/claude-0/-home-user/7806a5ca-ec26-5f86-9993-2a4fde89c3ad/scratchpad/';
+await p.goto('file://'+require('path').join(__dirname,'..','index.html'));await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);await p.waitForTimeout(300);const out={};
+const dir=require('path').join(require('os').tmpdir(),'');
 fs.writeFileSync(dir+'a.csv','﻿Section,Topic,Category,Passage,Question,A,B,C,D,Answer,Explanation\r\nBio/Biochem,Enzymes,1A,"Passage line one\nline two, with comma",Q one?,"yes, really",no,maybe,never,A,"Because ""quotes"" and, commas"\r\nChem/Phys,Circuits,4C,,Q two?,1,2,3,4,3,third\r\nBB,x,,,Bad row?,only,,,,B,no\r\nBB,x,,,Q one?,a,b,c,d,A,dup\r\nCARS,,CW,,Q five?,a,b,c,d,d,ok\r\n');
 fs.writeFileSync(dir+'b.tsv','question\tchoices\tanswer\twhy\tsection\tbank\nTab q?\tred | green | blue\tgreen\tbecause\tPS\tMy UWorld notes\n');
 fs.writeFileSync(dir+'c.json',JSON.stringify([{q:'Json q?',choices:['a','b'],answer:1,why:'w',section:'PS',topic:'t'},{q:'No answer?',choices:['a','b'],answer:5}]));

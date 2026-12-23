@@ -1,7 +1,7 @@
 // Regression tests for bugs found in the December audit.
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch(),p=await b.newPage(),errs=[],fail=[];p.on('pageerror',e=>errs.push(String(e)));const chk=(n,c)=>{if(!c)fail.push(n)};
-await p.goto('file:///home/user/mcat-qbank/index.html');await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);const ev=(f,a)=>p.evaluate(f,a);
+await p.goto('file://'+require('path').join(__dirname,'..','index.html'));await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);const ev=(f,a)=>p.evaluate(f,a);
 const r=await ev(()=>{const R={},Q=SAMPLE.filter(q=>!q.card),id=i=>Q[i].id;
   // same-day repeats must not stretch the gap; a miss still resets; a late review still grows
   for(let i=0;i<5;i++)grade(Q[0],true,1,'s');R.sameDay=ans(id(0)).ivl===3&&ans(id(0)).due===day()+3;

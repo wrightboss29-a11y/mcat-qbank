@@ -1,5 +1,5 @@
 const {chromium}=require('playwright');
-const URL='file:///home/user/mcat-qbank/index.html';
+const URL='file://'+require('path').join(__dirname,'..','index.html');
 (async()=>{const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:900,height:900}});const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(String(e)));
 await p.goto(URL);await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
 const R={};

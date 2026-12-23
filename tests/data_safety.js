@@ -1,6 +1,6 @@
 // Data safety: nothing the user did may be lost or become unreadable. Round trips, corruption, wiped storage,
 // destructive actions, and account sync between devices (with the real 256 KB per-document limit).
-const {chromium}=require('playwright');const URL='file:///home/user/mcat-qbank/index.html';
+const {chromium}=require('playwright');const URL='file://'+require('path').join(__dirname,'..','index.html');
 (async()=>{const b=await chromium.launch(),errs=[],fail=[],R={};const chk=(n,c)=>{if(!c)fail.push(n)};
 const open=async(ctx,init)=>{const p=await ctx.newPage();p.on('pageerror',e=>errs.push(String(e)));if(init)await init(p);await p.goto(URL);await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);await p.waitForFunction(()=>document.querySelector('#app').children.length>0);await p.waitForTimeout(150);return p};
 const fill=p=>p.evaluate(()=>{const q=SAMPLE.filter(x=>!x.card);for(let i=0;i<60;i++)grade(q[i],i%4!==0,3000,'gus'[i%3]);S.notes[q[1].id]='my note';S.flags[q[2].id]=true;addTag(q[3].id,'mine');S.susp[q[4].id]=true;S.bury[q[5].id]=day()+1;S.opt={ret:.85};S.exam='2027-01-15';S.perDay=15;

@@ -1,6 +1,6 @@
 // Stress test: large state, rapid input, repeated renders, bulk and hostile imports. Fails (exit 1) on any error, slow step or inconsistency.
 const {chromium}=require('playwright');
-const URL='file:///home/user/mcat-qbank/index.html';
+const URL='file://'+require('path').join(__dirname,'..','index.html');
 (async()=>{const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:900,height:900}});const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(String(e)));p.on('dialog',d=>d.accept().catch(()=>{}));
 const R={},fail=[];const chk=(n,c)=>{if(!c)fail.push(n)};
 // A. heavy but realistic state: every question answered, full history, 300 flashcards, notes and flags
