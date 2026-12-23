@@ -9,7 +9,7 @@ const srv=http.createServer((req,res)=>{
   });
 }).listen(0,async()=>{
   const port=srv.address().port,b=await chromium.launch(),p=await b.newPage(),errs=[];p.on('pageerror',e=>errs.push(String(e)));
-  await p.goto('file:///home/user/mcat-qbank/index.html');await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);await p.waitForTimeout(300);
+  await p.goto('file://'+require('path').join(__dirname,'..','index.html'));await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);await p.waitForTimeout(300);
   const out={};
   // 1. confidence is required untimed; schedule by confidence
   out.gate=await p.evaluate(()=>{startQuiz(['bb01'],'T');const Q=ui.quiz;Q.picked=byId('bb01').answer;submit();return Q.done});

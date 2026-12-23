@@ -1,7 +1,7 @@
 // Stats page: review history is recorded, survives reload, undo removes it, and every section renders.
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch(),c=await b.newContext(),p=await c.newPage(),errs=[];p.on('pageerror',e=>errs.push(String(e)));
-await p.goto('file:///home/user/mcat-qbank/index.html');await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);await p.waitForTimeout(300);const out={};
+await p.goto('file://'+require('path').join(__dirname,'..','index.html'));await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);await p.waitForTimeout(300);const out={};
 out.rec=await p.evaluate(()=>{S.hist=[];startQuiz(['bb01','bb02','bb03'],'T');const Q=ui.quiz;
   for(const ok of [true,false]){const q=byId(Q.ids[Q.i]);Q.picked=ok?q.answer:(q.answer+1)%4;Q.conf=ok?'s':'u';submit();if(Q.i<Q.ids.length-1&&!ok&&0)next();next()}
   return [S.hist.length,S.hist[0].length,S.hist[0][2],S.hist[0][6]]});

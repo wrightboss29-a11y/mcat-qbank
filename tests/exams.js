@@ -1,7 +1,7 @@
 // Round 1: practice exam log, exam review mode, AAMC categories.
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch(),p=await b.newPage(),errs=[];p.on('pageerror',e=>errs.push(String(e)));
-await p.goto('file:///home/user/mcat-qbank/index.html');await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);await p.waitForTimeout(300);const out={};
+await p.goto('file://'+require('path').join(__dirname,'..','index.html'));await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);await p.waitForTimeout(300);const out={};
 out.cats=await p.evaluate(()=>[Object.keys(CATS).length,Object.keys(CATS).filter(c=>/^\d/.test(c)).length,Object.keys(TOPIC_CAT).filter(t=>!CATS[TOPIC_CAT[t]]).length,bank().filter(q=>q.section!=='CARS'&&!catOf(q)).length]);
 await p.click('role=tab[name^="Exams"]');
 // bad score rejected, good score saved

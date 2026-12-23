@@ -1,6 +1,6 @@
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const p=await b.newPage();const errs=[];p.on('pageerror',e=>errs.push(String(e)));
-await p.goto('file:///home/user/mcat-qbank/index.html');await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
+await p.goto('file://'+require('path').join(__dirname,'..','index.html'));await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
 await p.click('role=tab[name^="Bank"]');
 const empty=await p.evaluate(()=>[...document.querySelectorAll('.stat')].filter(e=>/none yet/.test(e.innerText)).map(e=>e.innerText.split('\n')[0]));
 const n=await p.evaluate(()=>[bank().length,new Set(bank().map(q=>q.id)).size,bank().every(q=>q.answer<q.choices.length)]);

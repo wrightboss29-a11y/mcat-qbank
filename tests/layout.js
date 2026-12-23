@@ -3,7 +3,7 @@ const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const errs=[],bad=[];
 for(const w of [320,390,768,1280]){
   const p=await b.newPage({viewport:{width:w,height:800}});p.on('pageerror',e=>errs.push(String(e)));
-  await p.goto('file:///home/user/mcat-qbank/index.html');await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
+  await p.goto('file://'+require('path').join(__dirname,'..','index.html'));await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
   const over=()=>p.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
   for(const t of ['Today','Practice','Saved','Plan','Stats','Browse','Exams','Bank']){await p.click('role=tab[name^="'+t+'"]');const o=await over();if(o>1)bad.push([w,t,o])}
   // passage with a data table, answered so the per-choice explanations show

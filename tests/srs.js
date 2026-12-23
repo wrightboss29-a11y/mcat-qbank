@@ -1,6 +1,6 @@
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const p=await b.newPage();const errs=[];p.on('pageerror',e=>errs.push(String(e)));
-await p.goto('file:///home/user/mcat-qbank/index.html');await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);await p.waitForTimeout(300);
+await p.goto('file://'+require('path').join(__dirname,'..','index.html'));await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);await p.waitForTimeout(300);
 // 1. interval ladder, ease, miss reset
 const ladder=await p.evaluate(()=>{const q={id:'z'},o=[];for(const ok of [true,true,true,true,false,true]){const a=grade(q,ok,1);a.due=day();a.ld=day()-a.ivl;o.push([a.ivl,+a.ease.toFixed(2)])}return o});
 // 2. rating adjusts from the base and does not compound
