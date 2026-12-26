@@ -42,6 +42,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto}
 .tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:10px 12px;color:var(--muted);white-space:nowrap}
 .tabs button[aria-selected="true"]{color:var(--ink);border-color:var(--accent);font-weight:600}
+.subjects{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;align-items:start;grid-auto-flow:row dense}.subjects h2{color:var(--ink)}.subjects>p,.subjects>.open{grid-column:1/-1}.subjects .row button{padding:8px 10px}button.link{border:0;background:none;padding:2px 0;text-align:left;color:var(--accent)}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:12px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
 .tile{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
@@ -74,7 +75,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .choice.struck span{text-decoration:line-through;opacity:.55}
 .choice b{flex:none;width:24px;height:24px;border-radius:50%;border:1px solid var(--line);display:grid;place-items:center;font-size:13px}
 .choice[aria-checked="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
-.choice.good{background:var(--good-bg);border-color:var(--good)}.choice.bad{background:var(--bad-bg);border-color:var(--bad)}
+.choice.good{background:var(--good-bg);border-color:var(--good);box-shadow:none}.choice.bad{background:var(--bad-bg);border-color:var(--bad);box-shadow:none}
 .ai{display:flex;flex-direction:column;gap:8px}
 .verdict{font-weight:600}.verdict.good{color:var(--good)}.verdict.bad{color:var(--bad)}
 .why{white-space:pre-wrap}
@@ -335,9 +336,9 @@ const SAMPLE=[
 {"id": "r4c17", "section": "CP", "topic": "Fluids", "cat": "4B", "q": "Air is 21% oxygen. At a total pressure of 760 mmHg, the partial pressure of O₂ is closest to:", "choices": ["760 mmHg", "21 mmHg", "160 mmHg", "600 mmHg"], "answer": 2, "why": "Dalton’s law: partial pressure = mole fraction × total pressure = 0.21 × 760 ≈ 160 mmHg."},
 {"id": "r4c18", "section": "CP", "topic": "Circuits", "cat": "4C", "q": "Two 4 μF capacitors are connected in series. The equivalent capacitance is:", "choices": ["16 μF", "8 μF", "4 μF", "2 μF"], "answer": 3, "why": "For capacitors in series, 1/C = 1/4 + 1/4 = 1/2, so C = 2 μF."},
 {"id": "r4c19", "section": "CP", "topic": "Circuits", "cat": "4C", "q": "A 6 Ω and a 3 Ω resistor are connected in parallel. The equivalent resistance is:", "choices": ["9 Ω", "18 Ω", "2 Ω", "4.5 Ω"], "answer": 2, "why": "1/R = 1/6 + 1/3 = 1/2, so R = 2 Ω. Parallel combinations are always smaller than the smallest resistor."},
-{"subj": "GC", "id": "r4c20", "section": "CP", "topic": "Circuits", "cat": "4C", "q": "In a galvanic cell, reduction occurs at the ____, which is the ____ terminal.", "choices": ["Anode; positive", "Cathode; positive", "Anode; negative", "Cathode; negative"], "answer": 1, "why": "Reduction takes place at the cathode. In a galvanic cell the cathode is positive and electrons flow to it through the external wire."},
-{"subj": "GC", "id": "r4c21", "section": "CP", "topic": "Circuits", "cat": "4C", "q": "Reduction potentials are +0.34 V for Cu²⁺/Cu and –0.76 V for Zn²⁺/Zn. What is E°cell for a Zn/Cu galvanic cell?", "choices": ["–1.10 V", "+1.10 V", "–0.42 V", "+0.42 V"], "answer": 1, "why": "E°cell = E°cathode – E°anode = 0.34 – (–0.76) = +1.10 V. Zinc is the anode because it is oxidized."},
-{"subj": "GC", "id": "r4c22", "section": "CP", "topic": "Circuits", "cat": "4C", "q": "A cell reaction has E° = +1.10 V. The standard free energy change ΔG° is:", "choices": ["Cannot be determined", "Negative", "Zero", "Positive"], "answer": 1, "why": "ΔG° = –nFE°. A positive E° gives a negative ΔG°, so the reaction is spontaneous."},
+{"subj": "GC", "id": "r4c20", "section": "CP", "topic": "Electrochemistry", "cat": "4C", "q": "In a galvanic cell, reduction occurs at the ____, which is the ____ terminal.", "choices": ["Anode; positive", "Cathode; positive", "Anode; negative", "Cathode; negative"], "answer": 1, "why": "Reduction takes place at the cathode. In a galvanic cell the cathode is positive and electrons flow to it through the external wire."},
+{"subj": "GC", "id": "r4c21", "section": "CP", "topic": "Electrochemistry", "cat": "4C", "q": "Reduction potentials are +0.34 V for Cu²⁺/Cu and –0.76 V for Zn²⁺/Zn. What is E°cell for a Zn/Cu galvanic cell?", "choices": ["–1.10 V", "+1.10 V", "–0.42 V", "+0.42 V"], "answer": 1, "why": "E°cell = E°cathode – E°anode = 0.34 – (–0.76) = +1.10 V. Zinc is the anode because it is oxidized."},
+{"subj": "GC", "id": "r4c22", "section": "CP", "topic": "Electrochemistry", "cat": "4C", "q": "A cell reaction has E° = +1.10 V. The standard free energy change ΔG° is:", "choices": ["Cannot be determined", "Negative", "Zero", "Positive"], "answer": 1, "why": "ΔG° = –nFE°. A positive E° gives a negative ΔG°, so the reaction is spontaneous."},
 {"id": "r4c23", "section": "CP", "topic": "Circuits", "cat": "4C", "q": "Inserting a dielectric between the plates of a charged, isolated parallel-plate capacitor causes its capacitance to:", "choices": ["Stay the same", "Fall to zero", "Increase", "Decrease"], "answer": 2, "why": "C = κC₀, where κ > 1 for a dielectric."},
 {"id": "r4c24", "section": "CP", "topic": "Circuits", "cat": "4C", "q": "The distance between two point charges is doubled. The electric force between them becomes:", "choices": ["Four times", "One half", "One quarter", "Double"], "answer": 2, "why": "Coulomb’s law: F ∝ 1/r². Doubling r divides the force by 4."},
 {"id": "r4c25", "section": "CP", "topic": "Waves", "cat": "4D", "q": "A sound level increases by 20 dB. The intensity increases by a factor of:", "choices": ["20", "200", "2", "100"], "answer": 3, "why": "Every 10 dB is a factor of 10 in intensity, so 20 dB is 10 × 10 = 100."},
@@ -367,7 +368,7 @@ const SAMPLE=[
 {"id": "r4c49", "section": "CP", "topic": "Kinetics", "cat": "5E", "q": "For the reaction A + B → products, doubling [A] doubles the rate and doubling [B] quadruples the rate. The rate law is:", "choices": ["rate = k[A][B]", "rate = k[A]²[B]", "rate = k[A][B]²", "rate = k[A]²[B]²"], "answer": 2, "why": "Rate doubles with [A] (first order) and quadruples with [B] (second order)."},
 {"id": "r4c50", "section": "CP", "topic": "Kinetics", "cat": "5E", "q": "Raising the temperature increases a reaction’s rate mainly because:", "choices": ["The equilibrium constant changes sign", "The activation energy decreases", "The reactant concentrations rise", "A larger fraction of molecules has energy above the activation energy"], "answer": 3, "why": "The Arrhenius equation shows rate rising with the fraction of collisions that exceed Ea."},
 {"subj": "GC", "id": "r4c51", "section": "CP", "topic": "Electrochemistry", "cat": "4C", "q": "What is the oxidation state of manganese in KMnO₄?", "choices": ["+5", "+2", "+4", "+7"], "answer": 3, "why": "K is +1 and four O atoms are –2 each (–8). To balance, Mn must be +7."},
-{"subj": "GC", "id": "r4c52", "section": "CP", "topic": "Atomic physics", "cat": "4E", "q": "Which of these elements has the highest first ionization energy?", "choices": ["Chlorine", "Aluminum", "Sodium", "Magnesium"], "answer": 0, "why": "Ionization energy rises across a period toward the nonmetals, and chlorine is farthest right of those listed."},
+{"subj": "GC", "id": "r4c52", "section": "CP", "topic": "Periodic trends", "cat": "4E", "q": "Which of these elements has the highest first ionization energy?", "choices": ["Chlorine", "Aluminum", "Sodium", "Magnesium"], "answer": 0, "why": "Ionization energy rises across a period toward the nonmetals, and chlorine is farthest right of those listed."},
 {"id": "r4c53", "section": "CP", "topic": "Intermolecular forces", "cat": "5B", "q": "Which of the following molecules is polar?", "choices": ["NH₃", "BF₃", "CCl₄", "CO₂"], "answer": 0, "why": "NH₃ is trigonal pyramidal with a lone pair, so its bond dipoles do not cancel. CO₂, BF₃ and CCl₄ are symmetrical."},
 {"id": "r4c54", "section": "CP", "topic": "Intermolecular forces", "cat": "5B", "q": "Which compound has the highest boiling point?", "choices": ["Propane", "Dimethyl ether", "Methane", "Ethanol"], "answer": 3, "why": "Ethanol has hydrogen bonding, and it outranks dimethyl ether of the same molecular weight."},
 {"id": "r4c55", "section": "CP", "topic": "Organic chemistry", "cat": "5D", "q": "A molecule has three stereocenters and no internal symmetry. The maximum number of stereoisomers is:", "choices": ["8", "6", "9", "3"], "answer": 0, "why": "The maximum is 2ⁿ = 2³ = 8."},
@@ -1332,7 +1333,7 @@ const SEC={BB:'Bio/Biochem',CP:'Chem/Phys',PS:'Psych/Soc',CARS:'CARS'};
 const STEPS=[1,3,7,14,30], MAX_IVL=45, NEW_PER_DAY=10, MAX_REVIEWS=30, TARGET_S=95;
 
 const $=s=>document.querySelector(s);
-const h=(t,a={},...c)=>{const e=document.createElement(t);for(const[k,v]of Object.entries(a)){if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(v!==false&&v!=null)e.setAttribute(k,v===true?'':v)}for(const x of c.flat(Infinity))if(x!=null&&x!==false)e.append(x.nodeType?x:document.createTextNode(x));return e};
+const h=(t,a={},...c)=>{const e=document.createElement(t);for(const[k,v]of Object.entries(a)){if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(k.startsWith('aria-')&&v!=null)e.setAttribute(k,String(v));else if(v!==false&&v!=null)e.setAttribute(k,v===true?'':v)}for(const x of c.flat(Infinity))if(x!=null&&x!==false)e.append(x.nodeType?x:document.createTextNode(x));return e};
 const day=()=>{const d=new Date();return Math.floor((d.getTime()-d.getTimezoneOffset()*6e4-((S.opt&&S.opt.roll)||0)*36e5)/864e5)}; // the study day can start after midnight (Options)
 // Picks about n questions, keeping each passage set whole; a set that does not fit is skipped.
 const pickSets=(pool,n,rank)=>{const u={};for(const q of pool)(u[q.passage||q.id]||(u[q.passage||q.id]=[])).push(q);
@@ -1425,6 +1426,11 @@ function aiErr(e){
   return 'Could not reach the model at '+AI.url+'. Start your model server, and open this app from your own computer, not the Claude-hosted copy.';
 }
 let ui={tab:'today',cars:{run:false,t:[],t0:0,sc:{}},sheet:false,out:'',anki:'week',quiz:null,pf:{kw:'',sec:'ALL',topic:'ALL',status:'all',n:10},msg:'',confirmReset:false,ai:{},mine:{}};
+// Near-duplicate topic names are merged so each subject's topic list stays short. Progress is filed by question id, so none is lost.
+const MERGE={BB:{'Lipids':'Lipids and membranes','Lipid transport':'Lipid metabolism','Signaling':'Signal transduction','Cell signaling':'Signal transduction','Vitamins':'Vitamins and cofactors','Endocrine system':'Endocrine','Neuroscience':'Nervous system','Reproductive system':'Reproduction','Meiosis':'Cell division','Mutations':'Genetics','Genomics':'Genetics','Gene regulation':'Gene expression'},
+CP:{'Aromatic':'Aromatic compounds','Aromatics':'Aromatic compounds','Carbonyls':'Carbonyl chemistry','Alkenes':'Alkene reactions','Substitution':'Substitution and elimination','Elimination':'Substitution and elimination','Separations':'Separation techniques','Acid–base':'Acids and bases','Sugars':'Carbohydrates','Salts':'Acids and bases','Redox':'Electrochemistry'}};
+const merged=(sec,t)=>MERGE[sec]?.[t]||t;
+for(const q of SAMPLE)q.topic=merged(q.section,q.topic);
 const bank=()=>[...SAMPLE,...S.custom];
 const daysLeft=()=>S.exam?Math.round((new Date(S.exam+'T00:00')-new Date().setHours(0,0,0,0))/864e5):null;
 const perDay=()=>S.perDay||NEW_PER_DAY;
@@ -1714,8 +1720,13 @@ function todayQueue(){
 /* ---------- quiz ---------- */
 // Questions sharing a passage stay together, in the order the passage first appears.
 const groupPassages=ids=>{const first={},pas=id=>byId(id).passage;ids.forEach((id,i)=>{const k=pas(id);if(k&&!(k in first))first[k]=i});return ids.map((id,i)=>[pas(id)?first[pas(id)]:i,i,id]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2])};
+// Starting something new would overwrite a session saved from last time, so send Wright to resume or discard it first.
+function unfinished(also){
+  if(!pendingQ&&!also)return false;
+  ui.quiz=null;ui.tab='today';ui.msg='Resume or discard your unfinished session first.';render();window.scrollTo(0,0);return true;
+}
 function startQuiz(ids,title,timed,mode){
-  if(!ids.length)return;
+  if(!ids.length||unfinished())return;
   ids=groupPassages(ids);
   ui.quiz={struck:{},timed,deadline:timed?Date.now()+ids.length*TARGET_S*1000:0,ids,i:0,picked:null,conf:null,re:{},done:false,t0:Date.now(),ms:0,res:[],orders:{},title,...mode};
   render(); window.scrollTo(0,0);
@@ -1749,6 +1760,7 @@ const next=()=>go(1);
 const SIM={CP:[59,95],BB:[59,95],PS:[59,95],CARS:[53,90]}; // questions, minutes (real exam length; scaled down when the bank is smaller)
 const simPool=sec=>live().filter(q=>q.section===sec&&!q.card);
 function startSim(sec,full){
+  if(unfinished())return;
   if(!full)ui.full=null;
   const [N,mins]=SIM[sec],pool=simPool(sec);
   if(pool.length<8){ui.msg='A simulation needs at least 8 '+SEC[sec]+' questions. Add more in Bank.';return render()}
@@ -1767,7 +1779,7 @@ function simFinish(){
 }
 // Full-length exam: the four sections in real exam order. The scaled score is a rough linear estimate, not the AAMC's conversion.
 const FULL=['CP','CARS','BB','PS'],est=(ok,n)=>Math.round(118+14*ok/Math.max(1,n));
-function startFull(){pendingF=null;ui.full={res:[]};startSim(FULL[0],true)}
+function startFull(){if(unfinished(pendingF))return;pendingF=null;ui.full={res:[]};startSim(FULL[0],true)}
 function fullBlock(){
   const F=ui.full;if(!F)return null;const k=F.res.length,done=k>=FULL.length;
   return h('div',{class:'card','data-full':1},h('h2',{},done?'Full-length exam complete':'Full-length exam: section '+k+' of 4 done'),
@@ -1848,7 +1860,7 @@ function header(){
     h('label',{for:'exam'},'Exam date',h('input',{id:'exam',type:'date',value:S.exam,onchange:e=>{S.exam=e.target.value;save();render()}})));
 }
 function nav(){
-  const tabs=[['today','Today'],['practice','Practice'],['saved','Saved ('+Object.keys(S.flags).length+')'],['plan','Plan'],['stats','Stats'],['browse','Browse'],['exams','Exams'],['bank','Bank']];
+  const tabs=[['today','Today'],['subjects','Subjects'],['practice','Practice'],['saved','Saved ('+Object.keys(S.flags).length+')'],['plan','Plan'],['stats','Stats'],['browse','Browse'],['exams','Exams'],['bank','Bank']];
   return h('div',{class:'tabs',role:'tablist'},tabs.map(([k,l])=>h('button',{role:'tab','aria-selected':ui.tab===k,onclick:()=>{ui.tab=k;ui.msg='';render()}},l)));
 }
 function footer(){return h('footer',{},h('p',{id:'sync'},syncText()),h('p',{},'Sample questions are original practice items. This app is not affiliated with the AAMC or UWorld.'))}
@@ -1908,7 +1920,7 @@ function statsView(){
     h('p',{class:'msg',id:'msg',role:'status'},ui.msg),
     det&&[h('h2',{},'Topics, concepts and mistakes'),det]);
 }
-const tabView=()=>({today:todayView,practice:practiceView,saved:savedView,plan:planView,stats:statsView,browse:browseView,exams:examsView,bank:bankView})[ui.tab]();
+const tabView=()=>({today:todayView,subjects:subjectsView,practice:practiceView,saved:savedView,plan:planView,stats:statsView,browse:browseView,exams:examsView,bank:bankView})[ui.tab]();
 
 function pace(){
   const u=bank().filter(q=>!ans(q.id)).length,d=daysLeft();
@@ -2113,7 +2125,7 @@ function cardInfo(q){
 }
 function browseView(){
   const B=ui.br||(ui.br={kw:'',st:'all',tag:'',sort:'due',page:0,sel:{},tg:'',days:3,info:null});
-  const rows=bank().filter(q=>BSTATES[B.st](q)&&(!B.tag||tagsOf(q.id).includes(B.tag))&&(!B.kw||(q.q+' '+q.topic+' '+tagsOf(q.id).join(' ')).toLowerCase().includes(B.kw.toLowerCase()))).sort(BSORT[B.sort]);
+  const rows=bank().filter(q=>BSTATES[B.st](q)&&(!B.tag||tagsOf(q.id).includes(B.tag))&&(!B.subj||subjOf(q)===B.subj)&&(!B.kw||(q.q+' '+q.topic+' '+tagsOf(q.id).join(' ')).toLowerCase().includes(B.kw.toLowerCase()))).sort(BSORT[B.sort]);
   const per=50,pages=Math.max(1,Math.ceil(rows.length/per));if(B.page>=pages)B.page=pages-1;const show=rows.slice(B.page*per,B.page*per+per),chosen=Object.keys(B.sel).filter(id=>B.sel[id]);
   const act=(label,op,arg)=>h('button',{disabled:!chosen.length,onclick:()=>{bulk(chosen,op,arg);ui.msg=label+': '+chosen.length+' question(s).';B.sel={};render()}},label);
   const opt=(v,l,c)=>h('option',{value:v,selected:c===v},l);
@@ -2121,6 +2133,7 @@ function browseView(){
   return h('div',{class:'card'},
     h('div',{class:'row'},
       h('label',{class:'muted',for:'bs'},'Show ',h('select',{id:'bs',onchange:e=>{B.st=e.target.value;B.page=0;B.sel={};render()}},Object.keys(BSTATES).map(k=>opt(k,k[0].toUpperCase()+k.slice(1),B.st)))),
+      h('label',{class:'muted',for:'bsubj'},'Subject ',h('select',{id:'bsubj',onchange:e=>{B.subj=e.target.value;B.page=0;B.sel={};render()}},opt('','Any subject',B.subj||''),Object.entries(SUBJ).map(([k,l])=>opt(k,l,B.subj||'')))),
       allTags().length>0&&h('label',{class:'muted',for:'btag'},'Tag ',h('select',{id:'btag',onchange:e=>{B.tag=e.target.value;B.page=0;B.sel={};render()}},opt('','Any tag',B.tag),allTags().map(t=>opt(t,t,B.tag)))),
       h('input',{id:'bk','aria-label':'Search',placeholder:'Search text or tag, Enter',value:B.kw,onchange:e=>{B.kw=e.target.value.trim();B.page=0;B.sel={};render()}})),
     h('p',{class:'muted'},rows.length+' questions · page '+(B.page+1)+' of '+pages+' · '+chosen.length+' selected'),
@@ -2141,7 +2154,7 @@ function browseView(){
     h('div',{class:'row'},h('button',{disabled:B.page===0,onclick:()=>{B.page--;render()}},'← Previous'),h('button',{disabled:B.page+1>=pages,onclick:()=>{B.page++;render()}},'Next →')));
 }
 function practiceView(){
-  const P=ui.pf,all=bank(),cats=[...new Set(all.map(catOf).filter(Boolean))].sort((a,b)=>parseInt(a)-parseInt(b)||a.localeCompare(b)),topics=[...new Set(all.filter(q=>P.sec==='ALL'||q.section===P.sec).map(q=>q.topic))].sort();
+  const P=ui.pf,all=bank(),cats=[...new Set(all.map(catOf).filter(Boolean))].sort((a,b)=>parseInt(a)-parseInt(b)||a.localeCompare(b)),topics=[...new Set(all.filter(q=>(P.sec==='ALL'||q.section===P.sec)&&(!P.subj||subjOf(q)===P.subj)).map(q=>q.topic))].sort();
   if(P.topic!=='ALL'&&!topics.includes(P.topic))P.topic='ALL';
   const stt={all:()=>true,unseen:q=>!ans(q.id),missed:q=>ans(q.id)?.last==='w',due:q=>ans(q.id)&&ans(q.id).due<=day(),over:q=>(ans(q.id)?.over||0)>0,lucky:q=>ans(q.id)?.reason==='n'};
   const pool=all.filter(q=>(P.sec==='ALL'||q.section===P.sec)&&(P.topic==='ALL'||q.topic===P.topic)&&stt[P.status](q)&&(!P.cause||ans(q.id)?.cause===P.cause)&&(!P.cat||catOf(q)===P.cat)&&(!P.subj||subjOf(q)===P.subj)&&(!P.lvl||q.lvl===P.lvl)&&(!P.pass||q.passage)&&!S.susp[q.id]&&!buried(q.id)&&(!P.tag||tagsOf(q.id).includes(P.tag))&&!(P.timed&&q.card)&&(!P.kw||(q.q+' '+q.topic+' '+q.choices.join(' ')).toLowerCase().includes(P.kw.toLowerCase())));
@@ -2190,9 +2203,41 @@ function savedView(){
   if(!ids.length)return h('div',{class:'card'},h('p',{},'Nothing saved yet. Use “Save for later” on any question to keep it here.'));
   return h('div',{class:'card'},
     h('button',{class:'primary',onclick:()=>startQuiz(shuffle(ids),'Saved')},'Practice all saved ('+ids.length+')'),
-    ids.map(id=>{const q=byId(id);return h('div',{class:'item'},
-      h('div',{},h('span',{class:'tag'},SEC[q.section]+' · '+q.topic),h('p',{},q.q.length>140?q.q.slice(0,140)+'…':q.q),S.notes[id]&&h('p',{class:'muted'},'Note: '+S.notes[id])),
-      h('div',{class:'row'},h('button',{onclick:()=>startQuiz([id],'Saved')},'Open'),h('button',{onclick:()=>toggleFlag(id)},'Remove')))}));
+    Object.entries(SUBJ).map(([k,label])=>{const g=ids.filter(id=>subjOf(byId(id))===k);
+      return g.length>0?[h('div',{class:'row'},h('h2',{},label+' ('+g.length+')'),h('button',{'aria-label':'Practice saved '+label,onclick:()=>startQuiz(shuffle(g),'Saved: '+label)},'Practice')),
+        g.map(id=>{const q=byId(id);return h('div',{class:'item'},
+          h('div',{},h('span',{class:'tag'},q.topic),h('p',{},q.q.length>140?q.q.slice(0,140)+'…':q.q),S.notes[id]&&h('p',{class:'muted'},'Note: '+S.notes[id])),
+          h('div',{class:'row'},h('button',{onclick:()=>startQuiz([id],'Saved')},'Open'),h('button',{onclick:()=>toggleFlag(id)},'Remove')))})]:null}));
+}
+
+// Study one subject as a unit: missed questions first, then new ones, then those due, then the rest.
+const subjRank=q=>{const a=ans(q.id);return a?.last==='w'?0:!a?1:a.due<=day()?2:3};
+const practiceSet=(list,title)=>startQuiz(pickSets(list,10,g=>Math.min(...g.map(subjRank))).map(q=>q.id),title);
+function progress(list){
+  let seen=0,right=0,wrong=0;const due=[],missed=[];
+  for(const q of list){const a=ans(q.id);if(!a)continue;seen++;right+=a.right;wrong+=a.wrong;if(a.due<=day())due.push(q);if(a.last==='w')missed.push(q)}
+  return {n:list.length,seen,due,missed,acc:right+wrong?Math.round(100*right/(right+wrong)):null};
+}
+const meter=(v,n)=>h('div',{class:'bar'},h('i',{style:'width:'+(n?Math.round(100*v/n):0)+'%'}));
+function subjectsView(){
+  const all=live(),every=bank();
+  return h('div',{class:'subjects'},
+    h('p',{class:'muted'},'Each set starts with what you missed, then questions you have not seen.'),
+    Object.entries(SUBJ).map(([k,label])=>{
+      const whole=every.filter(q=>subjOf(q)===k),list=all.filter(q=>subjOf(q)===k);if(!whole.length)return null;
+      const p=progress(whole),now=progress(list),open=ui.subj===k,go=(set,title)=>startQuiz(shuffle(set).map(q=>q.id),title);
+      return h('section',{class:'card'+(open?' open':''),'data-subj':k},
+        h('div',{class:'qhead'},h('h2',{},label),h('button',{class:'link','aria-expanded':String(open),'aria-label':'Topics in '+label,onclick:()=>{ui.subj=open?null:k;render()}},open?'Hide topics':'Topics')),
+        meter(p.seen,p.n),
+        h('p',{class:'muted'},p.n+' questions · '+p.seen+' seen'+(p.acc==null?'':' · '+p.acc+'% correct')),
+        h('div',{class:'row'},
+          h('button',{class:'primary','aria-label':'Practice '+label,onclick:()=>practiceSet(list,label)},'Practice 10'),
+          h('button',{disabled:!now.due.length,'aria-label':'Due in '+label,onclick:()=>go(now.due,label+': due')},'Due ('+now.due.length+')'),
+          h('button',{disabled:!now.missed.length,'aria-label':'Missed in '+label,onclick:()=>go(now.missed,label+': missed')},'Missed ('+now.missed.length+')')),
+        open?[...new Set(whole.map(q=>q.topic))].sort().map(t=>{const set=list.filter(q=>q.topic===t),tp=progress(whole.filter(q=>q.topic===t));
+          return h('div',{class:'stat'},h('button',{class:'link','aria-label':'Practice topic '+t,onclick:()=>practiceSet(set,label+': '+t)},t),meter(tp.seen,tp.n),
+            h('span',{},tp.seen+'/'+tp.n+(tp.acc==null?'':' · '+tp.acc+'%')))}):null);
+    }));
 }
 
 function statsDetail(){
@@ -2372,7 +2417,7 @@ function cleanCard(r){
 }
 function clean(r){
   if(!r||typeof r.q!=='string'||!r.q.trim()||!Array.isArray(r.choices)||r.choices.length<2||r.choices.length>6||!r.choices.every(c=>typeof c==='string')||!Number.isInteger(r.answer)||r.answer<0||r.answer>=r.choices.length)return null;
-  return {id:newId(),pack:String(r.pack||'').slice(0,60)||undefined,cat:CATS[r.cat]?r.cat:undefined,section:SEC[r.section]?r.section:'BB',topic:String(r.topic||'General').slice(0,60),passage:typeof r.passage==='string'?r.passage:'',q:r.q,choices:r.choices,answer:r.answer,why:String(r.why||''),subj:SUBJ[r.subj]?r.subj:undefined,lvl:[1,2,3].includes(r.lvl)?r.lvl:undefined,ex:Array.isArray(r.ex)&&r.ex.length===r.choices.length&&r.ex.every(x=>typeof x==='string')?r.ex:undefined,ai:!!r.ai,fc:Number.isInteger(r.fc)&&r.fc>=1&&r.fc<=10?r.fc:undefined};
+  return {id:newId(),pack:String(r.pack||'').slice(0,60)||undefined,cat:CATS[r.cat]?r.cat:undefined,section:SEC[r.section]?r.section:'BB',topic:merged(r.section,String(r.topic||'General').slice(0,60)),passage:typeof r.passage==='string'?r.passage:'',q:r.q,choices:r.choices,answer:r.answer,why:String(r.why||''),subj:SUBJ[r.subj]?r.subj:undefined,lvl:[1,2,3].includes(r.lvl)?r.lvl:undefined,ex:Array.isArray(r.ex)&&r.ex.length===r.choices.length&&r.ex.every(x=>typeof x==='string')?r.ex:undefined,ai:!!r.ai,fc:Number.isInteger(r.fc)&&r.fc>=1&&r.fc<=10?r.fc:undefined};
 }
 const tsvCards=t=>t.split('\n').map(l=>l.split('\t')).filter(r=>r.length>=2&&r[0].trim()).map(r=>({front:r[0].replace(/<br\s*\/?>/gi,'\n'),back:r[1].replace(/<br\s*\/?>/gi,'\n'),section:r[2]?.trim(),topic:r[3]?.trim()}));
 // ---- spreadsheet-style banks: CSV or TSV with a header row
@@ -2589,6 +2634,7 @@ function summary(){
   const Q=ui.quiz,F=Q.res.filter(x=>!x.re),r=F.filter(x=>x.ok).length,back=Q.res.filter(x=>x.re&&x.ok).length;
   return h('div',{class:'card'},
     h('h2',{},Q.title+' complete'),h('div',{class:'tiles'},tile(r+' / '+(Q.timed?Q.ids.length:F.length),'Correct first time'),tile(fmt(Math.round(Q.res.reduce((t,x)=>t+x.ms,0)/Math.max(1,Q.res.length)/1000)),'Average time (target '+fmt(TARGET_S)+')'),Q.res.some(x=>x.re)&&tile(back,'Recovered after a miss'),Q.sim&&tile(Math.round(100*r/Q.ids.length)+'%','Score ('+(Q.ids.length-Q.res.filter(x=>x.un).length)+' answered, '+Q.mins+' min allowed)')),
+    (m=>m.length>1?[h('h2',{},'By subject'),m.map(([k,o])=>h('div',{class:'stat'},h('span',{},SUBJ[k]),meter(o.r,o.n),h('span',{},o.r+' / '+o.n)))]:null)(Object.entries((Q.timed?[...new Set(Q.ids)].map(id=>F.find(x=>x.id===id)||{id,ok:false}):F).reduce((m,x)=>{const q=byId(x.id);if(q){const o=m[subjOf(q)]||(m[subjOf(q)]={r:0,n:0});o.n++;o.r+=x.ok?1:0}return m},{}))),
     Q.timed?Q.res.map(x=>{const q=byId(x.id);return h('div',{class:'item'},h('div',{},h('span',{class:'verdict '+(x.ok?'good':'bad')},x.ok?'Correct':x.un?'Unanswered':'Incorrect'),h('p',{},q.q),h('p',{class:'muted'},'Answer: '+q.choices[q.answer]),h('p',{class:'why'},q.why)))}):F.filter(x=>!x.ok).length?[h('h2',{},Q.cram?'Missed':'Missed (they return tomorrow)'),F.filter(x=>!x.ok).map(x=>h('div',{class:'item'},h('p',{},byId(x.id).q)))]:h('p',{},'No misses.'),
     Q.sim&&fullBlock(),
     (m=>m.length>0&&h('button',{onclick:()=>startQuiz(m,'Retry missed')},'Retry missed ('+m.length+')'))([...new Set(F.filter(x=>!x.ok).map(x=>x.id))].filter(byId)),
