@@ -3,3 +3,4 @@ dist/
 app/index.html
 *.png
 .DS_Store
+!app/icon.png

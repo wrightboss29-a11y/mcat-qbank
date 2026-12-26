@@ -42,6 +42,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto}
 .tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:10px 12px;color:var(--muted);white-space:nowrap}
 .tabs button[aria-selected="true"]{color:var(--ink);border-color:var(--accent);font-weight:600}
+.subjects{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;align-items:start;grid-auto-flow:row dense}.subjects h2{color:var(--ink)}.subjects>p,.subjects>.open{grid-column:1/-1}.subjects .row button{padding:8px 10px}button.link{border:0;background:none;padding:2px 0;text-align:left;color:var(--accent)}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:12px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
 .tile{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
@@ -1332,7 +1333,7 @@ const SEC={BB:'Bio/Biochem',CP:'Chem/Phys',PS:'Psych/Soc',CARS:'CARS'};
 const STEPS=[1,3,7,14,30], MAX_IVL=45, NEW_PER_DAY=10, MAX_REVIEWS=30, TARGET_S=95;
 
 const $=s=>document.querySelector(s);
-const h=(t,a={},...c)=>{const e=document.createElement(t);for(const[k,v]of Object.entries(a)){if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(v!==false&&v!=null)e.setAttribute(k,v===true?'':v)}for(const x of c.flat(Infinity))if(x!=null&&x!==false)e.append(x.nodeType?x:document.createTextNode(x));return e};
+const h=(t,a={},...c)=>{const e=document.createElement(t);for(const[k,v]of Object.entries(a)){if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(k.startsWith('aria-')&&v!=null)e.setAttribute(k,String(v));else if(v!==false&&v!=null)e.setAttribute(k,v===true?'':v)}for(const x of c.flat(Infinity))if(x!=null&&x!==false)e.append(x.nodeType?x:document.createTextNode(x));return e};
 const day=()=>{const d=new Date();return Math.floor((d.getTime()-d.getTimezoneOffset()*6e4-((S.opt&&S.opt.roll)||0)*36e5)/864e5)}; // the study day can start after midnight (Options)
 // Picks about n questions, keeping each passage set whole; a set that does not fit is skipped.
 const pickSets=(pool,n,rank)=>{const u={};for(const q of pool)(u[q.passage||q.id]||(u[q.passage||q.id]=[])).push(q);
@@ -1425,6 +1426,10 @@ function aiErr(e){
   return 'Could not reach the model at '+AI.url+'. Start your model server, and open this app from your own computer, not the Claude-hosted copy.';
 }
 let ui={tab:'today',cars:{run:false,t:[],t0:0,sc:{}},sheet:false,out:'',anki:'week',quiz:null,pf:{kw:'',sec:'ALL',topic:'ALL',status:'all',n:10},msg:'',confirmReset:false,ai:{},mine:{}};
+// Near-duplicate topic names are merged so each subject's topic list stays short. Progress is filed by question id, so none is lost.
+const MERGE={BB:{'Lipids':'Lipids and membranes','Lipid transport':'Lipid metabolism','Signaling':'Signal transduction','Cell signaling':'Signal transduction','Vitamins':'Vitamins and cofactors','Endocrine system':'Endocrine','Neuroscience':'Nervous system','Reproductive system':'Reproduction','Meiosis':'Cell division','Mutations':'Genetics','Genomics':'Genetics','Gene regulation':'Gene expression'},
+CP:{'Aromatic':'Aromatic compounds','Aromatics':'Aromatic compounds','Carbonyls':'Carbonyl chemistry','Alkenes':'Alkene reactions','Substitution':'Substitution and elimination','Elimination':'Substitution and elimination','Separations':'Separation techniques','Acid–base':'Acids and bases','Sugars':'Carbohydrates','Salts':'Acids and bases','Redox':'Electrochemistry'}};
+for(const q of SAMPLE)q.topic=MERGE[q.section]?.[q.topic]||q.topic;
 const bank=()=>[...SAMPLE,...S.custom];
 const daysLeft=()=>S.exam?Math.round((new Date(S.exam+'T00:00')-new Date().setHours(0,0,0,0))/864e5):null;
 const perDay=()=>S.perDay||NEW_PER_DAY;
@@ -1848,7 +1853,7 @@ function header(){
     h('label',{for:'exam'},'Exam date',h('input',{id:'exam',type:'date',value:S.exam,onchange:e=>{S.exam=e.target.value;save();render()}})));
 }
 function nav(){
-  const tabs=[['today','Today'],['practice','Practice'],['saved','Saved ('+Object.keys(S.flags).length+')'],['plan','Plan'],['stats','Stats'],['browse','Browse'],['exams','Exams'],['bank','Bank']];
+  const tabs=[['today','Today'],['subjects','Subjects'],['practice','Practice'],['saved','Saved ('+Object.keys(S.flags).length+')'],['plan','Plan'],['stats','Stats'],['browse','Browse'],['exams','Exams'],['bank','Bank']];
   return h('div',{class:'tabs',role:'tablist'},tabs.map(([k,l])=>h('button',{role:'tab','aria-selected':ui.tab===k,onclick:()=>{ui.tab=k;ui.msg='';render()}},l)));
 }
 function footer(){return h('footer',{},h('p',{id:'sync'},syncText()),h('p',{},'Sample questions are original practice items. This app is not affiliated with the AAMC or UWorld.'))}
@@ -1908,7 +1913,7 @@ function statsView(){
     h('p',{class:'msg',id:'msg',role:'status'},ui.msg),
     det&&[h('h2',{},'Topics, concepts and mistakes'),det]);
 }
-const tabView=()=>({today:todayView,practice:practiceView,saved:savedView,plan:planView,stats:statsView,browse:browseView,exams:examsView,bank:bankView})[ui.tab]();
+const tabView=()=>({today:todayView,subjects:subjectsView,practice:practiceView,saved:savedView,plan:planView,stats:statsView,browse:browseView,exams:examsView,bank:bankView})[ui.tab]();
 
 function pace(){
   const u=bank().filter(q=>!ans(q.id)).length,d=daysLeft();
@@ -2113,7 +2118,7 @@ function cardInfo(q){
 }
 function browseView(){
   const B=ui.br||(ui.br={kw:'',st:'all',tag:'',sort:'due',page:0,sel:{},tg:'',days:3,info:null});
-  const rows=bank().filter(q=>BSTATES[B.st](q)&&(!B.tag||tagsOf(q.id).includes(B.tag))&&(!B.kw||(q.q+' '+q.topic+' '+tagsOf(q.id).join(' ')).toLowerCase().includes(B.kw.toLowerCase()))).sort(BSORT[B.sort]);
+  const rows=bank().filter(q=>BSTATES[B.st](q)&&(!B.tag||tagsOf(q.id).includes(B.tag))&&(!B.subj||subjOf(q)===B.subj)&&(!B.kw||(q.q+' '+q.topic+' '+tagsOf(q.id).join(' ')).toLowerCase().includes(B.kw.toLowerCase()))).sort(BSORT[B.sort]);
   const per=50,pages=Math.max(1,Math.ceil(rows.length/per));if(B.page>=pages)B.page=pages-1;const show=rows.slice(B.page*per,B.page*per+per),chosen=Object.keys(B.sel).filter(id=>B.sel[id]);
   const act=(label,op,arg)=>h('button',{disabled:!chosen.length,onclick:()=>{bulk(chosen,op,arg);ui.msg=label+': '+chosen.length+' question(s).';B.sel={};render()}},label);
   const opt=(v,l,c)=>h('option',{value:v,selected:c===v},l);
@@ -2121,6 +2126,7 @@ function browseView(){
   return h('div',{class:'card'},
     h('div',{class:'row'},
       h('label',{class:'muted',for:'bs'},'Show ',h('select',{id:'bs',onchange:e=>{B.st=e.target.value;B.page=0;B.sel={};render()}},Object.keys(BSTATES).map(k=>opt(k,k[0].toUpperCase()+k.slice(1),B.st)))),
+      h('label',{class:'muted',for:'bsubj'},'Subject ',h('select',{id:'bsubj',onchange:e=>{B.subj=e.target.value;B.page=0;B.sel={};render()}},opt('','Any subject',B.subj||''),Object.entries(SUBJ).map(([k,l])=>opt(k,l,B.subj||'')))),
       allTags().length>0&&h('label',{class:'muted',for:'btag'},'Tag ',h('select',{id:'btag',onchange:e=>{B.tag=e.target.value;B.page=0;B.sel={};render()}},opt('','Any tag',B.tag),allTags().map(t=>opt(t,t,B.tag)))),
       h('input',{id:'bk','aria-label':'Search',placeholder:'Search text or tag, Enter',value:B.kw,onchange:e=>{B.kw=e.target.value.trim();B.page=0;B.sel={};render()}})),
     h('p',{class:'muted'},rows.length+' questions · page '+(B.page+1)+' of '+pages+' · '+chosen.length+' selected'),
@@ -2141,7 +2147,7 @@ function browseView(){
     h('div',{class:'row'},h('button',{disabled:B.page===0,onclick:()=>{B.page--;render()}},'← Previous'),h('button',{disabled:B.page+1>=pages,onclick:()=>{B.page++;render()}},'Next →')));
 }
 function practiceView(){
-  const P=ui.pf,all=bank(),cats=[...new Set(all.map(catOf).filter(Boolean))].sort((a,b)=>parseInt(a)-parseInt(b)||a.localeCompare(b)),topics=[...new Set(all.filter(q=>P.sec==='ALL'||q.section===P.sec).map(q=>q.topic))].sort();
+  const P=ui.pf,all=bank(),cats=[...new Set(all.map(catOf).filter(Boolean))].sort((a,b)=>parseInt(a)-parseInt(b)||a.localeCompare(b)),topics=[...new Set(all.filter(q=>(P.sec==='ALL'||q.section===P.sec)&&(!P.subj||subjOf(q)===P.subj)).map(q=>q.topic))].sort();
   if(P.topic!=='ALL'&&!topics.includes(P.topic))P.topic='ALL';
   const stt={all:()=>true,unseen:q=>!ans(q.id),missed:q=>ans(q.id)?.last==='w',due:q=>ans(q.id)&&ans(q.id).due<=day(),over:q=>(ans(q.id)?.over||0)>0,lucky:q=>ans(q.id)?.reason==='n'};
   const pool=all.filter(q=>(P.sec==='ALL'||q.section===P.sec)&&(P.topic==='ALL'||q.topic===P.topic)&&stt[P.status](q)&&(!P.cause||ans(q.id)?.cause===P.cause)&&(!P.cat||catOf(q)===P.cat)&&(!P.subj||subjOf(q)===P.subj)&&(!P.lvl||q.lvl===P.lvl)&&(!P.pass||q.passage)&&!S.susp[q.id]&&!buried(q.id)&&(!P.tag||tagsOf(q.id).includes(P.tag))&&!(P.timed&&q.card)&&(!P.kw||(q.q+' '+q.topic+' '+q.choices.join(' ')).toLowerCase().includes(P.kw.toLowerCase())));
@@ -2190,9 +2196,41 @@ function savedView(){
   if(!ids.length)return h('div',{class:'card'},h('p',{},'Nothing saved yet. Use “Save for later” on any question to keep it here.'));
   return h('div',{class:'card'},
     h('button',{class:'primary',onclick:()=>startQuiz(shuffle(ids),'Saved')},'Practice all saved ('+ids.length+')'),
-    ids.map(id=>{const q=byId(id);return h('div',{class:'item'},
-      h('div',{},h('span',{class:'tag'},SEC[q.section]+' · '+q.topic),h('p',{},q.q.length>140?q.q.slice(0,140)+'…':q.q),S.notes[id]&&h('p',{class:'muted'},'Note: '+S.notes[id])),
-      h('div',{class:'row'},h('button',{onclick:()=>startQuiz([id],'Saved')},'Open'),h('button',{onclick:()=>toggleFlag(id)},'Remove')))}));
+    Object.entries(SUBJ).map(([k,label])=>{const g=ids.filter(id=>subjOf(byId(id))===k);
+      return g.length>0?[h('div',{class:'row'},h('h2',{},label+' ('+g.length+')'),h('button',{'aria-label':'Practice saved '+label,onclick:()=>startQuiz(shuffle(g),'Saved: '+label)},'Practice')),
+        g.map(id=>{const q=byId(id);return h('div',{class:'item'},
+          h('div',{},h('span',{class:'tag'},q.topic),h('p',{},q.q.length>140?q.q.slice(0,140)+'…':q.q),S.notes[id]&&h('p',{class:'muted'},'Note: '+S.notes[id])),
+          h('div',{class:'row'},h('button',{onclick:()=>startQuiz([id],'Saved')},'Open'),h('button',{onclick:()=>toggleFlag(id)},'Remove')))})]:null}));
+}
+
+// Study one subject as a unit: missed questions first, then new ones, then those due, then the rest.
+const subjRank=q=>{const a=ans(q.id);return a?.last==='w'?0:!a?1:a.due<=day()?2:3};
+const practiceSet=(list,title)=>startQuiz(pickSets(list,10,g=>Math.min(...g.map(subjRank))).map(q=>q.id),title);
+function progress(list){
+  let seen=0,right=0,wrong=0;const due=[],missed=[];
+  for(const q of list){const a=ans(q.id);if(!a)continue;seen++;right+=a.right;wrong+=a.wrong;if(a.due<=day())due.push(q);if(a.last==='w')missed.push(q)}
+  return {n:list.length,seen,due,missed,acc:right+wrong?Math.round(100*right/(right+wrong)):null};
+}
+const meter=(v,n)=>h('div',{class:'bar'},h('i',{style:'width:'+(n?Math.round(100*v/n):0)+'%'}));
+function subjectsView(){
+  const all=live();
+  return h('div',{class:'subjects'},
+    h('p',{class:'muted'},'Each set starts with what you missed, then questions you have not seen.'),
+    Object.entries(SUBJ).map(([k,label])=>{
+      const list=all.filter(q=>subjOf(q)===k);if(!list.length)return null;
+      const p=progress(list),open=ui.subj===k,go=(set,title)=>startQuiz(shuffle(set).map(q=>q.id),title);
+      return h('section',{class:'card'+(open?' open':''),'data-subj':k},
+        h('div',{class:'qhead'},h('h2',{},label),h('button',{class:'link','aria-expanded':String(open),'aria-label':'Topics in '+label,onclick:()=>{ui.subj=open?null:k;render()}},open?'Hide topics':'Topics')),
+        meter(p.seen,p.n),
+        h('p',{class:'muted'},p.n+' questions · '+p.seen+' seen'+(p.acc==null?'':' · '+p.acc+'% correct')),
+        h('div',{class:'row'},
+          h('button',{class:'primary','aria-label':'Practice '+label,onclick:()=>practiceSet(list,label)},'Practice 10'),
+          h('button',{disabled:!p.due.length,'aria-label':'Due in '+label,onclick:()=>go(p.due,label+': due')},'Due ('+p.due.length+')'),
+          h('button',{disabled:!p.missed.length,'aria-label':'Missed in '+label,onclick:()=>go(p.missed,label+': missed')},'Missed ('+p.missed.length+')')),
+        open?[...new Set(list.map(q=>q.topic))].sort().map(t=>{const set=list.filter(q=>q.topic===t),tp=progress(set);
+          return h('div',{class:'stat'},h('button',{class:'link','aria-label':'Practice topic '+t,onclick:()=>practiceSet(set,label+': '+t)},t),meter(tp.seen,tp.n),
+            h('span',{},tp.seen+'/'+tp.n+(tp.acc==null?'':' · '+tp.acc+'%')))}):null);
+    }));
 }
 
 function statsDetail(){
@@ -2589,6 +2627,7 @@ function summary(){
   const Q=ui.quiz,F=Q.res.filter(x=>!x.re),r=F.filter(x=>x.ok).length,back=Q.res.filter(x=>x.re&&x.ok).length;
   return h('div',{class:'card'},
     h('h2',{},Q.title+' complete'),h('div',{class:'tiles'},tile(r+' / '+(Q.timed?Q.ids.length:F.length),'Correct first time'),tile(fmt(Math.round(Q.res.reduce((t,x)=>t+x.ms,0)/Math.max(1,Q.res.length)/1000)),'Average time (target '+fmt(TARGET_S)+')'),Q.res.some(x=>x.re)&&tile(back,'Recovered after a miss'),Q.sim&&tile(Math.round(100*r/Q.ids.length)+'%','Score ('+(Q.ids.length-Q.res.filter(x=>x.un).length)+' answered, '+Q.mins+' min allowed)')),
+    (m=>m.length>1?[h('h2',{},'By subject'),m.map(([k,o])=>h('div',{class:'stat'},h('span',{},SUBJ[k]),meter(o.r,o.n),h('span',{},o.r+' / '+o.n)))]:null)(Object.entries(F.reduce((m,x)=>{const q=byId(x.id);if(q){const o=m[subjOf(q)]||(m[subjOf(q)]={r:0,n:0});o.n++;o.r+=x.ok?1:0}return m},{}))),
     Q.timed?Q.res.map(x=>{const q=byId(x.id);return h('div',{class:'item'},h('div',{},h('span',{class:'verdict '+(x.ok?'good':'bad')},x.ok?'Correct':x.un?'Unanswered':'Incorrect'),h('p',{},q.q),h('p',{class:'muted'},'Answer: '+q.choices[q.answer]),h('p',{class:'why'},q.why)))}):F.filter(x=>!x.ok).length?[h('h2',{},Q.cram?'Missed':'Missed (they return tomorrow)'),F.filter(x=>!x.ok).map(x=>h('div',{class:'item'},h('p',{},byId(x.id).q)))]:h('p',{},'No misses.'),
     Q.sim&&fullBlock(),
     (m=>m.length>0&&h('button',{onclick:()=>startQuiz(m,'Retry missed')},'Retry missed ('+m.length+')'))([...new Set(F.filter(x=>!x.ok).map(x=>x.id))].filter(byId)),
