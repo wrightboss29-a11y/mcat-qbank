@@ -3,6 +3,8 @@
 # sh tests/run.sh fixes srs only those
 # sh tests/run.sh mac       Electron checks (Linux, needs xvfb)
 cd "$(dirname "$0")/.." || exit 1
+# Noon local time: some tests backdate by minutes and failed just after midnight.
+h=$(date -u +%H); export TZ="Etc/GMT$(printf %+d $((${h#0}-12)))"
 out=$(mktemp -d)
 T=$(command -v timeout || command -v gtimeout); T=${T:+$T 500}  # stock macOS has no timeout
 if [ "$1" = mac ]; then
@@ -10,7 +12,10 @@ if [ "$1" = mac ]; then
 else
   names=${*:-$(cd tests && ls *.js | grep -v '^electron' | sed 's/\.js$//')}; run=node; jobs=4
 fi
-printf '%s\n' $names | xargs -P $jobs -I{} sh -c "$T $run tests/{}.js >$out/{}.out 2>&1 || echo FAIL >>$out/{}.out"
+# stress has a speed limit, so it runs alone after the others instead of sharing the CPU.
+for batch in "$(printf '%s\n' $names | grep -vx stress)" "$(printf '%s\n' $names | grep -x stress)"; do
+  printf '%s\n' $batch | grep . | xargs -P $jobs -I{} sh -c "$T $run tests/{}.js >$out/{}.out 2>&1 || echo FAIL >>$out/{}.out"
+done
 bad=0
 for n in $names; do
   if tail -1 $out/$n.out | grep -q '^FAIL' || grep -q '"errs":\[[^]]' $out/$n.out; then bad=1; echo "FAIL $n"; tail -4 $out/$n.out | cut -c1-400; fi
