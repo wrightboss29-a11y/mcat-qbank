@@ -3,6 +3,8 @@
 # sh tests/run.sh fixes srs only those
 # sh tests/run.sh mac       Electron checks (Linux, needs xvfb)
 cd "$(dirname "$0")/.." || exit 1
+# Noon local time: some tests backdate by minutes and failed just after midnight.
+h=$(date -u +%H); export TZ="Etc/GMT$(printf %+d $((${h#0}-12)))"
 out=$(mktemp -d)
 T=$(command -v timeout || command -v gtimeout); T=${T:+$T 500}  # stock macOS has no timeout
 if [ "$1" = mac ]; then
