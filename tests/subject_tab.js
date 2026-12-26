@@ -27,4 +27,13 @@ await p.click('button[aria-label="Practice Biology"]');await p.locator('.choice'
 chk('picked answer is highlighted',await ev(()=>{const c=document.querySelector('.choice[aria-checked="true"]');return !!c&&getComputedStyle(c).borderTopColor!==getComputedStyle(document.querySelector('.choice[aria-checked="false"]')).borderTopColor}));
 await ev(()=>{ui.quiz=null;startQuiz(['BC','PSY'].map(k=>SAMPLE.find(q=>subjOf(q)===k&&!q.passage).id),'mix');for(let i=0;i<2;i++){ui.quiz.picked=byId(ui.quiz.ids[ui.quiz.i]).answer;ui.quiz.conf='s';submit();go(1)}});
 chk('summary by subject',await ev(()=>document.body.innerText.includes('By subject')));
+// regressions from review
+await ev(()=>{ui.quiz=null;render()});
+await ev(()=>{const q=SAMPLE.find(q=>q.id==='r4c21');if(q.topic!=='Electrochemistry')throw new Error('retag')});
+chk('suspending keeps history',await ev(()=>{const q=SAMPLE.find(q=>subjOf(q)==='SOC'&&!ans(q.id));grade(q,false,1000,'s');S.susp[q.id]=true;ui.tab='subjects';render();const t=document.querySelector('[data-subj="SOC"]').textContent;delete S.susp[q.id];return t.includes('1 seen · 0% correct')&&t.includes('Missed (0)')}));
+chk('timed out counts per subject',await ev(()=>{startQuiz(['BC','PSY'].map(k=>SAMPLE.find(q=>subjOf(q)===k&&!q.passage).id),'t',true);ui.quiz.i=ui.quiz.ids.length;render();const t=document.body.innerText.split('By subject')[1]||'';return t.includes('Biochemistry')&&t.includes('Psychology')&&t.includes('0 / 1')}));
+await ev(()=>{ui.quiz=null;startQuiz([SAMPLE[0].id,SAMPLE[1].id],'Keep me')});await p.reload();await ready();
+await p.click('role=tab[name="Subjects"]');await p.click('button[aria-label="Practice Biology"]');
+chk('unfinished session kept',await ev(()=>!ui.quiz&&pendingQ&&pendingQ.Q.title==='Keep me'&&ui.tab==='today'));
+await ev(()=>startSim('CP'));chk('simulation blocked too',await ev(()=>!ui.quiz&&!!pendingQ));
 console.log(JSON.stringify({fail,errs}));await b.close();process.exit(fail.length||errs.length?1:0)})();
