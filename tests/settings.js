@@ -1,0 +1,23 @@
+// Settings (report, check and repair, restore), the 1-5 rating, and same-day scheduling.
+const {chromium}=require('playwright'),path=require('path');
+(async()=>{const b=await chromium.launch(),p=await b.newPage(),errs=[],fail=[];p.on('pageerror',e=>{if(!/planted/.test(e.message))errs.push(String(e))});const chk=(n,c)=>{if(!c)fail.push(n)};
+const url='file://'+path.join(__dirname,'..','index.html'),ev=f=>p.evaluate(f),ready=()=>p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
+await p.goto(url);await ready();
+await ev(()=>{S.notes[SAMPLE[0].id]='private words';grade(SAMPLE[0],true,1000,'s');setTimeout(()=>{throw new Error('planted failure')},0)});await p.waitForTimeout(100);
+await p.click('role=tab[name="Settings"]');
+chk('report has version and errors but no notes',await ev(()=>{const r=problemReport();return r.includes(VERSION)&&r.includes('planted failure')&&!r.includes('private words')}));
+await ev(()=>{S.answers[SAMPLE[0].id].ease=9;S.custom.push({id:'d',q:'x',choices:['a','b'],answer:0},{id:'d',q:'x',choices:['a','b'],answer:0})});
+await p.click('text=Check and repair my data');
+chk('repair fixes and keeps notes',await ev(()=>S.answers[SAMPLE[0].id].ease===3&&S.custom.length===1&&S.notes[SAMPLE[0].id]==='private words'&&/duplicated/.test(ui.msg)));
+chk('data-and-report file restores',await ev(()=>{const j=JSON.stringify({report:'r',data:S});delete S.notes[SAMPLE[0].id];return importText(j)==='Backup restored.'&&S.notes[SAMPLE[0].id]==='private words'}));
+// 1-5
+await ev(()=>{S.answers={};ui.quiz=null;startQuiz([SAMPLE[1].id,SAMPLE[2].id],'T')});
+const pos=await ev(()=>order(ui.quiz,SAMPLE[1]).indexOf(SAMPLE[1].answer));
+await p.keyboard.press(String(pos+1));await p.keyboard.press('5');await p.keyboard.press('Enter');
+chk('keys pick then rate',await ev(()=>{const a=ans(SAMPLE[1].id);return a.feel===5&&a.conf.s[0]===1&&a.ivl>a.n}));
+chk('higher feel means a longer gap',await ev(()=>{const i=[1,2,3,4,5].map(n=>{const q=SAMPLE[10+n];grade(q,true,1000,confOf(n),n);return ans(q.id).ivl});return i[0]===1&&i.join()===[...i].sort((a,b)=>a-b).join()&&i[4]>i[3]}));
+// answering again the same day
+chk('right after a miss still returns tomorrow',await ev(()=>{const q=SAMPLE[20];grade(q,false,1000,'s');grade(q,true,1000,'s',5);return ans(q.id).due===day()+1&&ans(q.id).last==='r'}));
+chk('a same-day rating cannot push it out',await ev(()=>{const q=SAMPLE[20];rate(q,5);return ans(q.id).due===day()+1}));
+chk('a guess then sure the same day stays tomorrow',await ev(()=>{const q=SAMPLE[21];grade(q,true,1000,'g');grade(q,true,1000,'s');return ans(q.id).due===day()+1}));
+console.log(JSON.stringify({fail,errs}));await b.close();process.exit(fail.length||errs.length?1:0)})();

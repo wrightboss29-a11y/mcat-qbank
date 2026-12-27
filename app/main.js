@@ -44,9 +44,44 @@ ipcMain.handle('ai-fetch',async(e,{url,opts})=>{
     return {status:r.status,ok:r.ok,text:await r.text()};
   }catch(err){return {status:0,error:err&&err.name==='TimeoutError'?'timeout':String(err&&err.message||err)}}
 });
+// An update is one index.html chosen by the user. It is used instead of the built-in one until a newer app arrives.
+const updFile=()=>path.join(app.getPath('userData'),'update','index.html');
+const builtIn=path.join(__dirname,'index.html');
+const versionOf=t=>(String(t||'').match(/const VERSION='([0-9.]+)'/)||[])[1];
+const isNewer=(a,b)=>String(a).localeCompare(String(b),undefined,{numeric:true})>0;
+let startTimer=null;
+function pageFile(){
+  const v=versionOf(read(updFile()));
+  if(v&&isNewer(v,versionOf(read(builtIn))||'0'))return updFile();
+  if(fs.existsSync(updFile()))fs.renameSync(updFile(),updFile()+'.old'); // the app itself is now as new or newer
+  return builtIn;
+}
+function loadPage(w){
+  const f=pageFile();clearTimeout(startTimer);
+  if(f!==builtIn)startTimer=setTimeout(()=>{if(w.isDestroyed())return;try{fs.renameSync(updFile(),updFile()+'.failed')}catch{}w.loadFile(builtIn);
+    dialog.showMessageBox(w,{type:'warning',message:'The update did not start.',detail:'The previous version is back. Your data is unchanged. In Settings, copy a problem report and send it to your Claude session.'})},Number(process.env.MCAT_START_TIMEOUT)||20000);
+  w.loadFile(f);
+}
+ipcMain.handle('ready',e=>{if(fromApp(e))clearTimeout(startTimer)});
+ipcMain.handle('update-info',e=>fromApp(e)?{updated:String(e.senderFrame.url).includes('/update/')}:null);
+ipcMain.handle('update-install',async e=>{
+  if(!fromApp(e)||!win)return null;
+  const r=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'MCAT update',extensions:['html']}]});
+  if(r.canceled||!r.filePaths[0])return null;
+  if(fs.statSync(r.filePaths[0]).size>1e8)return 'That file is too large to be an update.';
+  const t=read(r.filePaths[0]),v=versionOf(t),now=versionOf(read(pageFile()));
+  if(!v||!t.includes('<title>MCAT Question Bank</title>')||!t.includes('const SAMPLE=')||!t.includes('mcatApp.ready()'))return 'That file is not an MCAT QBank update.';
+  if(!isNewer(v,now))return 'That file is version '+v+', which is not newer than the '+now+' you have.';
+  const ok=await dialog.showMessageBox(win,{type:'question',buttons:['Install '+v,'Cancel'],defaultId:0,cancelId:1,message:'Update from '+now+' to '+v+'?',detail:'Your data is copied first. Only install a file from your own Claude session: it can read and change your study data.'});
+  if(ok.response!==0)return null;
+  const j=await flushNow();if(j){writeBackup(j);writeSafety(j)}
+  put(updFile(),t);loadPage(win);return null;
+});
+const revert=async()=>{if(!win)return;const j=await flushNow();if(j){writeBackup(j);writeSafety(j)}try{fs.renameSync(updFile(),updFile()+'.old')}catch{}loadPage(win)};
+ipcMain.handle('update-revert',e=>{if(fromApp(e))return revert()});
 function open(){
   const w=win=new BrowserWindow({width:1100,height:850,...readBounds(),minWidth:380,title:'MCAT Question Bank',webPreferences:{contextIsolation:true,sandbox:true,preload:path.join(__dirname,'preload.js')}});
-  w.loadFile('index.html');
+  loadPage(w);
   w.webContents.setWindowOpenHandler(({url})=>{if(/^https?:/.test(url))shell.openExternal(url);return {action:'deny'}});
   w.webContents.on('will-navigate',(e,u)=>{if(!u.startsWith('file:'))e.preventDefault()});
   w.webContents.on('render-process-gone',()=>{if(!w.isDestroyed())w.reload()});
@@ -69,6 +104,7 @@ const fileMenu={label:'File',submenu:[
     const ok=await dialog.showMessageBox(win,{type:'warning',buttons:['Replace my progress','Cancel'],defaultId:1,cancelId:1,message:'Replace your current progress with this backup?',detail:'Your current progress is saved first as mcatqb-before-import.json in the backup folder.'});
     if(ok.response!==0)return;const cur=await flushNow();if(cur)try{fs.mkdirSync(bdir(),{recursive:true});fs.writeFileSync(path.join(bdir(),'mcatqb-before-import.json'),cur)}catch{}
     win.webContents.send('import-backup',fs.readFileSync(r.filePaths[0],'utf8'))}},
+  {label:'Go back to the version that came with the app',click:revert}, // works even if an update broke the Settings screen
   {label:'Show backup folder',click:()=>{fs.mkdirSync(bdir(),{recursive:true});shell.openPath(bdir())}},
   {type:'separator'},{role:'close'}]};
 Menu.setApplicationMenu(Menu.buildFromTemplate([{role:'appMenu'},fileMenu,{role:'editMenu'},{role:'viewMenu'},{role:'windowMenu'}]));

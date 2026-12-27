@@ -56,8 +56,8 @@ chk('relearn pass clears timer, keeps schedule',R.rl2[0]&&R.rl2[1]&&R.rl2[2]);
 R.rl3=await ev(()=>{ui.quiz=null;const id=SAMPLE[42].id;delete S.answers[id];grade(byId(id),false,1000,'s');ans(id).rl=Date.now()-1;startQuiz([id],'x',false,{relearn:true,cram:true});const Q=ui.quiz;Q.picked=(byId(id).answer+1)%4;Q.conf='s';submit();return ans(id).rl>Date.now()+5e5});
 chk('relearn miss resets timer',R.rl3);
 // 10. interval preview on the rating buttons
-R.prev=await ev(()=>{ui.quiz=null;const q=SAMPLE.find(x=>x.id==='bb01');delete S.answers[q.id];startQuiz([q.id],'P');ui.quiz.picked=q.answer;ui.quiz.conf='u';submit();return [...document.querySelectorAll('button.chip')].map(x=>x.textContent).filter(t=>/^(Hard|Good|Easy) · \d+d$/.test(t))});
-chk('interval preview',R.prev.length===3);
+R.prev=await ev(()=>{ui.quiz=null;const q=SAMPLE.find(x=>x.id==='bb01');delete S.answers[q.id];startQuiz([q.id],'P');ui.quiz.picked=q.answer;ui.quiz.conf='u';submit();return [...document.querySelectorAll('button.chip')].map(x=>x.textContent).filter(t=>/^[2-5] \w+ · \d+d$/.test(t))});
+chk('interval preview',R.prev.length===4);
 // 11. day rollover
 R.roll=await ev(()=>{ui.quiz=null;const d0=day();S.opt={roll:4};const d1=day();S.opt={};return [d0,d1]});
 await p.clock.setFixedTime(new Date('2026-12-20T03:00:00'));

@@ -9,7 +9,7 @@ out=$(mktemp -d)
 T=$(command -v timeout || command -v gtimeout); T=${T:+$T 500}  # stock macOS has no timeout
 if [ "$1" = mac ]; then
   [ -x app/node_modules/electron/dist/electron ] || node app/node_modules/electron/install.js  # newer Electron does not download itself on npm ci
-  cp index.html app/index.html; names="electron electron_crash electron_safety"; run="xvfb-run -a node"; jobs=1
+  cp index.html app/index.html; names="electron electron_crash electron_safety electron_update"; run="xvfb-run -a node"; jobs=1
 else
   names=${*:-$(cd tests && ls *.js | grep -v '^electron' | sed 's/\.js$//')}; run=node; jobs=4
 fi
