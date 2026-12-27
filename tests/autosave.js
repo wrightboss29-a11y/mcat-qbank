@@ -58,6 +58,13 @@ R.corrupt=await p2.evaluate(()=>[localStorage.getItem('mcatqb_corrupt')==='{"ans
 // 10. storage full: app keeps working and says so
 await p2.evaluate(()=>{Storage.prototype.setItem=function(){throw new DOMException('full','QuotaExceededError')};});
 await p2.evaluate(()=>{startQuiz(bank().filter(q=>!q.card).slice(0,3).map(q=>q.id),'Practice');ui.quiz.picked=0;ui.quiz.conf='g';submit();render()});
-R.full_storage=await p2.evaluate(()=>[lsOk,/not being saved/.test(document.querySelector('#sync').textContent),Object.keys(S.answers).length]);
-const good=R.banner[0]===false&&R.banner[1]&&R.resumed&&R.cleared===null&&R.discard.join()==='false,,false'&&R.sim.join()==='true,true,1'&&R.fullBreak.join()==='true'&&R.fullNext.join()==='CARS,1'&&R.fullMid.join()==='CARS,1'&&R.flush.every(Boolean)&&R.restore==='note'&&R.storage==='other'&&R.ctrls==='Saved.'&&R.corrupt[0]&&R.corrupt[1]&&R.corrupt[2]>0&&R.full_storage[0]===false&&R.full_storage[1]&&R.full_storage[2]>0&&R.missing.join()==='true,false'&&R.stale[0]===3&&!errs.length;
+await p2.waitForTimeout(600);
+R.full_storage=await p2.evaluate(()=>[lsOk,/backup store/.test(document.querySelector('#sync').textContent),Object.keys(S.answers).length]);
+// what it claims is true: the answers are there after a reload
+await p2.reload();await p2.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
+R.full_kept=await p2.evaluate(()=>Object.keys(S.answers).length);
+// both stores failing: it must say nothing is being saved
+await p2.evaluate(()=>{Storage.prototype.setItem=function(){throw new DOMException('full','QuotaExceededError')};IDBObjectStore.prototype.put=function(){throw new DOMException('full','QuotaExceededError')};S.notes.x='1';save()});
+await p2.waitForTimeout(600);R.both_full=await p2.evaluate(()=>/not being saved/.test(syncText()));
+const good=R.banner[0]===false&&R.banner[1]&&R.resumed&&R.cleared===null&&R.discard.join()==='false,,false'&&R.sim.join()==='true,true,1'&&R.fullBreak.join()==='true'&&R.fullNext.join()==='CARS,1'&&R.fullMid.join()==='CARS,1'&&R.flush.every(Boolean)&&R.restore==='note'&&R.storage==='other'&&R.ctrls==='Saved.'&&R.corrupt[0]&&R.corrupt[1]&&R.corrupt[2]>0&&R.full_storage[0]===false&&R.full_storage[1]&&R.full_storage[2]>0&&R.full_kept===R.full_storage[2]&&R.both_full&&R.missing.join()==='true,false'&&R.stale[0]===3&&!errs.length;
 console.log(JSON.stringify({good,R,errs}));await b.close();if(!good)process.exit(1)})();

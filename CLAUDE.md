@@ -3,7 +3,7 @@ Saved progress exists only on the user's device, so a change that loses it canno
 
 ## Check your own work
 - CI runs `sh tests/run.sh` and `sh tests/run.sh mac` on every pull request. `/verify` is the by-hand check.
-- Only `fixes`, `identity`, `anki`, `autosave`, `data_safety`, `layout`, `stress` and the Electron ones fail on wrong behaviour. The others only fail on page errors: read their printed values, or add an assertion.
+- Only `fixes`, `identity`, `answer_length`, `long_use`, `endless`, `subject_tab`, `anki`, `autosave`, `data_safety`, `layout`, `stress` and the Electron ones fail on wrong behaviour. The others only fail on page errors: read their printed values, or add an assertion.
 - Changed one behaviour: `sh tests/run.sh <the matching test names>`.
 - Before delivering a code change: `sh tests/run.sh` once; `sh tests/run.sh mac` only if `app/` or saving changed.
 - Question or wording edit: `sh tests/run.sh fixes` only. No Mac build.
@@ -17,4 +17,12 @@ Saved progress exists only on the user's device, so a change that loses it canno
 
 ## Content
 - Science questions: one right answer, per-choice reasons, no "choice B" or "previous question" (order is shuffled).
-- Keep the right answer from being the longest choice, or it can be guessed by length. New psych or soc questions only if asked.
+- Keep the right answer from being the longest choice, or it can be guessed by length (`tests/answer_length.js` checks). New psych or soc questions only if asked.
+
+## Adding features without losing anyone's history
+Wright keeps using the app while it changes, so every release must open the data the last one saved.
+- Only add to what is saved. Do not rename, remove or change the meaning of a field, because old saves still use it.
+- Do not delete or reuse a question id, because history is filed under it. Add new ids to `tests/fixtures/question-ids.txt`.
+- If a release changes what is saved, first add a save made by the previous release to `tests/fixtures/`. `tests/upgrade.js` opens them all.
+- For a release, bump `VERSION` in `index.html` and `version` in `app/package.json` together (`tests/identity.js` checks). The app copies the data before a new version first touches it.
+- Give each new feature its own test in `tests/`.
