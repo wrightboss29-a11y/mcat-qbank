@@ -4,7 +4,7 @@ await p.goto('file://'+require('path').join(__dirname,'..','index.html'));await 
 await p.click('role=tab[name^="Bank"]');
 await p.click('button:text-is("Add flashcard")');                       // empty card is rejected
 const empty=await p.evaluate(()=>[S.custom.length,ui.msg]);
-await p.selectOption('#cs','CP');await p.fill('#ct','Acids and bases');await p.fill('#cf','Henderson-Hasselbalch?');await p.fill('#cb','pH = pKa + log([A-]/[HA])');
+await p.selectOption('#cs','GC');await p.fill('#ct','Acids and bases');await p.fill('#cf','Henderson-Hasselbalch?');await p.fill('#cb','pH = pKa + log([A-]/[HA])');
 await p.click('button:text-is("Add flashcard")');
 const added=await p.evaluate(()=>[S.custom.length,S.custom[0].card,S.custom[0].section,ui.msg,ui.card.front]);
 // review it: Enter shows the back, 3 rates Good (3 days); a second card rated 1 (Again) comes back tomorrow
