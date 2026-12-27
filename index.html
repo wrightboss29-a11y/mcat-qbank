@@ -42,7 +42,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto}
 .tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:10px 12px;color:var(--muted);white-space:nowrap}
 .tabs button[aria-selected="true"]{color:var(--ink);border-color:var(--accent);font-weight:600}
-.subjects{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;align-items:start;grid-auto-flow:row dense}.subjects h2{color:var(--ink)}.subjects>p,.subjects>.open{grid-column:1/-1}.subjects .row button{padding:8px 10px}button.link{border:0;background:none;padding:2px 0;text-align:left;color:var(--accent)}
+.subjects{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;align-items:start;grid-auto-flow:row dense}.subjects h2{color:var(--ink)}.subjects>p,.subjects>.all,.subjects>.open{grid-column:1/-1}.subjects .qhead h2{margin-right:auto}.subjects .row button{padding:8px 10px}button.link{border:0;background:none;padding:2px 0;text-align:left;color:var(--accent)}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:16px;display:flex;flex-direction:column;gap:12px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
 .tile{background:var(--surface);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
@@ -1764,7 +1764,23 @@ function undo(){
   U.s?S.susp[id]=true:delete S.susp[id];U.tg.length?S.tags[id]=U.tg:delete S.tags[id];
   Q.ids=U.ids;Q.re=U.re;Q.res.pop();Q.done=false;Q.undo=null;Q.t0=Date.now();save();render();
 }
-function go(d){const Q=ui.quiz;ui.edit=null;Q.i+=d;const r=Q.res[Q.i];Q.picked=r?r.picked:null;Q.conf=r?r.conf:null;Q.done=!!r;Q.ms=r?r.ms:0;Q.t0=Date.now();render();window.scrollTo(0,0)}
+// Endless study: more questions are queued just before the end is reached. Missed ones come first, then unseen, then due.
+// Once everything in scope has been asked, a new round starts.
+function moreEndless(Q){
+  const all=live().filter(q=>Q.endless==='all'||subjOf(q)===Q.endless);if(!all.length)return;
+  let pool=all.filter(q=>!Q.seen[q.id]);
+  if(!pool.length){Q.round++;Q.seen={};for(const id of Q.ids.slice(-10))Q.seen[id]=1;pool=all.filter(q=>!Q.seen[q.id]);if(!pool.length)pool=all} // not the last ten again
+  const add=groupPassages(pickSets(pool,20,g=>Math.min(...g.map(subjRank))).map(q=>q.id));
+  for(const id of add)Q.seen[id]=1;Q.ids.push(...add);
+}
+function startEndless(scope){
+  const E={endless:scope,seen:{},round:1,ids:[]};moreEndless(E);
+  startQuiz(E.ids,'Endless: '+(scope==='all'?'all subjects':SUBJ[scope]),false,{endless:scope,seen:E.seen,round:1});
+}
+const quizPlace=Q=>Q.title+' · '+(Q.endless?'question '+(Q.i+1)+(Q.round>1?' · round '+Q.round:'')+' · '+Q.res.filter(x=>x.ok).length+' right of '+Q.res.length:(Q.i+1)+' of '+Q.ids.length);
+// An endless session has no last question, so it gets a Finish button that shows the score.
+const endButton=Q=>h('button',{onclick:()=>{if(Q.endless&&Q.res.length)Q.i=Q.ids.length;else ui.quiz=null;render();window.scrollTo(0,0)}},Q.endless?'Finish':'End session');
+function go(d){const Q=ui.quiz;ui.edit=null;if(Q.endless&&d>0&&Q.i+d>=Q.ids.length-1)moreEndless(Q);Q.i+=d;const r=Q.res[Q.i];Q.picked=r?r.picked:null;Q.conf=r?r.conf:null;Q.done=!!r;Q.ms=r?r.ms:0;Q.t0=Date.now();render();window.scrollTo(0,0)}
 const next=()=>go(1);
 /* ---------- section simulation: exam-style, answers graded only at the end ---------- */
 const SIM={CP:[59,95],BB:[59,95],PS:[59,95],CARS:[53,90]}; // questions, minutes (real exam length; scaled down when the bank is smaller)
@@ -2004,6 +2020,7 @@ function todayView(){
     (()=>{const goal=Math.min(q.length+(L.done||0),dueIds().length+(finalWeek()?0:perDay())),d=L.done||0;return goal>0&&h('div',{},h('p',{class:'muted'},'Today: '+Math.min(d,goal)+' of '+goal),h('progress',{max:goal,value:Math.min(d,goal),'aria-label':'Today’s progress',style:'width:100%'}))})(),
     h('div',{class:'row'},
       h('button',{onclick:()=>{const a=pickSets(live().filter(x=>!x.card),10).map(x=>x.id);a.length&&startQuiz(a,'Quick 10')}},'Quick 10 random'),
+      h('button',{onclick:()=>startEndless('all')},'Endless: all subjects'),
       (f=>f.length>0&&h('button',{onclick:()=>startQuiz(f,'Saved for later')},'Saved for later ('+f.length+')'))(Object.keys(S.flags).filter(k=>S.flags[k]&&byId(k)))),
     h('h2',{},'Reviews coming up'),h('div',{class:'week'},wk),
     optionsBlock(),
@@ -2232,12 +2249,13 @@ const meter=(v,n)=>h('div',{class:'bar'},h('i',{style:'width:'+(n?Math.round(100
 function subjectsView(){
   const all=live(),every=bank();
   return h('div',{class:'subjects'},
-    h('p',{class:'muted'},'Each set starts with what you missed, then questions you have not seen.'),
+    h('p',{class:'muted'},'Each set starts with what you missed, then questions you have not seen. Endless keeps going until you press Finish.'),
+    h('button',{class:'primary all',onclick:()=>startEndless('all')},'Endless: all subjects'),
     Object.entries(SUBJ).map(([k,label])=>{
       const whole=every.filter(q=>subjOf(q)===k),list=all.filter(q=>subjOf(q)===k);if(!whole.length)return null;
       const p=progress(whole),now=progress(list),open=ui.subj===k,go=(set,title)=>startQuiz(shuffle(set).map(q=>q.id),title);
       return h('section',{class:'card'+(open?' open':''),'data-subj':k},
-        h('div',{class:'qhead'},h('h2',{},label),h('button',{class:'link','aria-expanded':String(open),'aria-label':'Topics in '+label,onclick:()=>{ui.subj=open?null:k;render()}},open?'Hide topics':'Topics')),
+        h('div',{class:'qhead'},h('h2',{},label),h('span',{},h('button',{class:'link','aria-label':'Endless '+label,onclick:()=>startEndless(k)},'Endless'),' · '),h('button',{class:'link','aria-expanded':String(open),'aria-label':'Topics in '+label,onclick:()=>{ui.subj=open?null:k;render()}},open?'Hide topics':'Topics')),
         meter(p.seen,p.n),
         h('p',{class:'muted'},p.n+' questions · '+p.seen+' seen'+(p.acc==null?'':' · '+p.acc+'% correct')),
         h('div',{class:'row'},
@@ -2520,8 +2538,8 @@ function quizView(){
   const secs=Math.round(Q.ms/1000),nd=ans(q.id)?ans(q.id).due-day():0,rq=Q.res[Q.i]?.rq;
   const sk=Q.struck[Q.i]||(Q.struck[Q.i]={}),strike=idx=>{sk[idx]=!sk[idx];render()};
   return h('div',{class:'card'},
-    h('div',{class:'qhead'},h('span',{},Q.title+' · '+(Q.i+1)+' of '+Q.ids.length),
-      h('span',{},Q.i>0&&!Q.timed&&h('button',{onclick:()=>go(-1)},'← Back'),' ',h('span',{id:'timer',class:'timer'},Q.timed?fmt(Math.max(0,Math.ceil((Q.deadline-Date.now())/1000)))+' left':fmt(Q.done?secs:Math.floor((Date.now()-Q.t0)/1000))),' ',h('button',{onclick:()=>{ui.quiz=null;render()}},'End session'))),
+    h('div',{class:'qhead'},h('span',{},quizPlace(Q)),
+      h('span',{},Q.i>0&&!Q.timed&&h('button',{onclick:()=>go(-1)},'← Back'),' ',h('span',{id:'timer',class:'timer'},Q.timed?fmt(Math.max(0,Math.ceil((Q.deadline-Date.now())/1000)))+' left':fmt(Q.done?secs:Math.floor((Date.now()-Q.t0)/1000))),' ',endButton(Q))),
     h('span',{class:'tag'},SUBJ[subjOf(q)]+' · '+q.topic+(q.lvl?' · '+LVL[q.lvl]:'')+(q.ai?' · AI-written, verify':'')),
     q.passage?h('div',{class:'passage',tabindex:0},q.passage):null,
     h('p',{class:'stem'},q.q),
@@ -2632,8 +2650,8 @@ const aiExt=q=>aiCall(q.id,async()=>(await chat('You are a concise MCAT tutor. A
 function cardView(Q,q){
   const shown=Q.done||Q.picked!=null,nd=ans(q.id)?ans(q.id).due-day():0,e=ui.ai[q.id]||{};
   return h('div',{class:'card'},
-    h('div',{class:'qhead'},h('span',{},Q.title+' · '+(Q.i+1)+' of '+Q.ids.length),
-      h('span',{},Q.i>0&&!Q.timed&&h('button',{onclick:()=>go(-1)},'← Back'),' ',h('button',{onclick:()=>{ui.quiz=null;render()}},'End session'))),
+    h('div',{class:'qhead'},h('span',{},quizPlace(Q)),
+      h('span',{},Q.i>0&&!Q.timed&&h('button',{onclick:()=>go(-1)},'← Back'),' ',endButton(Q))),
     h('span',{class:'tag'},SEC[q.section]+' · '+q.topic+' · '+(q.ext?'External question':'Flashcard')),
     h('p',{class:'stem'},q.q),
     q.ext&&!shown&&h('p',{class:'muted'},'Redo it where you found it, then show the answer and rate how it went.'),
