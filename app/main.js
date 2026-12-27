@@ -63,7 +63,7 @@ const flushNow=async()=>{try{const j=await win.webContents.executeJavaScript('wi
 const fileMenu={label:'File',submenu:[
   {label:'Export backup…',accelerator:'CmdOrCtrl+E',click:async()=>{if(!win)return;const j=await flushNow();if(!j)return;
     const r=await dialog.showSaveDialog(win,{defaultPath:'mcat-qbank-backup-'+new Date().toISOString().slice(0,10)+'.json',filters:[{name:'Backup',extensions:['json']}]});
-    if(!r.canceled&&r.filePath)fs.writeFileSync(r.filePath,j)}},
+    if(!r.canceled&&r.filePath)try{put(r.filePath,j)}catch(e){dialog.showErrorBox('Export failed','No backup was written. '+e.message)}}},
   {label:'Import backup…',click:async()=>{if(!win)return;const r=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'Backup',extensions:['json','txt']}]});
     if(r.canceled||!r.filePaths[0])return;const st=fs.statSync(r.filePaths[0]);if(st.size>2e8){dialog.showErrorBox('Import','That file is too large to be a backup.');return}
     const ok=await dialog.showMessageBox(win,{type:'warning',buttons:['Replace my progress','Cancel'],defaultId:1,cancelId:1,message:'Replace your current progress with this backup?',detail:'Your current progress is saved first as mcatqb-before-import.json in the backup folder.'});

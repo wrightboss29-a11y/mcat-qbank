@@ -1346,7 +1346,7 @@ const pickSets=(pool,n,rank)=>{const u={};for(const q of pool)(u[q.passage||q.id
   for(const g of sets){if(out.length+g.length<=n)out.push(...g);if(out.length>=n)break}
   return out.length?out:shuffle(pool).slice(0,n)};
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-const VERSION='1.2.0'; // keep in step with app/package.json
+const VERSION='1.3.0'; // keep in step with app/package.json
 const HIST_MAX=15000; // newest reviews kept, about 45 bytes each, so storage stays small
 const tsDay=t=>{const d=new Date(t);return Math.floor((t-d.getTimezoneOffset()*6e4-((S.opt&&S.opt.roll)||0)*36e5)/864e5)};
 const blank=()=>({v:2,epoch:0,ts:0,answers:{},flags:{},notes:{},custom:[],exam:'',log:{},exams:[],hist:[],time:{},cars:[],focus:[],susp:{},bury:{},tags:{},opt:{}});
@@ -1606,7 +1606,7 @@ addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
 // Another window wrote newer progress: take it, so this window cannot overwrite it later.
 addEventListener('storage',e=>{if(e.key!=='mcatqb'||!e.newValue)return;try{const n=load(JSON.parse(e.newValue));if(newer(n,S)){if(count(n)<count(S))keep('safety','before taking changes from another window');S=n;sig=sigOf();swapped()}}catch{}});
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();flush();ui.msg='Saved.';paintMsg()}});
-function resumeQ(){const p=pendingQ;if(!p)return;if(!p.Q.ids.every(byId)){ui.msg='That session used questions that are no longer in your bank.';return dropQ()}pendingQ=null;ui.quiz=p.Q;if(pendingF&&p.Q.sim&&p.Q.sec===FULL[pendingF.res.length]){ui.full=pendingF;pendingF=null}if(p.Q.deadline)p.Q.deadline=Date.now()+p.left;p.Q.t0=Date.now();render()}
+function resumeQ(){const p=pendingQ;if(!p)return;if(!p.Q.ids.every(byId)){ui.msg='That session used questions that are no longer in your bank.';return dropQ()}pendingQ=null;ui.quiz=p.Q;if(pendingF&&p.Q.sim&&p.Q.full!==false&&p.Q.sec===FULL[pendingF.res.length]){ui.full=pendingF;pendingF=null}if(p.Q.deadline)p.Q.deadline=Date.now()+p.left;p.Q.t0=Date.now();render()}
 function dropQ(){pendingQ=null;try{localStorage.removeItem(QKEY)}catch{}render()}
 function nextFull(){const f=pendingF;pendingF=null;ui.full=f;startSim(FULL[f.res.length],true)}
 function dropFull(){pendingF=null;ui.full=null;render()}
@@ -1674,7 +1674,7 @@ async function init(){
     // A deleted question would shift every later position, so a session with a missing question is dropped.
     if(q&&q.v===1&&q.Q&&Array.isArray(q.Q.ids)&&q.Q.ids.length&&q.Q.ids.every(byId)&&Number.isInteger(q.Q.i)&&q.Q.i>=0&&q.Q.i<q.Q.ids.length&&Array.isArray(q.Q.res))pendingQ=q}catch{}
   try{const f=JSON.parse(fStr||'null');
-    if(f&&Array.isArray(f.res)&&f.res.length>0&&f.res.length<FULL.length&&f.res.every(r=>r&&FULL.includes(r.sec)&&Number.isFinite(r.ok)&&Number.isFinite(r.n)))pendingF=f}catch{}
+    if(f&&Array.isArray(f.res)&&f.res.length<FULL.length&&f.res.every(r=>r&&FULL.includes(r.sec)&&Number.isFinite(r.ok)&&Number.isFinite(r.n)))pendingF=f}catch{}
   if(window.mcatApp)mcatApp.onImport(t=>{ui.quiz=null;ui.tab='bank';ui.msg=importText(t);render()});
   loaded=true;
   render();
@@ -1721,7 +1721,8 @@ function grade(q,ok,ms,conf){ // conf: g guess, u unsure, s sure (undefined in t
     else{a.ivl=conf==='u'?Math.max(2,Math.round(n*.6)):n;a.ease=Math.min(3,a.ease+(conf==='u'?0:.05))}}
   else{a.ivl=1;a.ease=Math.max(1.3,a.ease-(ok?.15:conf==='s'?.3:.2))} // a confident miss is penalised most
   if(conf){const c=a.conf||(a.conf={});(c[conf]||(c[conf]=[0,0]))[ok?0:1]++;if(!ok&&conf==='s')a.over=(a.over||0)+1}
-  a.base=a.ivl;a.baseEase=a.ease;a.rate=null;a.reason=null; // base lets a later rating or reason check adjust without compounding
+  if(!(early&&ok&&conf!=='g'&&gone===0)){a.base=a.ivl;a.baseEase=a.ease} // a same-day repeat keeps the old base, or each rating compounds
+  a.rate=null;a.reason=null; // base lets a later rating or reason check adjust without compounding
   a.due=early&&ok&&conf!=='g'&&gone===0?wasDue:day()+gap(a.ivl);a.ld=day();a.t=Date.now();
   ok?a.right++:a.wrong++; a.ms+=Math.min(ms,3e5); a.last=ok?'r':'w';
   if(ok)delete a.rl;else a.rl=Date.now()+10*6e4; // a miss is offered again after about ten minutes, as well as tomorrow
@@ -1739,11 +1740,11 @@ const redoIds=()=>live().filter(x=>ans(x.id)?.last==='w').sort((a,b)=>ans(b.id).
 // New-question order: random, by AAMC category, or the order the bank lists them.
 const newOrder=a=>{const o=OPT().order;return o==='bank'?[...a]:o==='category'?[...a].sort((x,y)=>(catOf(x)||'~').localeCompare(catOf(y)||'~',undefined,{numeric:true})):shuffle(a)};
 function todayQueue(){
-  if(finalWeek()){const d=dueIds().slice(0,OPT().maxRev),k=new Set(d);return shuffle([...d,...redoIds().filter(id=>!k.has(id)).slice(0,15)])}
-  const L=S.log[day()]||{new:0};
+  const L=S.log[day()]||{done:0,new:0},room=Math.max(0,OPT().maxRev-Math.max(0,(L.done||0)-(L.new||0))); // reviews already done today count
+  if(finalWeek()){const d=dueIds().slice(0,room),k=new Set(d);return shuffle([...d,...redoIds().filter(id=>!k.has(id)).slice(0,15)])}
   const n=Math.max(0,perDay()-(L.new||0)),unseen=newOrder(live().filter(q=>!ans(q.id))),foc=unseen.filter(q=>S.focus.includes(catOf(q))),rest=unseen.filter(q=>!S.focus.includes(catOf(q)));
   const fresh=[...foc.slice(0,Math.ceil(n*.6)),...rest].concat(foc.slice(Math.ceil(n*.6))).slice(0,n).map(q=>q.id); // weak-area focus: about 60% of new questions come from the chosen categories
-  return OPT().order==='random'?shuffle([...dueIds().slice(0,OPT().maxRev),...fresh]):[...dueIds().slice(0,OPT().maxRev),...fresh]; // a chosen order is kept
+  return OPT().order==='random'?shuffle([...dueIds().slice(0,room),...fresh]):[...dueIds().slice(0,room),...fresh]; // a chosen order is kept
 }
 
 /* ---------- quiz ---------- */
@@ -1806,19 +1807,20 @@ const next=()=>go(1);
 /* ---------- section simulation: exam-style, answers graded only at the end ---------- */
 const SIM={CP:[59,95],BB:[59,95],PS:[59,95],CARS:[53,90]}; // questions, minutes (real exam length; scaled down when the bank is smaller)
 const simPool=sec=>live().filter(q=>q.section===sec&&!q.card);
+function keepFull(){if(ui.full.res.length<FULL.length)pendingF=ui.full;ui.full=null}
 function startSim(sec,full){
   if(unfinished())return;
-  if(!full)ui.full=null;
+  if(!full&&ui.full)keepFull();
   const [N,mins]=SIM[sec],pool=simPool(sec);
   if(pool.length<8){ui.msg='A simulation needs at least 8 '+SEC[sec]+' questions. Add more in Bank.';return render()}
   const ids=groupPassages(pickSets(shuffle(pool),N,g=>g.filter(q=>ans(q.id)).length/g.length).map(q=>q.id)),m=Math.max(1,Math.round(mins*ids.length/N));
-  ui.quiz={sim:true,sec,timed:true,title:SEC[sec]+' simulation',ids,i:0,deadline:Date.now()+m*6e4,mins:m,t0:Date.now(),picks:{},flags:{},spent:{},orders:{},struck:{},re:{},res:[],review:false,sure:false,picked:null,done:false,ms:0};
+  ui.quiz={sim:true,full:!!full,sec,timed:true,title:SEC[sec]+' simulation',ids,i:0,deadline:Date.now()+m*6e4,mins:m,t0:Date.now(),picks:{},flags:{},spent:{},orders:{},struck:{},re:{},res:[],review:false,sure:false,picked:null,done:false,ms:0};
   render();window.scrollTo(0,0);
 }
-function simGo(i){const Q=ui.quiz;if(Q.i<Q.ids.length)Q.spent[Q.ids[Q.i]]=(Q.spent[Q.ids[Q.i]]||0)+Date.now()-Q.t0;Q.t0=Date.now();Q.i=i;Q.review=false;Q.sure=false;render();window.scrollTo(0,0)}
+function simGo(i){const Q=ui.quiz;if(Q.i<Q.ids.length&&!Q.review)Q.spent[Q.ids[Q.i]]=(Q.spent[Q.ids[Q.i]]||0)+Date.now()-Q.t0;Q.t0=Date.now();Q.i=i;Q.review=false;Q.sure=false;render();window.scrollTo(0,0)}
 function simFinish(){
   const Q=ui.quiz;if(!Q||!Q.sim||Q.i>=Q.ids.length)return;
-  Q.spent[Q.ids[Q.i]]=(Q.spent[Q.ids[Q.i]]||0)+Date.now()-Q.t0;
+  if(!Q.review)Q.spent[Q.ids[Q.i]]=(Q.spent[Q.ids[Q.i]]||0)+Date.now()-Q.t0;
   Q.ids.forEach(id=>{const q=byId(id),pk=Q.picks[id],ok=pk===q.answer,ms=Q.spent[id]||0;if(pk!=null||ms>=2000)grade(q,ok,ms,null); // running out of time says nothing about a question never read
     Q.res.push({id,ok,picked:pk,ms,un:pk==null,re:false,conf:null})});
   if(ui.full)ui.full.res.push({sec:Q.sec,ok:Q.res.filter(x=>x.ok).length,n:Q.ids.length});
@@ -1898,14 +1900,16 @@ document.addEventListener('keydown',e=>{
 
 /* ---------- views ---------- */
 function render(){
+  if(!ui.quiz&&ui.full)keepFull(); // left part way: keep it so Today can offer the next section
   clearInterval(tick);snapQuiz();
   $('#app').replaceChildren(header(),...(ui.quiz?[quizView()]:[nav(),tabView()]),footer());
 }
+const countdown=()=>{const days=daysLeft();return days==null?'Set your exam date to see the countdown.':days>0?days+' days to your exam':days===0?'Exam day. Good luck.':'Exam date has passed.'};
+function redrawAroundDate(){const top=$('.top');top.querySelector('.sub').textContent=countdown();if(ui.quiz)return;while(top.nextSibling)top.nextSibling.remove();top.after(nav(),tabView(),footer())}
 function header(){
-  const days=daysLeft();
   return h('div',{class:'top'},
-    h('div',{},h('h1',{},'MCAT Question Bank'),h('p',{class:'sub'},days==null?'Set your exam date to see the countdown.':days>0?days+' days to your exam':days===0?'Exam day. Good luck.':'Exam date has passed.')),
-    h('label',{for:'exam'},'Exam date',h('input',{id:'exam',type:'date',value:S.exam,onchange:e=>{S.exam=e.target.value;save();render()}})));
+    h('div',{},h('h1',{},'MCAT Question Bank'),h('p',{class:'sub'},countdown())),
+    h('label',{for:'exam'},'Exam date',h('input',{id:'exam',type:'date',value:S.exam,onchange:e=>{const v=e.target.value;if(v&&v<'2000')return;S.exam=v;save();redrawAroundDate()}})));
 }
 function nav(){
   const tabs=[['today','Today'],['subjects','Subjects'],['practice','Practice'],['saved','Saved ('+Object.keys(S.flags).length+')'],['plan','Plan'],['stats','Stats'],['browse','Browse'],['exams','Exams'],['bank','Bank']];
@@ -1938,7 +1942,7 @@ function statsView(){
   const hs=H.filter(e=>tsDay(e[0]*1000)>=start),grp=(f)=>{const x=hs.filter(f);return [x.length,x.filter(e=>e[2]).length]};
   const ret=[['New cards',grp(e=>e[6])],['Young (under 21 days)',grp(e=>!e[6]&&e[5]<21)],['Mature (21 days or more)',grp(e=>!e[6]&&e[5]>=21)]];
   const all=bank(),due={},ivb=[0,0,0,0,0,0];let over=0;
-  for(const q of all){const a=ans(q.id);if(!a)continue;if(a.due<=today)over++;if(a.due>today&&a.due<=today+30)due[a.due-today-1]=(due[a.due-today-1]||0)+1;
+  for(const q of all){const a=ans(q.id);if(!a)continue;if(a.due<=today&&!S.susp[q.id]&&!buried(q.id))over++;if(!S.susp[q.id]&&a.due>today&&a.due<=today+30)due[a.due-today-1]=(due[a.due-today-1]||0)+1;
     ivb[a.ivl<=1?0:a.ivl<=3?1:a.ivl<=7?2:a.ivl<=14?3:a.ivl<=30?4:5]++}
   const ivl=['1 day','2-3 days','4-7 days','1-2 weeks','2-4 weeks','Over 4 weeks'],pc=(a,b)=>b?Math.round(100*a/b)+'%':'-';
   const row=(l,v,t)=>h('div',{class:'stat'},h('span',{},l),h('div',{class:'bar'},h('i',{style:'width:'+(t?Math.round(100*v/t):0)+'%'})),h('span',{},v));
@@ -1950,7 +1954,7 @@ function statsView(){
     h('div',{class:'tiles'},tile(per[today]||0,'Answered today'),tile(mins(tl),'Time in the app'),tile(pc(okd[today]||0,per[today]||0),'Correct today'),tile(streak(),'Day streak')),
     h('h2',{},R==='all'?'All time':'Last '+R+' days'),
     h('div',{class:'tiles'},tile(n,'Answers'),tile(studied+' of '+days.length,'Days studied'),tile(studied?Math.round(n/studied):0,'Answers per studied day'),
-      tile(mins(timeIn),'Time in the app'),tile(mins(sum(ansT)),'Time answering'),tile(pc(ok,n),'Correct'),tile(best,'Longest streak (days)')),
+      tile(mins(timeIn),'Time in the app'),tile(mins(sum(ansT)),S.hist.length<HIST_MAX?'Time answering':'Time answering (last '+HIST_MAX+' answers)'),tile(pc(ok,n),'Correct'),tile(best,'Longest streak (days)')),
     h('h2',{},'Answers per day'),chart(days.map(d=>per[d]||0),v=>v+'','Answers per day'),
     h('h2',{},'Minutes in the app per day'),chart(days.map(d=>Math.round((S.time[d]||0)/60)),v=>v+' min','Minutes per day'),
     h('h2',{},'Calendar'),heatmap(per,Math.max(1,...Object.values(per))),
@@ -2021,8 +2025,8 @@ function optionsBlock(){
 }
 function todayView(){
   const ws=weakSet(),due=dueIds(),L=S.log[day()]||{done:0,new:0},q=todayQueue();
-  const wk=[...Array(7)].map((_,i)=>{const d=day()+i+1,n=bank().filter(x=>ans(x.id)&&ans(x.id).due===d).length;
-    return h('div',{},new Date(Date.now()+(i+1)*864e5).toLocaleDateString(undefined,{weekday:'short'}),h('b',{},n))});
+  const wk=[...Array(7)].map((_,i)=>{const d=day()+i+1,n=bank().filter(x=>!S.susp[x.id]&&ans(x.id)&&ans(x.id).due===d).length;
+    return h('div',{},new Date(Date.now()-OPT().roll*36e5+(i+1)*864e5).toLocaleDateString(undefined,{weekday:'short'}),h('b',{},n))});
   return h('div',{class:'card'},
     ui.msg&&h('p',{class:'msg',role:'status'},ui.msg),
     relearnBanner(),
@@ -2421,8 +2425,8 @@ function bankView(){
     h('h2',{},'Your banks'),banksList(),
     h('h2',{},'Add questions or restore a backup'),
     h('p',{class:'muted'},'Paste JSON: [{"section":"BB","topic":"…","q":"…","choices":["…","…","…","…"],"answer":0,"why":"…","passage":"(optional)"}] or flashcards as [{"front":"…","back":"…","section":"BB","topic":"…"}]. You can also paste tab-separated lines: front, back, then an optional section and topic. Sections: BB, CP, PS, CARS.'),
-    h('textarea',{id:'imp',rows:5,'aria-label':'JSON to import'}),
-    h('div',{class:'row'},h('button',{onclick:()=>{ui.msg=importText($('#imp').value,ui.bn);render()}},'Add'),
+    h('textarea',{id:'imp',rows:5,'aria-label':'JSON to import',oninput:e=>ui.imp=e.target.value},ui.imp||''),
+    h('div',{class:'row'},h('button',{onclick:()=>{ui.msg=importText($('#imp').value,ui.bn);if(/^(Added [1-9]|Backup restored)/.test(ui.msg))ui.imp='';render()}},'Add'),
       h('button',{onclick:()=>{const t=exportMissed();t?copyOut(t,'Missed questions copied. In Anki use File > Import and paste into a .txt file; fields are separated by tabs.'):(ui.msg='No missed questions yet.',paintMsg())}},'Copy missed as Anki cards'),
       h('button',{onclick:()=>copyOut(JSON.stringify(S),'Backup copied. Paste it into the box above to restore it later.')},'Copy backup'),
       h('button',{onclick:downloadBackup},'Download backup file')),
@@ -2470,7 +2474,7 @@ function cleanCard(r){
 function clean(r){
   if(!r||typeof r.q!=='string'||!r.q.trim()||!Array.isArray(r.choices)||r.choices.length<2||r.choices.length>6||!r.choices.every(c=>typeof c==='string')||!Number.isInteger(r.answer)||r.answer<0||r.answer>=r.choices.length)return null;
   const subj=subjKey(r.subj||r.subject||r.section),section=SEC[r.section]?r.section:subj?SUBJ_SEC[subj]:secKey(r.section)||'BB';
-  return {id:newId(),pack:String(r.pack||'').slice(0,60)||undefined,cat:CATS[r.cat]?r.cat:undefined,section,topic:merged(section,String(r.topic||'General').slice(0,60)),passage:typeof r.passage==='string'?r.passage:'',q:r.q,choices:r.choices,answer:r.answer,why:String(r.why||''),subj,lvl:[1,2,3].includes(r.lvl)?r.lvl:undefined,ex:Array.isArray(r.ex)&&r.ex.length===r.choices.length&&r.ex.every(x=>typeof x==='string')?r.ex:undefined,ai:!!r.ai,fc:Number.isInteger(r.fc)&&r.fc>=1&&r.fc<=10?r.fc:undefined};
+  return {id:newId(),pack:String(r.pack||'').slice(0,60)||undefined,cat:CATS[r.cat]?r.cat:undefined,section,topic:merged(section,String(r.topic||'General').slice(0,60)),passage:typeof r.passage==='string'?r.passage:'',q:r.q,choices:r.ai&&r.choices.every(c=>/^\s*[A-F][.)]\s+/.test(c))?r.choices.map(c=>c.replace(/^\s*[A-F][.)]\s+/,'')):r.choices,answer:r.answer,why:String(r.why||''),subj,lvl:[1,2,3].includes(r.lvl)?r.lvl:undefined,ex:Array.isArray(r.ex)&&r.ex.length===r.choices.length&&r.ex.every(x=>typeof x==='string')?r.ex:undefined,ai:!!r.ai,fc:Number.isInteger(r.fc)&&r.fc>=1&&r.fc<=10?r.fc:undefined};
 }
 const tsvCards=t=>t.split('\n').map(l=>l.split('\t')).filter(r=>r.length>=2&&r[0].trim()).map(r=>({front:r[0].replace(/<br\s*\/?>/gi,'\n'),back:r[1].replace(/<br\s*\/?>/gi,'\n'),section:r[2]?.trim(),topic:r[3]?.trim()}));
 // ---- spreadsheet-style banks: CSV or TSV with a header row
@@ -2539,7 +2543,7 @@ async function generate(){
     const v=parseQs(await chat('You write original MCAT-style practice questions in the style of a high-quality question bank. Write '+g.n+' multiple-choice questions on '+SUBJ[g.subj]+(g.topic?', topic: '+g.topic:'')+', difficulty '+LVL[g.lvl].toLowerCase()+'. Each has exactly 4 answer choices and one correct answer. Test reasoning and application, not trivia. Never copy any published question.'+cars+' Return ONLY JSON of the form {"questions":[...]} where each question is an object: {"topic":string,"q":string,"choices":[4 strings],"answer":index 0-3,"why":one short paragraph on the key reasoning,"ex":[4 strings, one per choice in the same order, each saying why that choice is right or wrong]}.',true));
     ui.msg=v.length?importText(JSON.stringify(v.map(r=>({...r,section:sec,subj:g.subj,lvl:g.lvl,ai:true})))):'The model did not return usable questions. Try again, or use a larger model.';
   }catch(e){ui.msg=aiErr(e)}
-  g.busy=false;render();
+  g.busy=false;renderWhenIdle();
 }
 
 /* ---------- quiz view ---------- */
@@ -2557,7 +2561,7 @@ function quizView(){
   if(Q.sim)return simView();
   const q=byId(Q.ids[Q.i]);if(q.card)return cardView(Q,q);
   const o=order(Q,q),ok=Q.picked===q.answer,a=ans(q.id);
-  if(!Q.done){const t0=Q.t0;tick=setInterval(()=>{const e=$('#timer');if(!e)return;if(Q.timed){const r=Math.ceil((Q.deadline-Date.now())/1000);if(r<=0){Q.i=Q.ids.length;render();return}e.textContent=fmt(r)+' left';e.classList.toggle('over',r<60);return}const s=Math.floor((Date.now()-t0)/1000);e.textContent=fmt(s);e.classList.toggle('over',s>TARGET_S)},1000)}
+  if(!Q.done){const t0=Q.t0;tick=setInterval(()=>{const e=$('#timer');if(!e)return;if(Q.timed){const r=Math.ceil((Q.deadline-Date.now())/1000);if(r<=0){if(Q.picked!=null&&!Q.done)submit();Q.i=Q.ids.length;render();return}e.textContent=fmt(r)+' left';e.classList.toggle('over',r<60);return}const s=Math.floor((Date.now()-t0)/1000);e.textContent=fmt(s);e.classList.toggle('over',s>TARGET_S)},1000)}
   const secs=Math.round(Q.ms/1000),nd=ans(q.id)?ans(q.id).due-day():0,rq=Q.res[Q.i]?.rq;
   const sk=Q.struck[Q.i]||(Q.struck[Q.i]={}),strike=idx=>{sk[idx]=!sk[idx];render()};
   return h('div',{class:'card'},
@@ -2605,11 +2609,13 @@ function quizView(){
       h('div',{class:'row'},h('button',{class:'primary',disabled:Q.picked==null||(!Q.timed&&!Q.conf),onclick:submit},'Submit answer'),h('button',{onclick:()=>toggleFlag(q.id)},S.flags[q.id]?'Saved for later ✓':'Save for later'),h('span',{class:'muted'},'Keys: 1–4 pick, G/U/S confidence, F save, Enter submits'))));
 }
 /* ---------- Local model: explain a mistake, or write new variants of the concept ---------- */
+// A reply can arrive mid-sentence; redrawing then would lose the text and turn the next keys into shortcuts.
+function renderWhenIdle(){if(typing()||ui.edit)addEventListener('focusout',()=>setTimeout(renderWhenIdle,250),{once:true});else render()}
 async function aiCall(key,run){
   ui.ai[key]={busy:true};render();
   try{ui.ai[key]={text:await run()}}
   catch(e){ui.ai[key]={text:aiErr(e)}}
-  render();
+  renderWhenIdle();
 }
 const aiExplain=(q,picked)=>aiCall(q.id,async()=>(await chat('You are a concise MCAT tutor. A student answered a practice question.\nQuestion: '+q.q+'\nChoices: '+q.choices.join(' | ')+'\nStudent chose: '+q.choices[picked]+'\nCorrect answer: '+q.choices[q.answer]+'\nWritten explanation (may be brief): '+q.why+(S.notes[q.id]?'\nStudent note: '+S.notes[q.id]:'')+(q.passage?'\nPassage: '+q.passage:'')+'\nIn under 120 words of plain text: say why the student’s choice is tempting and where that reasoning breaks (or, if it was correct, the key step and one way to spot it faster), then give one short memory hook. If you are unsure of a fact, say so instead of guessing.')).trim());
 const aiVariants=q=>aiCall(q.id+'v',async()=>{
@@ -2657,6 +2663,7 @@ function editForm(q){
       h('button',{class:'primary',onclick:()=>{
         const t=id=>$('#'+id).value.trim(),cs=q.choices.map((_,i)=>t('ec'+i));
         if(!t('eq')||cs.some(c=>!c)){$('#emsg').textContent='The question and every choice need text.';return}
+        if(+$('#ea').value!==q.answer)delete q.ex; // reasons written for the old key would contradict the new one
         Object.assign(q,{q:t('eq'),choices:cs,answer:+$('#ea').value,why:t('ew')});save();ui.edit=null;render()}},'Save changes'),
       h('button',{onclick:()=>{ui.edit=null;render()}},'Cancel')));
 }
@@ -2691,7 +2698,7 @@ function summary(){
     (m=>m.length>1?[h('h2',{},'By subject'),m.map(([k,o])=>h('div',{class:'stat'},h('span',{},SUBJ[k]),meter(o.r,o.n),h('span',{},o.r+' / '+o.n)))]:null)(Object.entries((Q.timed?[...new Set(Q.ids)].map(id=>F.find(x=>x.id===id)||{id,ok:false}):F).reduce((m,x)=>{const q=byId(x.id);if(q){const o=m[subjOf(q)]||(m[subjOf(q)]={r:0,n:0});o.n++;o.r+=x.ok?1:0}return m},{}))),
     Q.timed?Q.res.map(x=>{const q=byId(x.id);return h('div',{class:'item'},h('div',{},h('span',{class:'verdict '+(x.ok?'good':'bad')},x.ok?'Correct':x.un?'Unanswered':'Incorrect'),h('p',{},q.q),h('p',{class:'muted'},'Answer: '+q.choices[q.answer]),h('p',{class:'why'},q.why)))}):F.filter(x=>!x.ok).length?[h('h2',{},Q.cram?'Missed':'Missed (they return tomorrow)'),F.filter(x=>!x.ok).map(x=>h('div',{class:'item'},h('p',{},byId(x.id).q)))]:h('p',{},'No misses.'),
     Q.sim&&fullBlock(),
-    (m=>m.length>0&&h('button',{onclick:()=>startQuiz(m,'Retry missed')},'Retry missed ('+m.length+')'))([...new Set(F.filter(x=>!x.ok).map(x=>x.id))].filter(byId)),
+    (m=>m.length>0&&h('button',{onclick:()=>startQuiz(m,'Retry missed',false,Q.cram?{cram:true}:undefined)},'Retry missed ('+m.length+')'))([...new Set(F.filter(x=>!x.ok).map(x=>x.id))].filter(byId)),
     h('button',{class:'primary',onclick:()=>{ui.quiz=null;ui.tab='today';render()}},'Back to Today'));
 }
 

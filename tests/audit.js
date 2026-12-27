@@ -1,0 +1,22 @@
+// Regressions from the full audit: exam date, full-length exam, daily limit, same-day ratings, simulation time, typing during AI replies.
+const {chromium}=require('playwright'),path=require('path');
+(async()=>{const b=await chromium.launch(),p=await b.newPage(),errs=[],fail=[];p.on('pageerror',e=>errs.push(String(e)));const chk=(n,c)=>{if(!c)fail.push(n)};
+const url='file://'+path.join(__dirname,'..','index.html'),ev=(f,a)=>p.evaluate(f,a),ready=()=>p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
+await p.goto(url);await ready();
+await p.focus('#exam');await p.keyboard.type('01292027');
+chk('typed exam date is kept whole',await ev(()=>S.exam==='2027-01-29'&&document.activeElement.id==='exam'&&/days to your exam/.test(document.querySelector('.top .sub').textContent)));
+chk('full exam survives leaving it',await ev(()=>{S.exam='';startFull();for(const id of ui.quiz.ids)ui.quiz.picks[id]=0;simFinish();ui.quiz=null;ui.tab='today';render();return !!pendingF&&pendingF.res.length===1&&document.body.innerText.includes('Full-length exam in progress')}));
+chk('and cannot be overwritten',await ev(()=>{startFull();return pendingF.res.length===1&&!ui.quiz}));
+chk('a single section does not erase it',await ev(()=>{startSim('PS');const a=!ui.full&&pendingF.res.length===1;ui.quiz=null;render();return a&&pendingF.res.length===1}));
+await ev(()=>{pendingF=null;render();startFull()});await p.reload();await ready();
+chk('resumed first section is still an exam',await ev(()=>{resumeQ();return !!ui.full&&ui.full.res.length===0}));
+await ev(()=>{ui.quiz=null;pendingF=null;ui.full=null;render()});
+chk('review screen time is not charged to the question',await ev(()=>{startSim('CP');const Q=ui.quiz,id=Q.ids[0];Q.t0-=60000;Q.spent[id]=60000;Q.review=true;Q.t0-=30000;simFinish();const ms=Q.res.find(r=>r.id===id).ms;ui.quiz=null;return ms===60000}));
+chk('same-day ratings do not compound',await ev(()=>{const q=SAMPLE[5];delete S.answers[q.id];const seen=[];for(let i=0;i<4;i++){grade(q,true,1000,'s');ui.quiz=null;rate(q,'e');seen.push(ans(q.id).ivl)}return seen.slice(1).every(v=>v===seen[1])&&seen[3]<=seen[0]}));
+chk('reviews per day is a daily limit',await ev(()=>{S.answers={};S.opt={maxRev:30};S.perDay=5;SAMPLE.slice(0,80).forEach(q=>S.answers[q.id]={ivl:3,ease:2.5,right:1,wrong:0,ms:0,due:day()-1,last:'r'});S.log={[day()]:{done:30,ok:30,new:0}};return todayQueue().every(id=>!ans(id))}));
+chk('suspended is not due',await ev(()=>{S.log={};SAMPLE.slice(0,80).forEach(q=>S.susp[q.id]=true);ui.tab='stats';render();const t=[...document.querySelectorAll('.tile')].find(t=>t.textContent.includes('Due now')).textContent;S.susp={};return t.startsWith('0')}));
+await ev(()=>{ui.tab='bank';render()});await p.fill('#imp','half typed');await p.focus('#imp');
+await ev(()=>renderWhenIdle());await p.keyboard.type(' more');
+chk('a reply does not interrupt typing',(await p.inputValue('#imp'))==='half typed more');
+chk('lettered AI choices are cleaned',await ev(()=>clean({q:'x',choices:['A. one','B. two'],answer:0,ai:true}).choices.join()==='one,two'));
+console.log(JSON.stringify({fail,errs}));await b.close();process.exit(fail.length||errs.length?1:0)})();
