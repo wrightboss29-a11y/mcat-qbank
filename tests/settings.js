@@ -20,4 +20,9 @@ chk('higher feel means a longer gap',await ev(()=>{const i=[1,2,3,4,5].map(n=>{c
 chk('right after a miss still returns tomorrow',await ev(()=>{const q=SAMPLE[20];grade(q,false,1000,'s');grade(q,true,1000,'s',5);return ans(q.id).due===day()+1&&ans(q.id).last==='r'}));
 chk('a same-day rating cannot push it out',await ev(()=>{const q=SAMPLE[20];rate(q,5);return ans(q.id).due===day()+1}));
 chk('a guess then sure the same day stays tomorrow',await ev(()=>{const q=SAMPLE[21];grade(q,true,1000,'g');grade(q,true,1000,'s');return ans(q.id).due===day()+1}));
+// theme is remembered, and the menu and rating colours are styled
+await ev(()=>{ui.quiz=null;render()});await p.selectOption('#theme','dark');await p.reload();await ready();
+chk('dark theme remembered',await ev(()=>document.documentElement.dataset.theme==='dark'&&document.querySelector('#theme').value==='dark'));
+await p.selectOption('#theme','');chk('auto clears it',await ev(()=>!document.documentElement.dataset.theme));
+chk('rating colours present',await ev(()=>{startQuiz([SAMPLE[0].id],'x');const c=getComputedStyle(document.querySelector('[data-feel="1"]')).borderBottomWidth;ui.quiz=null;return c==='3px'}));
 console.log(JSON.stringify({fail,errs}));await b.close();process.exit(fail.length||errs.length?1:0)})();
