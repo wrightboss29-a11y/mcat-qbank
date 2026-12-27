@@ -16,7 +16,7 @@ const t=await ev(()=>{const w='x'.repeat(900);for(let i=0;i<8000;i++){S.custom.p
   save(true);ui.tab='saved';const s=performance.now();render();return {ms:performance.now()-s,lsOk}});
 chk('saved tab stays quick ('+Math.round(t.ms)+' ms)',t.ms<1000);chk('the test fills the browser store',t.lsOk===false);
 await p.waitForTimeout(800);await ev(()=>{S.notes.last='kept';save()});await p.waitForTimeout(400);
-chk('says it saved',await ev(()=>/saved on this device/.test(syncText())));
+chk('says it saved',await ev(()=>/backup store/.test(syncText())));
 await p.reload();await ready();
 chk('nothing lost past the limit',await ev(()=>S.notes.last==='kept'&&S.custom.length>=8000&&Object.keys(S.flags).length===2000));
 chk('large copies are capped',await ev(()=>{for(let i=0;i<14;i++){S.notes.n=String(i);keep('safety','t')}const n=autoBaks().filter(x=>x.kind==='safety').length;return n>=3&&n<10}));

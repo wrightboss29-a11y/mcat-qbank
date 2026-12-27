@@ -1575,7 +1575,7 @@ async function push(){
   pushing=false;paintSync();
 }
 const clock=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
-const syncText=()=>(sync==='account'?'Progress is saved to your account.':lsOk||mirrorOk?'Progress is saved on this device only.'+(lsOk?'':' Your bank is large, so also keep a backup file.'):'Progress is not being saved. Download a backup from the Bank tab before you leave.')+((lsOk||mirrorOk)&&lastSave?' Last saved '+clock(lastSave)+'.':'');
+const syncText=()=>(sync==='account'?'Progress is saved to your account.':lsOk?'Progress is saved on this device only.':mirrorOk?"The browser's main storage is full, so progress is saved to its backup store. Download a backup file from the Bank tab to be safe.":'Progress is not being saved. Download a backup from the Bank tab before you leave.')+((lsOk||mirrorOk)&&lastSave?' Last saved '+clock(lastSave)+'.':'');
 /* ---------- autosave: flush when the window hides or closes, and a snapshot of an unfinished session so it can be resumed ---------- */
 function snapQuiz(){
   if(!loaded)return;
