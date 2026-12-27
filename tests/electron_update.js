@@ -1,0 +1,25 @@
+// Installing an update file keeps the data; a broken one rolls back; a wrong file is refused.
+const {_electron}=require('playwright'),fs=require('fs'),path=require('path'),os=require('os');
+const app=path.join(__dirname,'..','app'),bin=path.join(app,'node_modules/electron/dist/electron');
+const ud=fs.mkdtempSync(path.join(os.tmpdir(),'mcatup-')),src=fs.readFileSync(path.join(app,'index.html'),'utf8'),built=src.match(/const VERSION='([0-9.]+)'/)[1];
+const make=(name,text)=>{const f=path.join(ud,name);fs.writeFileSync(f,text);return f};
+const good=make('good.html',src.replace("const VERSION='"+built+"'","const VERSION='9.0.0'"));
+const broken=make('broken.html',src.replace("const VERSION='"+built+"'","const VERSION='9.1.0'").replace('async function init(){',"async function init(){throw new Error('broken');"));
+const wrong=make('wrong.html','<html>hello</html>');
+(async()=>{const fail=[],errs=[];const chk=(n,c)=>{if(!c)fail.push(n)};
+const open=async()=>{const e=await _electron.launch({executablePath:bin,args:['--no-sandbox','--user-data-dir='+ud,app],timeout:60000,env:{...process.env,MCAT_START_TIMEOUT:'5000'}});const w=await e.firstWindow();await on(w);return[e,w]};
+const on=(w,v)=>w.waitForFunction(v=>typeof loaded!=='undefined'&&loaded&&(!v||VERSION===v),v,{timeout:30000});
+const pick=(e,f)=>e.evaluate(({dialog},f)=>{dialog.showOpenDialog=async()=>({canceled:false,filePaths:[f]});dialog.showMessageBox=async()=>({response:0})},f);
+const install=async(e,w,f)=>{await pick(e,f);await w.click('role=tab[name="Settings"]');await w.click('text=Install update file…')};
+let[e,w]=await open();
+await w.evaluate(()=>{grade(SAMPLE[0],true,1000,'s');S.notes.keep='through updates';save(true)});
+const data=()=>w.evaluate(()=>[Object.keys(S.answers).length,S.notes.keep].join());const before=await data();
+await install(e,w,wrong);await w.waitForSelector('text=not an MCAT QBank update');chk('wrong file refused',true);
+await install(e,w,good);await on(w,'9.0.0');chk('update runs with the same data',(await data())===before);
+chk('copy made before update',await w.evaluate(()=>autoBaks().some(b=>/before update to 9\.0\.0/.test(b.why))));
+await e.close();[e,w]=await open();chk('update persists',await w.evaluate(()=>VERSION==='9.0.0'));
+await w.click('role=tab[name="Settings"]');await w.click('text=Go back to the version that came with the app');await on(w,built);chk('revert keeps data',(await data())===before);
+await install(e,w,broken);await w.waitForTimeout(8000);await on(w,built);chk('broken update rolls back',(await data())===before);
+chk('a copy the update cannot touch',fs.existsSync(path.join(ud,'backups','before-update.json')));
+chk('broken file set aside',fs.existsSync(path.join(ud,'update','index.html.failed'))&&!fs.existsSync(path.join(ud,'update','index.html')));
+await e.close();console.log(JSON.stringify({fail,errs}));process.exit(fail.length?1:0)})();
