@@ -74,6 +74,9 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .tag{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 .passage{font:400 17px/1.6 var(--serif);border-left:3px solid var(--line);padding-left:14px;white-space:pre-wrap;max-height:320px;overflow:auto}
 .stem{font:400 20px/1.6 var(--serif)}
+.passage{white-space:normal}.passage p{margin:0 0 10px;white-space:pre-wrap}.passage table{font:14px var(--sans);margin:4px 0 12px}.passage th,.passage td{border:1px solid var(--line);padding:5px 8px}
+.fig{width:100%;max-width:460px;height:auto;font:11px var(--sans);fill:var(--ink)}.fig .t{font-weight:600;font-size:12px}.fig .axis{fill:none;stroke:var(--muted)}
+.ptable{display:grid;grid-template-columns:repeat(18,minmax(34px,1fr));gap:2px;min-width:640px;font-size:11px;text-align:center}.ptable div{border:1px solid var(--line);border-radius:4px;padding:2px 0;line-height:1.2}.ptable small{display:block;color:var(--muted);font-size:9px}
 .choices{display:flex;flex-direction:column;gap:8px}
 .choice{display:flex;gap:12px;text-align:left;align-items:flex-start;padding:13px 14px;border-radius:12px}
 .choice:disabled{opacity:1;color:var(--ink);cursor:default}
@@ -2073,7 +2076,10 @@ function startSim(sec,full){
   if(!full&&ui.full)keepFull();
   const [N,mins]=SIM[sec],pool=simPool(sec);
   if(pool.length<8){ui.msg='A simulation needs at least 8 '+SEC[sec]+' questions. Add more in Bank.';return render()}
-  const ids=groupPassages(pickSets(shuffle(pool),N,g=>g.filter(q=>ans(q.id)).length/g.length).map(q=>q.id)),m=Math.max(1,Math.round(mins*ids.length/N));
+  // The real science sections are mostly passage questions (about 44 of 59), so take those first. Least seen come first.
+  const rank=g=>g.filter(q=>ans(q.id)).length/g.length,withP=pool.filter(q=>q.passage),first=(sec==='BB'||sec==='CP')&&withP.length?pickSets(withP,Math.round(N*44/59),rank):[];
+  const alone=pool.filter(q=>!q.passage),rest=alone.length>=N-first.length?alone:pool.filter(q=>!first.includes(q));
+  const ids=groupPassages([...first,...(first.length?pickSets(rest,N-first.length,rank):pickSets(shuffle(pool),N,rank))].map(q=>q.id)),m=Math.max(1,Math.round(mins*ids.length/N));
   ui.quiz={sim:true,full:!!full,sec,timed:true,title:SEC[sec]+' simulation',ids,i:0,deadline:Date.now()+m*6e4,mins:m,t0:Date.now(),picks:{},flags:{},spent:{},orders:{},struck:{},re:{},res:[],review:false,sure:false,picked:null,done:false,ms:0};
   render();window.scrollTo(0,0);
 }
@@ -2083,12 +2089,43 @@ function simFinish(){
   if(!Q.review)Q.spent[Q.ids[Q.i]]=(Q.spent[Q.ids[Q.i]]||0)+Date.now()-Q.t0;
   Q.ids.forEach(id=>{const q=byId(id),pk=Q.picks[id],ok=pk===q.answer,ms=Q.spent[id]||0;if(pk!=null)countAnswer(q);if(pk!=null||ms>=2000)grade(q,ok,ms,null); // running out of time says nothing about a question never read
     Q.res.push({id,ok,picked:pk,ms,un:pk==null,re:false,conf:null})});
-  if(ui.full)ui.full.res.push({sec:Q.sec,ok:Q.res.filter(x=>x.ok).length,n:Q.ids.length});
+  if(ui.full){ui.full.res.push({sec:Q.sec,ok:Q.res.filter(x=>x.ok).length,n:Q.ids.length});
+    if(ui.full.res.length===FULL.length){const s=Object.fromEntries(ui.full.res.map(r=>[r.sec,est(r.ok,r.n)]));S.exams.push({id:newId(),name:APPFL,date:iso(),s,total:Object.values(s).reduce((a,b)=>a+b,0)});save()}}
   Q.i=Q.ids.length;Q.review=false;render();window.scrollTo(0,0);
 }
 // Full-length exam: the four sections in real exam order. The scaled score is a rough linear estimate, not the AAMC's conversion.
-const FULL=['CP','CARS','BB','PS'],est=(ok,n)=>Math.round(118+14*ok/Math.max(1,n));
+const APPFL='App full-length (rough estimate)',FULL=['CP','CARS','BB','PS'],est=(ok,n)=>Math.round(118+14*ok/Math.max(1,n));
 function startFull(){if(unfinished(pendingF))return;pendingF=null;ui.full={res:[]};startSim(FULL[0],true)}
+// A passage may hold a small table (lines with " | ") and a built-in question may carry a graph (q.fig). Both are built as elements, never from HTML.
+function figure(f){
+  const NS='http://www.w3.org/2000/svg',el=(t,a,text)=>{const e=document.createElementNS(NS,t);for(const[k,v]of Object.entries(a))e.setAttribute(k,v);if(text!=null)e.textContent=text;return e};
+  const pts=f.series.flatMap(s=>s.points),x0=Math.min(...pts.map(p=>p[0])),x1=Math.max(...pts.map(p=>p[0])),y0=Math.min(0,...pts.map(p=>p[1])),y1=Math.max(...pts.map(p=>p[1]));
+  const X=v=>56+(v-x0)/(x1-x0||1)*320,Y=v=>196-(v-y0)/(y1-y0||1)*164,num=v=>String(Number(v.toPrecision(3))),ink=['--accent','--accent2','--bad','--good'];
+  const svg=el('svg',{viewBox:'0 0 400 250',role:'img','aria-label':f.title+'. '+f.x+' against '+f.y+'. '+f.series.map(s=>s.name+': '+s.points.map(p=>'('+p.join(', ')+')').join(' ')).join('; '),class:'fig'});
+  svg.append(el('text',{x:200,y:16,'text-anchor':'middle',class:'t'},f.title),el('path',{d:'M56 30V196H380',class:'axis'}),el('text',{x:216,y:232,'text-anchor':'middle'},f.x),el('text',{x:14,y:114,'text-anchor':'middle',transform:'rotate(-90 14 114)'},f.y));
+  for(let i=0;i<=4;i++){const vx=x0+(x1-x0)*i/4,vy=y0+(y1-y0)*i/4;svg.append(el('text',{x:X(vx),y:212,'text-anchor':'middle'},num(vx)),el('text',{x:50,y:Y(vy)+4,'text-anchor':'end'},num(vy)))}
+  f.series.forEach((s,i)=>{const color='var('+ink[i%4]+')';svg.append(el('polyline',{points:s.points.map(p=>X(p[0])+','+Y(p[1])).join(' '),style:'fill:none;stroke-width:2.5;stroke:'+color+(i?';stroke-dasharray:'+(i*5)+' 3':'')}),...s.points.map(p=>el('circle',{cx:X(p[0]),cy:Y(p[1]),r:3,style:'fill:'+color})),
+    el('text',{x:70+i*110,y:246,style:'fill:'+color},s.name))});
+  return svg;
+}
+function passageView(q){
+  if(!q.passage&&!q.fig)return null;
+  const blocks=[];let table=null;
+  for(const line of String(q.passage||'').split('\n')){
+    if(table&&line.includes('-')&&/^[\s|:-]+$/.test(line))continue; // a divider row
+    if(line.includes(' | ')){if(!table){table=[];blocks.push(table)}table.push(line.replace(/^\s*\||\|\s*$/g,'').split('|'))}
+    else{table=null;if(line.trim())blocks.push(line)}
+  }
+  return h('div',{class:'passage',tabindex:0},blocks.map(b=>typeof b==='string'?h('p',{},b):h('div',{class:'scroll'},h('table',{},b.map((r,i)=>h('tr',{},r.map(c=>h(i?'td':'th',{},c.trim()))))))),q.fig&&figure(q.fig));
+}
+// The periodic table the real exam provides. Masses are rounded to four figures; bracketed ones are the longest-lived isotope.
+const ELEMENTS='H 1.008,He 4.003,Li 6.94,Be 9.012,B 10.81,C 12.01,N 14.01,O 16.00,F 19.00,Ne 20.18,Na 22.99,Mg 24.31,Al 26.98,Si 28.09,P 30.97,S 32.06,Cl 35.45,Ar 39.95,K 39.10,Ca 40.08,Sc 44.96,Ti 47.87,V 50.94,Cr 52.00,Mn 54.94,Fe 55.85,Co 58.93,Ni 58.69,Cu 63.55,Zn 65.38,Ga 69.72,Ge 72.63,As 74.92,Se 78.97,Br 79.90,Kr 83.80,Rb 85.47,Sr 87.62,Y 88.91,Zr 91.22,Nb 92.91,Mo 95.95,Tc (97),Ru 101.1,Rh 102.9,Pd 106.4,Ag 107.9,Cd 112.4,In 114.8,Sn 118.7,Sb 121.8,Te 127.6,I 126.9,Xe 131.3,Cs 132.9,Ba 137.3,La 138.9,Ce 140.1,Pr 140.9,Nd 144.2,Pm (145),Sm 150.4,Eu 152.0,Gd 157.3,Tb 158.9,Dy 162.5,Ho 164.9,Er 167.3,Tm 168.9,Yb 173.0,Lu 175.0,Hf 178.5,Ta 180.9,W 183.8,Re 186.2,Os 190.2,Ir 192.2,Pt 195.1,Au 197.0,Hg 200.6,Tl 204.4,Pb 207.2,Bi 209.0,Po (209),At (210),Rn (222),Fr (223),Ra (226),Ac (227),Th 232.0,Pa 231.0,U 238.0,Np (237),Pu (244),Am (243),Cm (247),Bk (247),Cf (251),Es (252),Fm (257),Md (258),No (259),Lr (262),Rf (267),Db (270),Sg (269),Bh (270),Hs (270),Mt (278),Ds (281),Rg (281),Cn (285),Nh (286),Fl (289),Mc (289),Lv (293),Ts (293),Og (294)'.split(',');
+function cell(z){ // [row, column] in the usual 18-column layout
+  if(z<3)return [1,z===1?1:18];if(z<19){const r=z<11?2:3,i=z-(r===2?3:11);return [r,i<2?i+1:i+11]}
+  if(z<55)return [z<37?4:5,(z-19)%18+1];const base=z<87?55:87,row=z<87?6:7,i=z-base;
+  return i<2?[row,i+1]:i<17?[row+2,i+1]:[row,i-13];
+}
+const periodicTable=()=>h('details',{},h('summary',{},'Periodic table'),h('div',{class:'scroll'},h('div',{class:'ptable'},ELEMENTS.map((e,i)=>{const[s,m]=e.split(' '),[r,c]=cell(i+1);return h('div',{style:'grid-row:'+r+';grid-column:'+c},h('small',{},i+1+''),h('b',{},s),h('small',{},m))}))));
 function fullBlock(){
   const F=ui.full;if(!F)return null;const k=F.res.length,done=k>=FULL.length;
   return h('div',{class:'card','data-full':1},h('h2',{},done?'Full-length exam complete':'Full-length exam: section '+k+' of 4 done'),
@@ -2110,10 +2147,12 @@ function simView(){
       h('button',{class:'primary',onclick:()=>Q.sure?simFinish():(Q.sure=true,render())},Q.sure?'Really finish and grade?':'Finish and grade')));
   return h('div',{class:'card'},head,
     h('span',{class:'tag'},SEC[q.section]),
-    q.passage?h('div',{class:'passage',tabindex:0},q.passage):null,
+    passageView(q),
     h('p',{class:'stem'},q.q),
-    h('div',{class:'choices',role:'radiogroup','aria-label':'Answer choices'},o.map((idx,pos)=>h('div',{class:'crow'},
-      h('button',{class:'choice',role:'radio','aria-checked':Q.picks[id]===idx,onclick:()=>{Q.picks[id]=Q.picks[id]===idx?null:idx;if(Q.picks[id]==null)delete Q.picks[id];render()}},h('b',{},'ABCDEF'[pos]),h('span',{},q.choices[idx]))))),
+    h('div',{class:'choices',role:'radiogroup','aria-label':'Answer choices'},o.map((idx,pos)=>{const sk=Q.struck[id]||(Q.struck[id]={}),strike=()=>{sk[idx]=!sk[idx];render()};return h('div',{class:'crow'},
+      h('button',{class:'choice'+(sk[idx]?' struck':''),role:'radio','aria-checked':Q.picks[id]===idx,oncontextmenu:e=>{e.preventDefault();strike()},onclick:()=>{Q.picks[id]=Q.picks[id]===idx?null:idx;if(Q.picks[id]==null)delete Q.picks[id];render()}},h('b',{},'ABCDEF'[pos]),h('span',{},q.choices[idx])),
+      h('button',{class:'x','aria-label':'Cross out choice '+'ABCDEF'[pos],'aria-pressed':!!sk[idx],onclick:strike},'✕'))})),
+    (q.section==='CP'||q.section==='BB')&&periodicTable(),
     h('div',{class:'row'},
       h('button',{disabled:Q.i===0,onclick:()=>simGo(Q.i-1)},'← Previous'),
       h('button',{'aria-pressed':!!Q.flags[id],class:'chip',onclick:()=>{Q.flags[id]?delete Q.flags[id]:(Q.flags[id]=true);render()}},Q.flags[id]?'Flagged ⚑':'Flag for review'),
@@ -2503,6 +2542,7 @@ function practiceView(){
     h('p',{class:'muted'},pool.length+' questions match.'),
     h('button',{class:'primary',disabled:!pool.length,onclick:()=>startQuiz(pickSets(pool,P.n).map(q=>q.id),P.timed?'Timed block':P.cram?'Cram':'Practice',P.timed,P.cram?{cram:true}:undefined)},'Start practice'),
     customStudy(),
+    periodicTable(),
     h('h2',{},'Section simulation'),
     h('p',{class:'muted'},'Exam conditions: one timer, move freely, flag and review, nothing graded until you finish. Keys: 1–4 pick, arrows move, F flags. Real length is 59 questions in 95 minutes (CARS 53 in 90); with fewer questions in your bank it scales down.'),
     ui.msg&&h('p',{class:'msg',role:'status'},ui.msg),
@@ -2631,7 +2671,8 @@ const EXAMS=['AAMC Unscored Sample','AAMC Practice Exam 1','AAMC Practice Exam 2
 const SCORE_SECS=[['CP','Chem/Phys'],['CARS','CARS'],['BB','Bio/Biochem'],['PS','Psych/Soc']];
 function examsView(){
   const E=ui.ex||(ui.ex={name:'AAMC Practice Exam 1',date:iso(),s:{},rs:'BB',rc:'1A',rr:'Content gap',n:'',take:'',key:''});
-  const exams=[...S.exams].sort((a,b)=>a.date<b.date?-1:1),dl=daysLeft();
+  const exams=[...S.exams].sort((a,b)=>a.date<b.date?-1:1),real=exams.filter(x=>x.name!==APPFL), // app estimates are not mixed into the AAMC trend
+    dl=daysLeft();
   const saveScore=()=>{
     const s={};for(const[k,l]of SCORE_SECS){const v=+E.s[k];if(E.s[k]===''||E.s[k]==null||!Number.isInteger(v)||v<118||v>132){ui.msg=l+' needs a whole score from 118 to 132.';return render()}s[k]=v}
     if(!E.name.trim()||!/^\d{4}-\d{2}-\d{2}$/.test(E.date)){ui.msg='Give the exam a name and a date.';return render()}
@@ -2654,7 +2695,7 @@ function examsView(){
       h('button',{class:'primary',onclick:saveScore},'Save score')),
     exams.length?[exams.map(x=>h('div',{class:'stat'},h('span',{},x.date+' '+x.name),h('div',{class:'bar'},h('i',{style:'width:'+Math.max(0,Math.min(100,Math.round(100*(x.total-472)/56)))+'%'})),
         h('span',{},x.total+' ('+SCORE_SECS.map(([k])=>x.s[k]).join('/')+')'),h('button',{'aria-label':'Delete '+x.name,onclick:()=>{keep('safety','before deleting a practice score');S.exams=S.exams.filter(y=>y.id!==x.id);save();render()}},'✕'))),
-      exams.length>1&&h('p',{class:'muted'},'Change since your first exam: '+(exams[exams.length-1].total-exams[0].total>=0?'+':'')+(exams[exams.length-1].total-exams[0].total)+' points. Sections: Chem/Phys, CARS, Bio/Biochem, Psych/Soc.')]:h('p',{class:'muted'},'No scores yet.'),
+      real.length>1&&h('p',{class:'muted'},'Change since your first exam: '+(real.at(-1).total-real[0].total>=0?'+':'')+(real.at(-1).total-real[0].total)+' points. Sections: Chem/Phys, CARS, Bio/Biochem, Psych/Soc.')]:h('p',{class:'muted'},'No scores yet.'),
     h('h2',{},'Log a missed question'),
     h('p',{class:'muted'},'Log each miss from a full length or Section Bank set by number. No question text is stored. Each miss returns on the repeat schedule.'),
     h('div',{class:'row'},
@@ -2842,7 +2883,7 @@ function quizView(){
     h('div',{class:'qhead'},h('span',{},quizPlace(Q)),
       h('span',{},Q.i>0&&!Q.timed&&h('button',{onclick:()=>go(-1)},'← Back'),' ',h('span',{id:'timer',class:'timer'},Q.timed?fmt(Math.max(0,Math.ceil((Q.deadline-Date.now())/1000)))+' left':fmt(Q.done?secs:Math.floor((Date.now()-Q.t0)/1000))),' ',endButton(Q))),
     h('span',{class:'tag'},SUBJ[subjOf(q)]+' · '+q.topic+(q.lvl?' · '+LVL[q.lvl]:'')+(q.ai?' · AI-written, verify':'')),
-    q.passage?h('div',{class:'passage',tabindex:0},q.passage):null,
+    passageView(q),
     h('p',{class:'stem'},q.q),
     h('div',{class:'choices',role:'radiogroup','aria-label':'Answer choices'},o.map((idx,pos)=>
       h('div',{class:'crow'},
@@ -2971,7 +3012,8 @@ function summary(){
   return h('div',{class:'card'},
     h('h2',{},Q.title+' complete'),h('div',{class:'tiles'},tile(r+' / '+(Q.timed?Q.ids.length:F.length),'Correct first time'),tile(fmt(Math.round(Q.res.reduce((t,x)=>t+x.ms,0)/Math.max(1,Q.res.length)/1000)),'Average time (target '+fmt(TARGET_S)+')'),Q.res.some(x=>x.re)&&tile(back,'Recovered after a miss'),Q.sim&&tile(Math.round(100*r/Q.ids.length)+'%','Score ('+(Q.ids.length-Q.res.filter(x=>x.un).length)+' answered, '+Q.mins+' min allowed)')),
     (m=>m.length>1?[h('h2',{},'By subject'),m.map(([k,o])=>h('div',{class:'stat'},h('span',{},SUBJ[k]),meter(o.r,o.n),h('span',{},o.r+' / '+o.n)))]:null)(Object.entries((Q.timed?[...new Set(Q.ids)].map(id=>F.find(x=>x.id===id)||{id,ok:false}):F).reduce((m,x)=>{const q=byId(x.id);if(q){const o=m[subjOf(q)]||(m[subjOf(q)]={r:0,n:0});o.n++;o.r+=x.ok?1:0}return m},{}))),
-    Q.timed?Q.res.map(x=>{const q=byId(x.id);return h('div',{class:'item'},h('div',{},h('span',{class:'verdict '+(x.ok?'good':'bad')},x.ok?'Correct':x.un?'Unanswered':'Incorrect'),h('p',{},q.q),h('p',{class:'muted'},'Answer: '+q.choices[q.answer]),h('p',{class:'why'},q.why)))}):F.filter(x=>!x.ok).length?[h('h2',{},Q.cram?'Missed':'Missed (they return tomorrow)'),F.filter(x=>!x.ok).map(x=>h('div',{class:'item'},h('p',{},byId(x.id).q)))]:h('p',{},'No misses.'),
+    Q.timed?Q.res.map(x=>{const q=byId(x.id);return h('div',{class:'item'},h('div',{},h('span',{class:'verdict '+(x.ok?'good':'bad')},x.ok?'Correct':x.un?'Unanswered':'Incorrect'),h('p',{},q.q),h('p',{class:'muted'},'You chose: '+(x.picked!=null?q.choices[x.picked]:'nothing')),h('p',{class:'muted'},'Answer: '+q.choices[q.answer]),h('p',{class:'why'},q.why),
+      h('details',{},h('summary',{},'Passage and every choice'),passageView(q),q.choices.map((c,i)=>h('p',{class:'muted'},h('b',{},(i===q.answer?'✓ ':'✗ ')+c),q.ex?' — '+q.ex[i]:'')))))}):F.filter(x=>!x.ok).length?[h('h2',{},Q.cram?'Missed':'Missed (they return tomorrow)'),F.filter(x=>!x.ok).map(x=>{const q=byId(x.id);return h('div',{class:'item'},h('div',{},h('p',{},q.q),h('p',{class:'muted'},'Answer: '+(q.card?q.back:q.choices[q.answer])),q.why&&h('p',{class:'why'},q.why)))})]:h('p',{},'No misses.'),
     Q.sim&&fullBlock(),
     (m=>m.length>0&&h('button',{onclick:()=>startQuiz(m,'Retry missed',false,Q.cram?{cram:true}:undefined)},'Retry missed ('+m.length+')'))([...new Set(F.filter(x=>!x.ok).map(x=>x.id))].filter(byId)),
     h('button',{class:'primary',onclick:()=>{ui.quiz=null;ui.tab='today';render()}},'Back to Today'));
