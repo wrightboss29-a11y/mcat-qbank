@@ -45,7 +45,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .tabs{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:6px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:var(--shadow)}
 .tabs button{border:0;background:none;padding:8px 10px;color:var(--muted);white-space:nowrap}
 .tabs button[aria-selected="true"]{background:var(--tint);color:var(--accent);font-weight:600}
-.top .tools{display:flex;gap:12px;flex-wrap:wrap}
+.top .tools{display:flex;gap:12px;flex-wrap:wrap}.today{display:inline-block;margin-top:6px;padding:2px 10px;border-radius:999px;background:var(--surface);border:1px solid var(--line);font-size:13px;font-weight:600}
 @media (min-width:1000px){#app{max-width:980px}}
 .stack{display:flex;flex-direction:column;gap:14px;min-width:0}progress{appearance:none;-webkit-appearance:none;height:10px;border:0;border-radius:5px;overflow:hidden;background:var(--line)}progress::-webkit-progress-bar{background:var(--line)}progress::-webkit-progress-value{background:linear-gradient(90deg,var(--accent),var(--accent2))}
 .feel .chip{min-width:44px}.feel [data-feel="1"]{border-bottom:3px solid #d9534f}.feel [data-feel="2"]{border-bottom:3px solid #e8893c}.feel [data-feel="3"]{border-bottom:3px solid #d9b32e}.feel [data-feel="4"]{border-bottom:3px solid #6fae4a}.feel [data-feel="5"]{border-bottom:3px solid #2f9e6e}
@@ -1526,7 +1526,8 @@ const STEPS=[1,3,7,14,30], MAX_IVL=45, NEW_PER_DAY=10, MAX_REVIEWS=30, TARGET_S=
 
 const $=s=>document.querySelector(s);
 const h=(t,a={},...c)=>{const e=document.createElement(t);for(const[k,v]of Object.entries(a)){if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(k.startsWith('aria-')&&v!=null)e.setAttribute(k,String(v));else if(v!==false&&v!=null)e.setAttribute(k,v===true?'':v)}for(const x of c.flat(Infinity))if(x!=null&&x!==false)e.append(x.nodeType?x:document.createTextNode(x));return e};
-const day=()=>{const d=new Date();return Math.floor((d.getTime()-d.getTimezoneOffset()*6e4-((S.opt&&S.opt.roll)||0)*36e5)/864e5)}; // the study day can start after midnight (Options)
+const rollHour=()=>S.opt?.roll??3; // a study day ends at 3 am, so a late night counts for the day it began (Study options)
+const day=()=>{const d=new Date();return Math.floor((d.getTime()-d.getTimezoneOffset()*6e4-rollHour()*36e5)/864e5)};
 // Picks about n questions, keeping each passage set whole; a set that does not fit is skipped.
 const pickSets=(pool,n,rank)=>{const u={};for(const q of pool)(u[q.passage||q.id]||(u[q.passage||q.id]=[])).push(q);
   const out=[];const sets=shuffle(Object.values(u));if(rank)sets.sort((a,b)=>rank(a)-rank(b));
@@ -1547,7 +1548,7 @@ function logError(msg){try{localStorage.setItem(ERRKEY,JSON.stringify([...errorL
 addEventListener('error',e=>logError(e.message+' (line '+e.lineno+')'));
 addEventListener('unhandledrejection',e=>logError('promise: '+(e.reason&&e.reason.message||e.reason))); // keep in step with app/package.json
 const HIST_MAX=15000; // newest reviews kept, about 45 bytes each, so storage stays small
-const tsDay=t=>{const d=new Date(t);return Math.floor((t-d.getTimezoneOffset()*6e4-((S.opt&&S.opt.roll)||0)*36e5)/864e5)};
+const tsDay=t=>{const d=new Date(t);return Math.floor((t-d.getTimezoneOffset()*6e4-rollHour()*36e5)/864e5)};
 const blank=()=>({v:2,epoch:0,ts:0,answers:{},flags:{},notes:{},custom:[],exam:'',log:{},exams:[],hist:[],time:{},cars:[],focus:[],susp:{},bury:{},tags:{},opt:{}});
 // Copies only well-typed fields, so a corrupt backup or stored copy cannot crash every page load.
 const load=v=>{const b=blank();if(v&&typeof v==='object'&&!Array.isArray(v)){for(const k in v)if(!(k in b))b[k]=v[k]; // unknown fields (from a newer version) are carried along, not dropped
@@ -1640,7 +1641,10 @@ for(const q of SAMPLE)q.topic=merged(q.section,q.topic);
 const bank=()=>[...SAMPLE,...S.custom];
 const daysLeft=()=>S.exam?Math.round((new Date(S.exam+'T00:00')-new Date().setHours(0,0,0,0))/864e5):null;
 const perDay=()=>S.perDay||NEW_PER_DAY;
-const streak=()=>{let d=day(),n=0;if(!S.log[d]?.done)d--;while(S.log[d]?.done){n++;d--}return n};
+// cards = every answer given that day, repeats and cram included. done stays what the schedule and daily limit count.
+const doneToday=(d=day())=>S.log[d]?.cards??S.log[d]?.done??0;
+function countAnswer(q){const L=S.log[day()]||(S.log[day()]={done:0,ok:0,new:0});L.cards=(L.cards??L.done??0)+1;if(q.card)L.fc=(L.fc||0)+1;save()}
+const streak=()=>{let d=day(),n=0;if(!doneToday(d))d--;while(doneToday(d)){n++;d--}return n};
 // S.custom is only ever appended to or replaced, so its identity and length tell when the index is stale.
 let idMap,idOf,idLen;
 const byId=id=>{if(idOf!==S.custom||idLen!==S.custom.length){idOf=S.custom;idLen=S.custom.length;idMap=new Map(bank().map(q=>[q.id,q]))}return idMap.get(id)};
@@ -1668,7 +1672,7 @@ function merge(a,b){
   for(const id in o.answers){const x=o.answers[id],y=n.answers[id];if(y&&((x.t||0)>(y.t||0)||(!x.t&&!y.t&&x.right+x.wrong>y.right+y.wrong)))m.answers[id]=x}
   for(const d in o.bury)m.bury[d]=Math.max(o.bury[d],n.bury[d]||0);
   for(const d in o.time)m.time[d]=Math.max(o.time[d],n.time[d]||0);
-  for(const d in o.log){const x=o.log[d],y=n.log[d];if(y)m.log[d]={done:Math.max(x.done||0,y.done||0),ok:Math.max(x.ok||0,y.ok||0),new:Math.max(x.new||0,y.new||0)}}
+  for(const d in o.log){const x=o.log[d],y=n.log[d];if(y)m.log[d]={done:Math.max(x.done||0,y.done||0),ok:Math.max(x.ok||0,y.ok||0),new:Math.max(x.new||0,y.new||0),cards:Math.max(x.cards??x.done??0,y.cards??y.done??0),fc:Math.max(x.fc||0,y.fc||0)}}
   for(const id in o.tags)if(n.tags[id])m.tags[id]=[...new Set([...n.tags[id],...o.tags[id]])].slice(0,20);
   const seen=new Set(n.hist.map(e=>e[0]+'|'+e[1]));m.hist=[...n.hist,...o.hist.filter(e=>!seen.has(e[0]+'|'+e[1]))].sort((x,y)=>x[0]-y[0]).slice(-HIST_MAX);
   const by=(k,key)=>{const have=new Set(n[k].map(key));m[k]=[...n[k],...o[k].filter(x=>!have.has(key(x)))]};
@@ -1873,7 +1877,7 @@ function settingsView(){
     card('Your data',h('div',{class:'row'},h('button',{class:'primary',onclick:downloadBackup},'Download backup file'),h('button',{onclick:()=>{ui.tab='bank';ui.msg='';render()}},'Restore or import in Bank')),
       old.length?[h('p',{class:'muted'},'Copies taken before each update:'),old.slice(0,5).map(b=>h('div',{class:'row'},h('button',{onclick:()=>{if(ui.confirmBak!==b.k){ui.confirmBak=b.k;return render()}ui.confirmBak=null;ui.msg=importText(b.json);render()}},
         ui.confirmBak===b.k?'Click again to replace current progress':b.why.replace('before update to ','Before version ')+' · '+b.d+' · '+b.n+' answers')))]:h('p',{class:'muted'},'A copy is taken automatically before each new version runs.')),
-    card('What is new in '+VERSION,h('ul',{},['Rate how you feel about each answer from 1 to 5.','Answering again the same day no longer pushes a review back.','Every choice has a full explanation, and there are 180 new questions.','This Settings screen: update, repair and report.','A cleaner layout with the menu across the top, and a light or dark theme.'].map(t=>h('li',{},t)))));
+    card('What is new in '+VERSION,h('ul',{},['Rate how you feel about each answer from 1 to 5.','Answering again the same day no longer pushes a review back.','Every choice has a full explanation, and there are 180 new questions.','This Settings screen: update, repair and report.','A cleaner layout with the menu across the top, and a light or dark theme.','A count of what you did today, a day-by-day table, and a study day that ends at 3 am.'].map(t=>h('li',{},t)))));
 }
 function paintSync(){const e=$('#sync');if(e)e.textContent=syncText()}
 const timeout=ms=>new Promise((_,r)=>setTimeout(r,ms));
@@ -1935,7 +1939,7 @@ async function init(){
 /* ---------- scheduling: each question has its own interval and ease; a miss resets it to 1 day ---------- */
 const gap=n=>{const l=daysLeft()||0;return l>1?Math.min(n,Math.max(1,Math.floor(l/2))):n};
 const leech=a=>a&&a.wrong>=3&&a.wrong>=a.right;
-const OPT=()=>({ret:.9,fuzz:false,roll:0,maxRev:30,leechAt:8,order:'random',...S.opt});
+const OPT=()=>({ret:.9,fuzz:false,roll:3,maxRev:30,leechAt:8,order:'random',...S.opt});
 // Desired retention rescales every new interval relative to 90% (the FSRS relation): 95% shortens them, 80% stretches them.
 const retFactor=()=>Math.log(OPT().ret)/Math.log(.9);
 const buried=id=>(S.bury[id]||0)>day();
@@ -2023,6 +2027,7 @@ function submit(){
   const Q=ui.quiz,q=byId(Q.ids[Q.i]);if(Q.picked==null||Q.done||(!Q.timed&&!Q.conf))return;
   const ok=Q.picked===q.answer,first=Q.re[q.id]==null;Q.ms=Date.now()-Q.t0;
   Q.undo={id:q.id,a:JSON.stringify(S.answers[q.id]??null),l:JSON.stringify(S.log[day()]??null),re:{...Q.re},g:first&&!Q.cram,s:!!S.susp[q.id],tg:[...tagsOf(q.id)]}; // undo a mis-click
+  countAnswer(q);
   if(first){if(!Q.cram)grade(q,ok,Q.ms,Q.conf,Q.feel)} // cram mode practises without touching the schedule
   else{const a=ans(q.id);if(a){a.relearned=(a.relearned||0)+1;save()}} // a relearning attempt leaves the schedule alone
   if(Q.relearn){const a=ans(q.id);if(a){if(ok)delete a.rl;else a.rl=Date.now()+10*6e4;save()}}
@@ -2076,7 +2081,7 @@ function simGo(i){const Q=ui.quiz;if(Q.i<Q.ids.length&&!Q.review)Q.spent[Q.ids[Q
 function simFinish(){
   const Q=ui.quiz;if(!Q||!Q.sim||Q.i>=Q.ids.length)return;
   if(!Q.review)Q.spent[Q.ids[Q.i]]=(Q.spent[Q.ids[Q.i]]||0)+Date.now()-Q.t0;
-  Q.ids.forEach(id=>{const q=byId(id),pk=Q.picks[id],ok=pk===q.answer,ms=Q.spent[id]||0;if(pk!=null||ms>=2000)grade(q,ok,ms,null); // running out of time says nothing about a question never read
+  Q.ids.forEach(id=>{const q=byId(id),pk=Q.picks[id],ok=pk===q.answer,ms=Q.spent[id]||0;if(pk!=null)countAnswer(q);if(pk!=null||ms>=2000)grade(q,ok,ms,null); // running out of time says nothing about a question never read
     Q.res.push({id,ok,picked:pk,ms,un:pk==null,re:false,conf:null})});
   if(ui.full)ui.full.res.push({sec:Q.sec,ok:Q.res.filter(x=>x.ok).length,n:Q.ids.length});
   Q.i=Q.ids.length;Q.review=false;render();window.scrollTo(0,0);
@@ -2166,7 +2171,7 @@ const countdown=()=>{const days=daysLeft();return days==null?'Set your exam date
 function redrawAroundDate(){const top=$('.top');top.querySelector('.sub').textContent=countdown();if(ui.quiz)return;while(top.nextSibling)top.nextSibling.remove();top.after(nav(),tabView(),footer())}
 function header(){
   return h('div',{class:'top'},
-    h('div',{},h('h1',{},'MCAT Question Bank'),h('p',{class:'sub'},countdown())),
+    h('div',{},h('h1',{},'MCAT Question Bank'),h('p',{class:'sub'},countdown()),h('p',{class:'today','data-done':1},doneToday()+' done today')),
     h('div',{class:'tools'},
       h('label',{for:'theme'},'Theme',h('select',{id:'theme',onchange:e=>setTheme(e.target.value)},[['','Auto'],['light','Light'],['dark','Dark']].map(([v,l])=>h('option',{value:v,selected:theme()===v},l)))),
       h('label',{for:'exam'},'Exam date',h('input',{id:'exam',type:'date',value:S.exam,onchange:e=>{const v=e.target.value;if(v&&v<'2000')return;S.exam=v;save();redrawAroundDate()}}))));
@@ -2188,6 +2193,13 @@ function heatmap(per,mx){
   const today=day(),dow=(new Date().getDay()+6)%7,first=today-dow-26*7;// weeks start on Monday
   return h('div',{class:'heatwrap'},h('div',{class:'heat',role:'img','aria-label':'Study calendar, last 27 weeks'},[...Array(27*7)].map((_,i)=>{const d=first+i,c=per[d]||0;
     return d>today?h('i',{style:'visibility:hidden'}):h('i',{title:new Date(d*864e5+12*36e5).toLocaleDateString()+': '+c+(c===1?' answer':' answers'),style:c?'background:var(--accent);opacity:'+(.25+.75*c/mx):''})})));
+}
+// The last two weeks, newest first. A study day runs from the roll-over hour to the same hour next morning.
+function dayTable(){
+  const h2=rollHour(),label=d=>new Date(d*864e5).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'});
+  return h('div',{},h('p',{class:'muted'},'A day ends at '+(h2?h2+' am':'midnight')+'. Done counts every answer, including repeats and cram.'),
+    h('div',{class:'scroll'},h('table',{'data-days':1},h('tr',{},['Day','Done','Flashcards','Right','Minutes'].map(t=>h('th',{},t))),
+      [...Array(14)].map((_,i)=>day()-i).map(d=>{const L=S.log[d]||{};return h('tr',{},[label(d),doneToday(d),L.fc||0,L.done?Math.round(100*(L.ok||0)/L.done)+'%':'-',Math.round((S.time[d]||0)/60)].map(t=>h('td',{},t+'')))}))));
 }
 function statsView(){
   const R=ui.sr||'30',span=R==='all'?0:+R,today=day(),H=S.hist;
@@ -2211,11 +2223,12 @@ function statsView(){
   return h('div',{class:'card'},
     h('div',{class:'row'},[['30','30 days'],['90','90 days'],['365','1 year'],['all','All time']].map(([k,l])=>h('button',{class:'chip','aria-pressed':R===k,onclick:()=>{ui.sr=k;render()}},l))),
     h('h2',{},'Today'),
-    h('div',{class:'tiles'},tile(per[today]||0,'Answered today'),tile(mins(tl),'Time in the app'),tile(pc(okd[today]||0,per[today]||0),'Correct today'),tile(streak(),'Day streak')),
+    h('div',{class:'tiles'},tile(doneToday(),'Done today'),tile(S.log[today]?.fc||0,'Flashcards today'),tile(mins(tl),'Time in the app'),tile(pc(okd[today]||0,per[today]||0),'Correct today'),tile(streak(),'Day streak')),
     h('h2',{},R==='all'?'All time':'Last '+R+' days'),
     h('div',{class:'tiles'},tile(n,'Answers'),tile(studied+' of '+days.length,'Days studied'),tile(studied?Math.round(n/studied):0,'Answers per studied day'),
       tile(mins(timeIn),'Time in the app'),tile(mins(sum(ansT)),S.hist.length<HIST_MAX?'Time answering':'Time answering (last '+HIST_MAX+' answers)'),tile(pc(ok,n),'Correct'),tile(best,'Longest streak (days)')),
-    h('h2',{},'Answers per day'),chart(days.map(d=>per[d]||0),v=>v+'','Answers per day'),
+    h('h2',{},'Answers per day'),chart(days.map(d=>doneToday(d)),v=>v+'','Answers per day'),
+    h('h2',{},'Day by day'),dayTable(),
     h('h2',{},'Minutes in the app per day'),chart(days.map(d=>Math.round((S.time[d]||0)/60)),v=>v+' min','Minutes per day'),
     h('h2',{},'Calendar'),heatmap(per,Math.max(1,...Object.values(per))),
     h('h2',{},'How often you remember it'),
@@ -2295,7 +2308,7 @@ function todayView(){
       h('div',{class:'row'},h('button',{class:'primary',onclick:resumeQ},'Resume'),h('button',{onclick:dropQ},'Discard'))),
     pendingF&&!pendingQ&&h('div',{class:'msg',role:'status'},h('p',{},'Full-length exam in progress: '+pendingF.res.length+' of 4 sections done.'),
       h('div',{class:'row'},h('button',{class:'primary',onclick:nextFull},'Start '+SEC[FULL[pendingF.res.length]]),h('button',{onclick:dropFull},'Discard exam'))),
-    h('div',{class:'tiles'},tile(due.length,'Due for review'),tile(finalWeek()?0:Math.max(0,perDay()-(L.new||0)),'New left today'),tile(L.done||0,'Done today'),tile(streak(),'Day streak')),
+    h('div',{class:'tiles'},tile(due.length,'Due for review'),tile(finalWeek()?0:Math.max(0,perDay()-(L.new||0)),'New left today'),tile(doneToday(),'Done today'),tile(streak(),'Day streak')),
     finalWeek()&&h('p',{class:'msg'},'Final week: no new questions. Today is due reviews plus redos of what you missed. Print your top misses from the Plan tab.'),
     h('div',{class:'row'},h('label',{class:'muted',for:'pd'},'New questions per day ',h('select',{id:'pd',onchange:e=>{S.perDay=+e.target.value;save();render()}},[5,10,15,20,30].map(n=>h('option',{value:n,selected:perDay()===n},n)))),h('span',{class:'muted'},pace())),
     q.length?h('button',{class:'primary',onclick:()=>startQuiz(q,'Today')},"Start today’s set ("+q.length+' questions)')
@@ -2314,7 +2327,7 @@ function todayView(){
 }
 
 /* ---------- Plan tab: dated blocks, CARS daily, Anki cloze export, printable summary ---------- */
-const iso=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4).toISOString().slice(0,10);
+const iso=()=>new Date(Date.now()-new Date().getTimezoneOffset()*6e4-rollHour()*36e5).toISOString().slice(0,10);
 const isoAdd=(d,n)=>new Date(new Date(d+'T12:00Z').getTime()+n*864e5).toISOString().slice(0,10);
 const nice=d=>new Date(d+'T12:00Z').toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'});
 function planRows(){ // dates follow the question bank app plan; the taper and test day follow the exam date you set
@@ -2931,6 +2944,7 @@ function editForm(q){
 function cardAnswer(r){
   r={a:1,h:3,g:4,e:5}[r]||r;
   const Q=ui.quiz,q=byId(Q.ids[Q.i]),ok=r>1,first=Q.re[q.id]==null;Q.ms=Date.now()-Q.t0;
+  countAnswer(q);
   if(first&&!Q.cram)grade(q,ok,Q.ms,undefined,r);
   if(Q.relearn){const a=ans(q.id);if(a){if(ok)delete a.rl;else a.rl=Date.now()+10*6e4;save()}}
   Q.res.push({id:q.id,ok,re:!first,picked:1,ms:Q.ms});
