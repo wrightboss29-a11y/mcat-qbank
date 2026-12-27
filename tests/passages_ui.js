@@ -10,4 +10,11 @@ await p.click('button[aria-label="Cross out choice A"]');
 chk('cross out in a simulation',await ev(()=>!!document.querySelector('.choice.struck')));
 chk('review shows choice and reasons',await ev(()=>{ui.quiz.picks[ui.quiz.ids[0]]=0;simFinish();const t=document.body.innerText;const ok=t.includes('You chose:')&&!!document.querySelector('details summary');ui.quiz=null;render();return ok}));
 chk('full-length score is saved once',await ev(()=>{S.exams=[];startFull();for(let k=0;k<4;k++){simFinish();if(k<3)startSim(FULL[k+1],true)}const e=S.exams;ui.quiz=null;render();return e.length===1&&e[0].name===APPFL&&e[0].total>=472&&Object.keys(e[0].s).length===4}));
+// looking is not doing, undo goes back to its own day, a redraw keeps the reading place, CARS is full length
+chk('unanswered sim views are not done',await ev(()=>{S.log={};S.answers={};startSim('PS');const Q=ui.quiz;Q.ids.forEach(i=>Q.spent[i]=3000);Q.picks={};Q.t0=Date.now();simFinish();ui.quiz=null;render();return doneToday()===0&&streak()===0}));
+chk('undo keeps to its own day',await ev(()=>{S.log={};S.answers={};const q=SAMPLE[50];startQuiz([q.id],'x');ui.quiz.picked=q.answer;ui.quiz.conf='s';submit();
+  const d=day();S.log[d-1]=S.log[d];delete S.log[d];ui.quiz.undo.d=d-1;undo();ui.quiz=null;return !S.log[d]&&!S.log[d-1]}));
+chk('CARS simulation is full length',await ev(()=>{S.answers={};for(let i=0;i<30;i++){startSim('CARS');if(ui.quiz.ids.length!==53)return false;ui.quiz=null}render();return true}));
+await p.setViewportSize({width:380,height:800});
+chk('passage keeps its place',await ev(()=>{startSim('CARS');const e=$('.passage');e.scrollTop=200;ui.quiz.picks[ui.quiz.ids[0]]=1;render();const t=$('.passage').scrollTop;ui.quiz=null;render();return t===200}));
 console.log(JSON.stringify({fail,errs}));await b.close();process.exit(fail.length||errs.length?1:0)})();

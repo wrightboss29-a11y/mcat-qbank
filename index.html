@@ -1663,6 +1663,8 @@ const pickSets=(pool,n,rank)=>{const u={};for(const q of pool)(u[q.passage||q.id
   const out=[];const sets=shuffle(Object.values(u));if(rank)sets.sort((a,b)=>rank(a)-rank(b));
   for(const g of sets){if(out.length+g.length<=n)out.push(...g);if(out.length>=n)break}
   return out.length?out:shuffle(pool).slice(0,n)};
+// Whole passage sets do not always add up to the wanted length: try again and keep the longest.
+const fullSet=(pool,n,rank)=>{let best=[];for(let i=0;i<60&&best.length<n;i++){const t=pickSets(pool,n,rank);if(t.length>best.length)best=t}return best};
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const VERSION='1.4.0';
 // The last errors, kept on this device so a problem report can show what went wrong.
@@ -1773,7 +1775,7 @@ const daysLeft=()=>S.exam?Math.round((new Date(S.exam+'T00:00')-new Date().setHo
 const perDay=()=>S.perDay||NEW_PER_DAY;
 // cards = every answer given that day, repeats and cram included. done stays what the schedule and daily limit count.
 const doneToday=(d=day())=>S.log[d]?.cards??S.log[d]?.done??0;
-function countAnswer(q){const L=S.log[day()]||(S.log[day()]={done:0,ok:0,new:0});L.cards=(L.cards??L.done??0)+1;if(q.card)L.fc=(L.fc||0)+1;save()}
+function countAnswer(q){const L=S.log[day()]||(S.log[day()]={done:0,ok:0,new:0});L.cards=(L.cards??L.done??0)+1;if(q.card)L.fc=(L.fc||0)+1} // the caller saves: grade() does, and saving twice per answer doubles the cost
 const streak=()=>{let d=day(),n=0;if(!doneToday(d))d--;while(doneToday(d)){n++;d--}return n};
 // S.custom is only ever appended to or replaced, so its identity and length tell when the index is stale.
 let idMap,idOf,idLen;
@@ -2117,6 +2119,7 @@ function grade(q,ok,ms,conf,feel){ // conf: g guess, u unsure, s sure (undefined
   if(!ok&&a.wrong-(a.lb||0)>=OPT().leechAt&&a.wrong>=a.right){S.susp[q.id]=true;addTag(q.id,'leech');a.leeched=true} // Anki's leech rule: stop wasting time on a card that will not stick
   S.answers[q.id]=a;
   const L=S.log[day()]||(S.log[day()]={done:0,ok:0,new:0});
+  L.cards??=L.done||0; // done also holds sim questions left blank; the day's count is answers only
   L.done++; if(ok)L.ok++; if(isNew)L.new++;
   S.hist.push([Math.round(Date.now()/1e3),q.id,ok?1:0,Math.round(Math.min(ms,3e5)/100),conf||'',prev,isNew?1:0,a.feel||0]); // [time, id, right, tenths of a second, confidence, interval before, new, feel 1-5]
   if(S.hist.length>HIST_MAX)S.hist.splice(0,S.hist.length-HIST_MAX);
@@ -2156,10 +2159,10 @@ function setFeel(Q,n){Q.feel=n;Q.conf=confOf(n)}
 function submit(){
   const Q=ui.quiz,q=byId(Q.ids[Q.i]);if(Q.picked==null||Q.done||(!Q.timed&&!Q.conf))return;
   const ok=Q.picked===q.answer,first=Q.re[q.id]==null;Q.ms=Date.now()-Q.t0;
-  Q.undo={id:q.id,a:JSON.stringify(S.answers[q.id]??null),l:JSON.stringify(S.log[day()]??null),re:{...Q.re},g:first&&!Q.cram,s:!!S.susp[q.id],tg:[...tagsOf(q.id)]}; // undo a mis-click
+  Q.undo={id:q.id,d:day(),a:JSON.stringify(S.answers[q.id]??null),l:JSON.stringify(S.log[day()]??null),re:{...Q.re},g:first&&!Q.cram,s:!!S.susp[q.id],tg:[...tagsOf(q.id)]}; // undo a mis-click
   countAnswer(q);
-  if(first){if(!Q.cram)grade(q,ok,Q.ms,Q.conf,Q.feel)} // cram mode practises without touching the schedule
-  else{const a=ans(q.id);if(a){a.relearned=(a.relearned||0)+1;save()}} // a relearning attempt leaves the schedule alone
+  if(first&&!Q.cram)grade(q,ok,Q.ms,Q.conf,Q.feel); // cram mode practises without touching the schedule
+  else{const a=!first&&ans(q.id);if(a)a.relearned=(a.relearned||0)+1;save()} // a relearning attempt leaves the schedule alone
   if(Q.relearn){const a=ans(q.id);if(a){if(ok)delete a.rl;else a.rl=Date.now()+10*6e4;save()}}
   const entry={id:q.id,ok,re:!first,conf:Q.conf,feel:Q.feel,picked:Q.picked,ms:Q.ms};Q.res.push(entry);
   if(!ok&&!Q.timed&&(first||Q.re[q.id]<2)){requeue(Q,q.id);entry.rq=true}
@@ -2169,7 +2172,7 @@ function submit(){
 // Back is read-only: answered questions are shown again with their result and are never re-graded.
 function undo(){
   const Q=ui.quiz,U=Q.undo,id=Q.ids[Q.i];if(!U||U.id!==id||!Q.done)return;
-  const a=JSON.parse(U.a),l=JSON.parse(U.l);a?S.answers[id]=a:delete S.answers[id];l?S.log[day()]=l:delete S.log[day()];
+  const a=JSON.parse(U.a),l=JSON.parse(U.l);a?S.answers[id]=a:delete S.answers[id];l?S.log[U.d]=l:delete S.log[U.d];
   if(U.g&&S.hist.at(-1)?.[1]===id)S.hist.pop();
   U.s?S.susp[id]=true:delete S.susp[id];U.tg.length?S.tags[id]=U.tg:delete S.tags[id];
   if(Q.res.pop()?.rq){const k=Q.ids.indexOf(id,Q.i+1);if(k>0)Q.ids.splice(k,1)}Q.re=U.re;Q.done=false;Q.undo=null;Q.t0=Date.now();save();render();
@@ -2206,7 +2209,7 @@ function startSim(sec,full){
   // The real science sections are mostly passage questions (about 44 of 59), so take those first. Least seen come first.
   const rank=g=>g.filter(q=>ans(q.id)).length/g.length,withP=pool.filter(q=>q.passage),first=(sec==='BB'||sec==='CP')&&withP.length?pickSets(withP,Math.round(N*44/59),rank):[];
   const alone=pool.filter(q=>!q.passage),rest=alone.length>=N-first.length?alone:pool.filter(q=>!first.includes(q));
-  const ids=groupPassages([...first,...(first.length?pickSets(rest,N-first.length,rank):pickSets(shuffle(pool),N,rank))].map(q=>q.id)),m=Math.max(1,Math.round(mins*ids.length/N));
+  const ids=groupPassages([...first,...(first.length?pickSets(rest,N-first.length,rank):fullSet(pool,N,rank))].map(q=>q.id)),m=Math.max(1,Math.round(mins*ids.length/N));
   ui.quiz={sim:true,full:!!full,sec,timed:true,title:SEC[sec]+' simulation',ids,i:0,deadline:Date.now()+m*6e4,mins:m,t0:Date.now(),picks:{},flags:{},spent:{},orders:{},struck:{},re:{},res:[],review:false,sure:false,picked:null,done:false,ms:0};
   render();window.scrollTo(0,0);
 }
@@ -2331,7 +2334,9 @@ document.addEventListener('keydown',e=>{
 function render(){
   if(!ui.quiz&&ui.full)keepFull(); // left part way: keep it so Today can offer the next section
   clearInterval(tick);snapQuiz();
+  const old=$('.passage'),was=old&&[old.textContent,old.scrollTop];
   $('#app').replaceChildren(header(),...(ui.quiz?[quizView()]:[nav(),tabView()]),footer());
+  const now=was&&$('.passage');if(now&&now.textContent===was[0])now.scrollTop=was[1];
 }
 const countdown=()=>{const days=daysLeft();return days==null?'Set your exam date to see the countdown.':days>0?days+' days to your exam':days===0?'Exam day. Good luck.':'Exam date has passed.'};
 function redrawAroundDate(){const top=$('.top');top.querySelector('.sub').textContent=countdown();if(ui.quiz)return;while(top.nextSibling)top.nextSibling.remove();top.after(nav(),tabView(),footer())}
@@ -2365,12 +2370,12 @@ function dayTable(){
   const h2=rollHour(),label=d=>new Date(d*864e5).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'});
   return h('div',{},h('p',{class:'muted'},'A day ends at '+(h2?h2+' am':'midnight')+'. Done counts every answer, including repeats and cram.'),
     h('div',{class:'scroll'},h('table',{'data-days':1},h('tr',{},['Day','Done','Flashcards','Right','Minutes'].map(t=>h('th',{},t))),
-      [...Array(14)].map((_,i)=>day()-i).map(d=>{const L=S.log[d]||{};return h('tr',{},[label(d),doneToday(d),L.fc||0,L.done?Math.round(100*(L.ok||0)/L.done)+'%':'-',Math.round((S.time[d]||0)/60)].map(t=>h('td',{},t+'')))}))));
+      [...Array(14)].map((_,i)=>day()-i).map(d=>{const L=S.log[d]||{};return h('tr',{},[label(d),doneToday(d),L.fc||0,L.done&&doneToday(d)?Math.round(100*(L.ok||0)/L.done)+'%':'-',Math.round((S.time[d]||0)/60)].map(t=>h('td',{},t+'')))}))));
 }
 function statsView(){
   const R=ui.sr||'30',span=R==='all'?0:+R,today=day(),H=S.hist;
-  const per={},okd={},ansT={},hr=Array(24).fill(0);
-  for(const[d,v]of Object.entries(S.log)){per[d]=v.done||0;okd[d]=v.ok||0}
+  const per={},okd={},graded={},ansT={},hr=Array(24).fill(0); // per: every answer; graded: what Correct % is out of
+  for(const[d,v]of Object.entries(S.log)){per[d]=doneToday(d);graded[d]=v.done||0;okd[d]=v.ok||0}
   for(const e of H){const t=e[0]*1000,d=tsDay(t);ansT[d]=(ansT[d]||0)+e[3]/10;hr[new Date(t).getHours()]++}
   const logDays=Object.keys({...per,...S.time}).map(Number).filter(Number.isFinite);
   const start=span?today-span+1:Math.min(today,...logDays,today),days=[];for(let d=start;d<=today;d++)days.push(d);
@@ -2389,10 +2394,10 @@ function statsView(){
   return h('div',{class:'card'},
     h('div',{class:'row'},[['30','30 days'],['90','90 days'],['365','1 year'],['all','All time']].map(([k,l])=>h('button',{class:'chip','aria-pressed':R===k,onclick:()=>{ui.sr=k;render()}},l))),
     h('h2',{},'Today'),
-    h('div',{class:'tiles'},tile(doneToday(),'Done today'),tile(S.log[today]?.fc||0,'Flashcards today'),tile(mins(tl),'Time in the app'),tile(pc(okd[today]||0,per[today]||0),'Correct today'),tile(streak(),'Day streak')),
+    h('div',{class:'tiles'},tile(doneToday(),'Done today'),tile(S.log[today]?.fc||0,'Flashcards today'),tile(mins(tl),'Time in the app'),tile(pc(okd[today]||0,graded[today]||0),'Correct today'),tile(streak(),'Day streak')),
     h('h2',{},R==='all'?'All time':'Last '+R+' days'),
     h('div',{class:'tiles'},tile(n,'Answers'),tile(studied+' of '+days.length,'Days studied'),tile(studied?Math.round(n/studied):0,'Answers per studied day'),
-      tile(mins(timeIn),'Time in the app'),tile(mins(sum(ansT)),S.hist.length<HIST_MAX?'Time answering':'Time answering (last '+HIST_MAX+' answers)'),tile(pc(ok,n),'Correct'),tile(best,'Longest streak (days)')),
+      tile(mins(timeIn),'Time in the app'),tile(mins(sum(ansT)),S.hist.length<HIST_MAX?'Time answering':'Time answering (last '+HIST_MAX+' answers)'),tile(pc(ok,sum(graded)),'Correct'),tile(best,'Longest streak (days)')),
     h('h2',{},'Answers per day'),chart(days.map(d=>doneToday(d)),v=>v+'','Answers per day'),
     h('h2',{},'Day by day'),dayTable(),
     h('h2',{},'Minutes in the app per day'),chart(days.map(d=>Math.round((S.time[d]||0)/60)),v=>v+' min','Minutes per day'),
@@ -2748,7 +2753,7 @@ function statsDetail(){
   const weak=Object.entries(top).filter(([,o])=>o.r+o.w>=3).sort((a,b)=>a[1].r/(a[1].r+a[1].w)-b[1].r/(b[1].r+b[1].w)).slice(0,5);
   const mast={New:0,Learning:0,Reviewing:0,Mastered:0},cal={s:[0,0],u:[0,0],g:[0,0]};let over=0,lucky=0;
   for(const q of bank()){const a=ans(q.id);mast[mastery(a)]++;if(!a)continue;for(const[k,v]of Object.entries(a.conf||{})){cal[k][0]+=v[0];cal[k][1]+=v[1]}over+=a.over||0;if(a.reason==='n')lucky++}
-  const days=[...Array(14)].map((_,i)=>day()-13+i),mx=Math.max(1,...days.map(d=>S.log[d]?.done||0));
+  const days=[...Array(14)].map((_,i)=>day()-13+i),mx=Math.max(1,...days.map(d=>doneToday(d)));
   return h('div',{},
     h('div',{class:'tiles'},tile(Math.round(100*right/n)+'%','Overall accuracy'),tile(Object.keys(S.answers).length,'Questions seen'),tile(fmt(Math.round(ms/n/1000)),'Average time (target '+fmt(TARGET_S)+')')),
     h('h2',{},'Do you really know it?'),
@@ -2762,7 +2767,7 @@ function statsDetail(){
     causes.length?[h('h2',{},'Why you miss questions'),causes.map(([c,k])=>h('div',{class:'stat'},h('span',{},c),h('div',{class:'bar'},h('i',{style:'width:'+Math.round(100*k/causes[0][1])+'%'})),h('span',{},k+(k===1?' miss':' misses'))))]:null,
     weak.length?[h('h2',{},'Weakest topics (3+ attempts)'),weak.map(([k,o])=>row(k,o))]:null,
     h('h2',{},'Questions answered, last 14 days'),
-    h('div',{class:'act'},days.map(d=>{const c=S.log[d]?.done||0;return h('div',{},c||'',h('i',{style:'height:'+Math.round(60*c/mx)+'px'}))})));
+    h('div',{class:'act'},days.map(d=>{const c=doneToday(d);return h('div',{},c||'',h('i',{style:'height:'+Math.round(60*c/mx)+'px'}))})));
 }
 
 function coverage(){
@@ -3113,7 +3118,7 @@ function cardAnswer(r){
   r={a:1,h:3,g:4,e:5}[r]||r;
   const Q=ui.quiz,q=byId(Q.ids[Q.i]),ok=r>1,first=Q.re[q.id]==null;Q.ms=Date.now()-Q.t0;
   countAnswer(q);
-  if(first&&!Q.cram)grade(q,ok,Q.ms,undefined,r);
+  if(first&&!Q.cram)grade(q,ok,Q.ms,undefined,r);else save();
   if(Q.relearn){const a=ans(q.id);if(a){if(ok)delete a.rl;else a.rl=Date.now()+10*6e4;save()}}
   Q.res.push({id:q.id,ok,re:!first,picked:1,ms:Q.ms});
   if(!ok&&(first||Q.re[q.id]<2))requeue(Q,q.id);
