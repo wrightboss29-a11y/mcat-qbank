@@ -7,7 +7,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400;6..72,600&display=swap">
 <style>
-/* Layout: tabs become a side menu from 900px; below that they scroll across the top. A quiz hides them and takes one reading column. */
+/* Layout: one column; every menu item is visible in a bar across the top. A quiz hides the bar. */
 :root{
   --bg:#f4f6fa; --surface:#ffffff; --ink:#14202e; --muted:#586779; --line:#e1e6ee;
   --shadow:0 1px 2px rgba(16,32,56,.05),0 6px 20px rgba(16,32,56,.05); --tint:#e8f4f4; --accent2:#3b5bcc;
@@ -42,14 +42,10 @@ button{cursor:pointer;border:1px solid var(--line);background:var(--surface);bor
 button:hover:not(:disabled){border-color:var(--accent);background-color:var(--tint)}
 button.primary,button.primary:hover:not(:disabled){background:linear-gradient(135deg,var(--accent),var(--accent2));color:var(--accent-ink);border-color:transparent;font-weight:600}button.primary:hover:not(:disabled){filter:brightness(1.07)}
 button:disabled{opacity:.45;cursor:not-allowed}
-.tabs{display:flex;gap:4px;border-bottom:1px solid var(--line);overflow-x:auto}
-.tabs button{border:0;border-bottom:3px solid transparent;border-radius:0;background:none;padding:10px 12px;color:var(--muted);white-space:nowrap}
-.tabs button[aria-selected="true"]{color:var(--ink);border-color:var(--accent);font-weight:600}
-@media (min-width:900px){#app:has(>.tabs){max-width:1040px;display:grid;grid-template-columns:184px minmax(0,1fr);grid-template-rows:auto auto 1fr;column-gap:22px;align-items:start}
-#app>.top,#app:has(>.tabs)>footer{grid-column:1/-1}#app>.tabs{grid-column:1;grid-row:2/span 1;position:sticky;top:16px;flex-direction:column;overflow:visible;border:1px solid var(--line);border-radius:16px;background:var(--surface);box-shadow:var(--shadow);padding:8px;gap:2px}
-#app>.tabs button{text-align:left;border:0;border-radius:10px;padding:10px 12px}#app>.tabs button[aria-selected="true"]{background:var(--tint);color:var(--accent)}}
-.stack{display:flex;flex-direction:column;gap:14px;min-width:0}progress{appearance:none;-webkit-appearance:none;height:10px;border:0;border-radius:5px;overflow:hidden;background:var(--line)}progress::-webkit-progress-bar{background:var(--line)}progress::-webkit-progress-value{background:linear-gradient(90deg,var(--accent),var(--accent2))}
-.feel .chip{min-width:44px}.feel [data-feel="1"]{border-bottom:3px solid #d9534f}.feel [data-feel="2"]{border-bottom:3px solid #e8893c}.feel [data-feel="3"]{border-bottom:3px solid #d9b32e}.feel [data-feel="4"]{border-bottom:3px solid #6fae4a}.feel [data-feel="5"]{border-bottom:3px solid #2f9e6e}
+.tabs{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:6px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:var(--shadow)}
+.tabs button{border:0;background:none;padding:8px 10px;color:var(--muted);white-space:nowrap}
+.tabs button[aria-selected="true"]{background:var(--tint);color:var(--accent);font-weight:600}
+.top .tools{display:flex;gap:12px;flex-wrap:wrap}
 .subjects{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;align-items:start;grid-auto-flow:row dense}.subjects h2{color:var(--ink)}.subjects>p,.subjects>.all,.subjects>.open{grid-column:1/-1}.subjects .qhead h2{margin-right:auto}.subjects .row button{padding:8px 10px}button.link{border:0;background:none;padding:2px 0;text-align:left;color:var(--accent)}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:14px;box-shadow:var(--shadow);min-width:0}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
@@ -92,7 +88,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .msg{white-space:pre-line;font-size:14px;color:var(--muted)}
 footer{font-size:12px;color:var(--muted)}
 @media print{#app{display:block!important}.tabs,.top,footer,.noprint,.row button{display:none!important}.card>*:not(:has(#sheet)):not(#sheet){display:none}}
-@media (max-width:420px){.tabs button{padding:10px 7px;font-size:14px}.stat{grid-template-columns:90px 1fr 70px}}
+@media (max-width:420px){.tabs button{padding:6px 9px;font-size:14px}.stat{grid-template-columns:90px 1fr 70px}}
 @media (prefers-reduced-motion:no-preference){.bar i{transition:width .3s}}
 </style>
 </head>
@@ -1536,6 +1532,12 @@ const pickSets=(pool,n,rank)=>{const u={};for(const q of pool)(u[q.passage||q.id
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
 const VERSION='1.4.0';
 // The last errors, kept on this device so a problem report can show what went wrong.
+// Light, dark or follow the computer. Kept per device, like the screen it is for.
+const THEMEKEY='mcatqb_theme';
+const theme=()=>{try{return localStorage.getItem(THEMEKEY)||''}catch{return ''}};
+function applyTheme(v){if(v==='light'||v==='dark')document.documentElement.dataset.theme=v;else delete document.documentElement.dataset.theme}
+function setTheme(v){try{localStorage.setItem(THEMEKEY,v)}catch{}applyTheme(v)}
+applyTheme(theme());
 const ERRKEY='mcatqb_errors';
 const errorLog=()=>{try{return JSON.parse(localStorage.getItem(ERRKEY)||'[]')}catch{return []}};
 function logError(msg){try{localStorage.setItem(ERRKEY,JSON.stringify([...errorLog(),{at:new Date().toISOString(),v:VERSION,msg:String(msg).slice(0,300)}].slice(-20)))}catch{}}
@@ -1867,7 +1869,7 @@ function settingsView(){
     card('Your data',h('div',{class:'row'},h('button',{class:'primary',onclick:downloadBackup},'Download backup file'),h('button',{onclick:()=>{ui.tab='bank';ui.msg='';render()}},'Restore or import in Bank')),
       old.length?[h('p',{class:'muted'},'Copies taken before each update:'),old.slice(0,5).map(b=>h('div',{class:'row'},h('button',{onclick:()=>{if(ui.confirmBak!==b.k){ui.confirmBak=b.k;return render()}ui.confirmBak=null;ui.msg=importText(b.json);render()}},
         ui.confirmBak===b.k?'Click again to replace current progress':b.why.replace('before update to ','Before version ')+' · '+b.d+' · '+b.n+' answers')))]:h('p',{class:'muted'},'A copy is taken automatically before each new version runs.')),
-    card('What is new in '+VERSION,h('ul',{},['Rate how you feel about each answer from 1 to 5.','Answering again the same day no longer pushes a review back.','Every choice has a full explanation, and there are 180 new questions.','This Settings screen: update, repair and report.','A cleaner layout with a side menu on wide screens.'].map(t=>h('li',{},t)))));
+    card('What is new in '+VERSION,h('ul',{},['Rate how you feel about each answer from 1 to 5.','Answering again the same day no longer pushes a review back.','Every choice has a full explanation, and there are 180 new questions.','This Settings screen: update, repair and report.','A cleaner layout with the menu across the top, and a light or dark theme.'].map(t=>h('li',{},t)))));
 }
 function paintSync(){const e=$('#sync');if(e)e.textContent=syncText()}
 const timeout=ms=>new Promise((_,r)=>setTimeout(r,ms));
@@ -2161,7 +2163,9 @@ function redrawAroundDate(){const top=$('.top');top.querySelector('.sub').textCo
 function header(){
   return h('div',{class:'top'},
     h('div',{},h('h1',{},'MCAT Question Bank'),h('p',{class:'sub'},countdown())),
-    h('label',{for:'exam'},'Exam date',h('input',{id:'exam',type:'date',value:S.exam,onchange:e=>{const v=e.target.value;if(v&&v<'2000')return;S.exam=v;save();redrawAroundDate()}})));
+    h('div',{class:'tools'},
+      h('label',{for:'theme'},'Theme',h('select',{id:'theme',onchange:e=>setTheme(e.target.value)},[['','Auto'],['light','Light'],['dark','Dark']].map(([v,l])=>h('option',{value:v,selected:theme()===v},l)))),
+      h('label',{for:'exam'},'Exam date',h('input',{id:'exam',type:'date',value:S.exam,onchange:e=>{const v=e.target.value;if(v&&v<'2000')return;S.exam=v;save();redrawAroundDate()}}))));
 }
 function nav(){
   const tabs=[['today','Today'],['subjects','Subjects'],['practice','Practice'],['saved','Saved ('+Object.keys(S.flags).length+')'],['plan','Plan'],['stats','Stats'],['browse','Browse'],['exams','Exams'],['bank','Bank'],['settings','Settings']];
@@ -2280,6 +2284,7 @@ function todayView(){
   const wk=[...Array(7)].map((_,i)=>{const d=day()+i+1,n=bank().filter(x=>!S.susp[x.id]&&ans(x.id)&&ans(x.id).due===d).length;
     return h('div',{},new Date(Date.now()-OPT().roll*36e5+(i+1)*864e5).toLocaleDateString(undefined,{weekday:'short'}),h('b',{},n))});
   return h('div',{class:'card'},
+    optionsBlock(),
     ui.msg&&h('p',{class:'msg',role:'status'},ui.msg),
     relearnBanner(),
     pendingQ&&h('div',{class:'msg',role:'status'},h('p',{},'You have an unfinished session: '+pendingQ.Q.title+', question '+(pendingQ.Q.i+1)+' of '+pendingQ.Q.ids.length+'.'),
@@ -2301,7 +2306,6 @@ function todayView(){
       h('button',{onclick:()=>startEndless('all')},'Endless: all subjects'),
       (f=>f.length>0&&h('button',{onclick:()=>startQuiz(f,'Saved for later')},'Saved for later ('+f.length+')'))(Object.keys(S.flags).filter(k=>S.flags[k]&&byId(k)))),
     h('h2',{},'Reviews coming up'),h('div',{class:'week'},wk),
-    optionsBlock(),
     h('p',{class:'muted'},'A missed question returns tomorrow. A correct one returns after about 3, 8 and 20 days, then at most every 45. Each question adapts to how you do, and your 1 to 5 rating of how you feel fine-tunes it.'));
 }
 
