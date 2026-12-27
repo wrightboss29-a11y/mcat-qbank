@@ -25,4 +25,9 @@ await ev(()=>{ui.quiz=null;render()});await p.selectOption('#theme','dark');awai
 chk('dark theme remembered',await ev(()=>document.documentElement.dataset.theme==='dark'&&document.querySelector('#theme').value==='dark'));
 await p.selectOption('#theme','');chk('auto clears it',await ev(()=>!document.documentElement.dataset.theme));
 chk('rating colours present',await ev(()=>{startQuiz([SAMPLE[0].id],'x');const c=getComputedStyle(document.querySelector('[data-feel="1"]')).borderBottomWidth;ui.quiz=null;return c==='3px'}));
+// from the second review
+chk('rating after a relearned miss stays tomorrow',await ev(()=>{const q=SAMPLE[30];delete S.answers[q.id];grade(q,false,1000,'s');rate(q,5);ui.quiz=null;return ans(q.id).due===day()+1&&ans(q.id).ease<2.5}));
+chk('an early review cannot be stretched by rating',await ev(()=>{const q=SAMPLE[31];S.answers[q.id]={ivl:20,ease:2.5,right:3,wrong:0,ms:0,due:day()+19,ld:day()-1,last:'r'};grade(q,true,1000,'s',5);const d=ans(q.id).due;rate(q,5);reason(q,'y');return ans(q.id).due<=d}));
+chk('update copies survive everyday copies',await ev(()=>{keep('safety','before update to 9.9.9');for(let i=0;i<14;i++){S.notes.z=String(i);keep('safety','t')}return autoBaks().some(b=>b.why==='before update to 9.9.9')}));
+chk('impossible rating dropped',await ev(()=>{const id=SAMPLE[32].id;const v=load({answers:{[id]:{ivl:3,feel:9,rate:7,right:1,wrong:0,due:1}}});return !('feel' in v.answers[id])&&!('rate' in v.answers[id])}));
 console.log(JSON.stringify({fail,errs}));await b.close();process.exit(fail.length||errs.length?1:0)})();

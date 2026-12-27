@@ -20,5 +20,6 @@ chk('copy made before update',await w.evaluate(()=>autoBaks().some(b=>/before up
 await e.close();[e,w]=await open();chk('update persists',await w.evaluate(()=>VERSION==='9.0.0'));
 await w.click('role=tab[name="Settings"]');await w.click('text=Go back to the version that came with the app');await on(w,built);chk('revert keeps data',(await data())===before);
 await install(e,w,broken);await w.waitForTimeout(8000);await on(w,built);chk('broken update rolls back',(await data())===before);
+chk('a copy the update cannot touch',fs.existsSync(path.join(ud,'backups','before-update.json')));
 chk('broken file set aside',fs.existsSync(path.join(ud,'update','index.html.failed'))&&!fs.existsSync(path.join(ud,'update','index.html')));
 await e.close();console.log(JSON.stringify({fail,errs}));process.exit(fail.length?1:0)})();

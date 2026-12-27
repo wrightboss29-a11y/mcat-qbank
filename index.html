@@ -1565,6 +1565,7 @@ const load=v=>{const b=blank();if(v&&typeof v==='object'&&!Array.isArray(v)){for
   b.answers=Object.fromEntries(Object.entries(b.answers).filter(([,a])=>obj(a)).map(([id,a])=>{const n={...a};
     for(const[k,d]of[['ivl',1],['ease',2.5],['right',0],['wrong',0],['due',0],['ms',0],['t',0],['rl',0],['over',0],['base',1],['baseEase',2.5],['ld',0],['lb',0],['n',1],['e0',2.5],['feel',4],['rep',0]])if(n[k]!=null&&!Number.isFinite(n[k]))n[k]=d;
     n.right=n.right||0;n.wrong=n.wrong||0;
+    if(n.feel!=null&&![1,2,3,4,5].includes(n.feel))delete n.feel;if(typeof n.rate==='number'&&![1,2,3,4,5].includes(n.rate))delete n.rate;
     if(n.conf!=null)n.conf=obj(n.conf)?Object.fromEntries(Object.entries(n.conf).filter(([k,c])=>['g','u','s'].includes(k)&&Array.isArray(c)&&c.length===2&&c.every(Number.isFinite))):{};
     return[id,n]}));
   if(!/^\d{4}-\d\d-\d\d$/.test(b.exam))b.exam='';
@@ -1692,7 +1693,7 @@ function keep(kind,why,raw){
   for(const b of drop)if(b.n>e.n){const s={...b,k:'safety:'+b.at+':kept',kind:'safety',why:'earlier today'};baks.push(s);idbSet(s.k,s)}
   baks=[e,...baks.filter(b=>!drop.includes(b))].sort((a,b)=>b.at-a.at);idbSet(e.k,e);drop.forEach(b=>idbDel(b.k));
   const room=kind==='rescue'?KEEP.rescue:Math.max(3,Math.floor(4e7/json.length)); // each kind stays near 40 MB
-  const same=baks.filter(b=>b.kind===kind),old=same.slice(Math.min(KEEP[kind],room));baks=baks.filter(b=>!old.includes(b));old.forEach(b=>idbDel(b.k));
+  const upd=b=>/^before update/.test(b.why||''),same=baks.filter(b=>b.kind===kind&&upd(b)===upd(e)),old=same.slice(upd(e)?6:Math.min(KEEP[kind],room));baks=baks.filter(b=>!old.includes(b));old.forEach(b=>idbDel(b.k));
   // The latest safety copy is also written synchronously, so a reload in the same instant cannot lose it.
   if(kind==='safety')try{localStorage.setItem('mcatqb_safety',JSON.stringify(e))}catch{}
   if(window.mcatApp&&kind!=='daily')try{mcatApp.snapshot(json)}catch{}
@@ -1974,7 +1975,7 @@ function grade(q,ok,ms,conf,feel){ // conf: g guess, u unsure, s sure (undefined
   else{a.ivl=1;a.ease=Math.max(1.3,a.ease-(ok?.15:conf==='s'?.3:.2));a.n=1;a.e0=a.ease} // a confident miss is penalised most
   if(rated)a.feel=feel;else delete a.feel; // timed blocks and simulations ask for no rating
   if(conf){const c=a.conf||(a.conf={});(c[conf]||(c[conf]=[0,0]))[ok?0:1]++;if(!ok&&conf==='s')a.over=(a.over||0)+1}
-  a.rep=again?1:0;if(!again){a.base=a.ivl;a.baseEase=a.ease} // n and e0 let a later rating recompute without compounding
+  a.rep=again||(early&&ok&&conf!=='g'&&gone<prev)?1:0;if(!again){a.base=a.ivl;a.baseEase=a.ease} // n and e0 let a later rating recompute without compounding
   a.rate=null;a.reason=null;
   a.due=again?wasDue:day()+gap(a.ivl);a.ld=day();a.t=Date.now();
   ok?a.right++:a.wrong++; a.ms+=Math.min(ms,3e5); a.last=ok?'r':'w';
@@ -2122,11 +2123,11 @@ function del(id){
 }
 // One place recomputes the interval from the saved base, so rating and reason checks never compound.
 const feelNow=a=>(typeof a.rate==='number'?a.rate:{h:3,g:4,e:5}[a.rate])||a.feel||4; // letters are ratings saved before 1-5
-const nextIvl=(a,feel)=>{const cap=a.reason==='n'?1:a.reason==='p'?4:MAX_IVL,v=Math.max(1,Math.min(cap,feelIvl(a.n||a.base||a.ivl||1,feel)));return a.rep?Math.min(a.ivl,v):v}; // "lucky" returns tomorrow; "partly" within 4 days; a same-day repeat can only come sooner
+const nextIvl=(a,feel)=>{const cap=a.reason==='n'?1:a.reason==='p'?4:MAX_IVL,v=Math.max(1,Math.min(cap,feelIvl(a.n||a.base||a.ivl||1,feel)));return a.rep||a.last==='w'?Math.min(a.ivl,v):v}; // "lucky" returns tomorrow; "partly" within 4 days; after a miss, a repeat or an early review, a rating can only bring it sooner
 function resched(q){
   const a=ans(q.id),feel=feelNow(a);
-  a.ivl=nextIvl(a,feel);if(!a.rep)a.ease=Math.max(1.3,Math.min(3,(a.e0||a.baseEase||a.ease||2.5)+FEEL[feel][2]));
-  a.due=a.rep?Math.min(a.due,day()+gap(a.ivl)):day()+gap(a.ivl);a.t=Date.now();save();render();
+  a.ivl=nextIvl(a,feel);if(!a.rep&&a.last!=='w')a.ease=Math.max(1.3,Math.min(3,(a.e0||a.baseEase||a.ease||2.5)+FEEL[feel][2]));
+  a.due=a.rep||a.last==='w'?Math.min(a.due,day()+gap(a.ivl)):day()+gap(a.ivl);a.t=Date.now();save();render();
 }
 const rate=(q,r)=>{const a=ans(q.id);a.rate={h:3,g:4,e:5}[r]||r;a.feel=a.rate;resched(q)};
 const reason=(q,r)=>{ans(q.id).reason=r;resched(q)};

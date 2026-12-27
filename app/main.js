@@ -59,7 +59,7 @@ function pageFile(){
 function loadPage(w){
   const f=pageFile();clearTimeout(startTimer);
   if(f!==builtIn)startTimer=setTimeout(()=>{if(w.isDestroyed())return;try{fs.renameSync(updFile(),updFile()+'.failed')}catch{}w.loadFile(builtIn);
-    dialog.showMessageBox(w,{type:'warning',message:'The update did not start.',detail:'The previous version is back. Your data is unchanged. In Settings, copy a problem report and send it to your Claude session.'})},Number(process.env.MCAT_START_TIMEOUT)||20000);
+    dialog.showMessageBox(w,{type:'warning',message:'The update did not start.',detail:'The previous version is back. If anything is missing, choose File, Import backup, and pick before-update.json in the backup folder. Then copy a problem report in Settings and send it to your Claude session.'})},Number(process.env.MCAT_START_TIMEOUT)||20000);
   w.loadFile(f);
 }
 ipcMain.handle('ready',e=>{if(fromApp(e))clearTimeout(startTimer)});
@@ -74,7 +74,7 @@ ipcMain.handle('update-install',async e=>{
   if(!isNewer(v,now))return 'That file is version '+v+', which is not newer than the '+now+' you have.';
   const ok=await dialog.showMessageBox(win,{type:'question',buttons:['Install '+v,'Cancel'],defaultId:0,cancelId:1,message:'Update from '+now+' to '+v+'?',detail:'Your data is copied first. Only install a file from your own Claude session: it can read and change your study data.'});
   if(ok.response!==0)return null;
-  const j=await flushNow();if(j){writeBackup(j);writeSafety(j)}
+  const j=await flushNow();if(j){writeBackup(j);writeSafety(j);put(path.join(bdir(),'before-update.json'),j)}
   put(updFile(),t);loadPage(win);return null;
 });
 const revert=async()=>{if(!win)return;const j=await flushNow();if(j){writeBackup(j);writeSafety(j)}try{fs.renameSync(updFile(),updFile()+'.old')}catch{}loadPage(win)};
