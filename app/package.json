@@ -1,6 +1,6 @@
 {
  "name": "mcat-qbank",
- "version": "1.2.0",
+ "version": "1.3.0",
  "description": "MCAT question bank with spaced repetition",
  "main": "main.js",
  "author": "MCAT QBank",
@@ -28,7 +28,7 @@
   }
  },
  "devDependencies": {
-  "electron": "^33.0.0",
-  "electron-builder": "^25.0.0"
+  "electron": "^45.8.2",
+  "electron-builder": "^26.18.0"
  }
 }

@@ -4,3 +4,4 @@ app/index.html
 *.png
 .DS_Store
 !app/icon.png
+__pycache__/
