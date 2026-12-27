@@ -1,6 +1,6 @@
 // Years of use and imported banks: every question has a subject, imports keep it, and nothing is dropped, slow or lost.
 const {chromium}=require('playwright'),path=require('path');
-(async()=>{const b=await chromium.launch(),p=await b.newPage(),errs=[],fail=[];p.on('pageerror',e=>errs.push(String(e)));const chk=(n,c)=>{if(!c)fail.push(n)};
+(async()=>{const b=await chromium.launch(),p=await (await b.newContext()).newPage(),errs=[],fail=[];p.on('pageerror',e=>errs.push(String(e)));const chk=(n,c)=>{if(!c)fail.push(n)};
 const url='file://'+path.join(__dirname,'..','index.html'),ev=(f,a)=>p.evaluate(f,a),ready=()=>p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded,null,{timeout:60000});
 await p.goto(url);await ready();
 chk('every built-in question has a subject',await ev(()=>SAMPLE.every(q=>SUBJ[q.subj])));
@@ -20,4 +20,22 @@ chk('says it saved',await ev(()=>/backup store/.test(syncText())));
 await p.reload();await ready();
 chk('nothing lost past the limit',await ev(()=>S.notes.last==='kept'&&S.custom.length>=8000&&Object.keys(S.flags).length===2000));
 chk('large copies are capped',await ev(()=>{for(let i=0;i<14;i++){S.notes.n=String(i);keep('safety','t')}const n=autoBaks().filter(x=>x.kind==='safety').length;return n>=3&&n<10}));
+// from the bug hunt
+await p.evaluate(()=>{S.custom=[];S.flags={};S.answers={};S.susp={};save(true)});await p.reload();await ready();
+chk('importing the built-ins adds nothing',await ev(()=>importText(JSON.stringify(SAMPLE)).startsWith('Added 0')));
+chk('delete, back, undo leaves other history alone',await ev(()=>{importText(JSON.stringify([{q:'Mine?',choices:['a','b'],answer:0}]));const a=SAMPLE[0].id,c=S.custom.at(-1).id;
+  startQuiz([a,c,SAMPLE[1].id],'t');ui.quiz.picked=byId(a).answer;ui.quiz.conf='s';submit();next();ui.quiz.picked=1;ui.quiz.conf='s';submit();del(c);go(-1);undo();go(1);return !!ans(a)&&ui.quiz.ids.every(byId)}));
+chk('later endless rounds are graded',await ev(()=>{ui.quiz=null;startEndless('SOC');const first=ui.quiz.ids[0];let seen=0;
+  for(let i=0;i<300&&seen<3;i++){const Q=ui.quiz,q=byId(Q.ids[Q.i]),miss=q.id===first&&!seen;if(q.id===first&&Q.re[first]==null)seen++;if(q.card){Q.picked=1;cardAnswer('g')}else{Q.picked=miss?(q.answer+1)%4:q.answer;Q.conf='s';submit();next()}}
+  ui.quiz=null;return ans(first).right>=2&&ans(first).last==='r'}));
+// past the storage limit: two windows, and resuming where you were
+await ev(()=>{const w='x'.repeat(900);for(let i=0;i<8000;i++)S.custom.push({id:'cy'+i,section:'BB',subj:'BIO',topic:'t',q:i+w,choices:['a','b'],answer:0,why:'',passage:''});save(true)});
+await p.waitForTimeout(800);await p.reload();await ready();
+const p2=await p.context().newPage();p2.on('pageerror',e=>errs.push(String(e)));await p2.goto(url);await p2.waitForFunction(()=>typeof loaded!=='undefined'&&loaded,null,{timeout:60000});
+await ev(()=>{S.notes.fromA='1';save()});await p.waitForTimeout(500);
+await p2.evaluate(()=>{S.notes.fromB='1';save()});await p2.waitForTimeout(500);await p2.close();
+await p.reload();await ready();chk('two windows keep both changes',await ev(()=>S.notes.fromA==='1'&&S.notes.fromB==='1'));
+await ev(()=>{startQuiz(SAMPLE.slice(0,6).map(q=>q.id),'Keep place');for(let i=0;i<4;i++){ui.quiz.picked=0;ui.quiz.conf='s';submit();if(ui.quiz.done)next()}});
+const at=await ev(()=>ui.quiz.i);await p.waitForTimeout(600);await p.reload();await ready();
+chk('resumes at the same place past the limit',await ev(at=>!!pendingQ&&pendingQ.Q.i===at,at));
 console.log(JSON.stringify({fail,errs}));await b.close();process.exit(fail.length||errs.length?1:0)})();

@@ -1,0 +1,32 @@
+// Your data must survive every new version. These are real saves made by older releases (tests/fixtures).
+// When a release changes what is saved, add a save from the release before it.
+const {chromium}=require('playwright'),path=require('path'),fs=require('fs');
+const fx=path.join(__dirname,'fixtures'),url='file://'+path.join(__dirname,'..','index.html');
+(async()=>{const fail=[],errs=[];
+for(const f of fs.readdirSync(fx).filter(f=>/^save-.*\.json$/.test(f))){
+  const store=JSON.parse(fs.readFileSync(path.join(fx,f))),old=JSON.parse(store.mcatqb);
+  const b=await chromium.launch(),p=await b.newPage();p.on('pageerror',e=>errs.push(f+' '+e));
+  const chk=(n,c)=>{if(!c)fail.push(f+': '+n)},ready=()=>p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
+  await p.addInitScript(s=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');for(const[k,v]of Object.entries(s))if(v)localStorage.setItem(k,v)}},store);
+  await p.goto(url);await ready();
+  for(const when of['first open','after reload']){
+    const now=await p.evaluate(()=>JSON.parse(JSON.stringify(S)));
+    for(const k of['answers','notes','flags','tags','susp','bury','log','opt','exams','cars','focus','exam','perDay','hist'])
+      chk(when+' '+k,JSON.stringify(now[k])===JSON.stringify(old[k]));
+    chk(when+' own questions',old.custom.every(q=>now.custom.some(c=>c.id===q.id&&c.q===q.q&&JSON.stringify(c.choices)===JSON.stringify(q.choices))));
+    chk(when+' every answered question still exists',await p.evaluate(()=>Object.keys(S.answers).every(id=>byId(id))));
+    if(when==='first open'){
+      chk('safety copy before the update',await p.evaluate(()=>autoBaks().some(x=>x.kind==='safety'&&/before update/.test(x.why)&&x.n>0)));
+      await p.reload();await ready()}
+  }
+  await p.click('button:has-text("Resume")');
+  const was=JSON.parse(store.mcatqb_quiz).Q;
+  chk('unfinished session resumes',await p.evaluate(w=>ui.quiz&&ui.quiz.i===w.i&&ui.quiz.ids.join()===w.ids.join(),was));
+  await b.close();
+}
+// Progress is filed by question id, so an id may never disappear or be used twice.
+const b=await chromium.launch(),p=await b.newPage();await p.goto(url);await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
+const ids=await p.evaluate(()=>SAMPLE.map(q=>q.id)),have=new Set(ids);
+const gone=fs.readFileSync(path.join(fx,'question-ids.txt'),'utf8').split('\n').filter(i=>i&&!have.has(i));
+if(gone.length)fail.push('question ids removed: '+gone.slice(0,5));if(have.size!==ids.length)fail.push('duplicate question id');
+await b.close();console.log(JSON.stringify({fail,errs}));process.exit(fail.length||errs.length?1:0)})();

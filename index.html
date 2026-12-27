@@ -1346,6 +1346,7 @@ const pickSets=(pool,n,rank)=>{const u={};for(const q of pool)(u[q.passage||q.id
   for(const g of sets){if(out.length+g.length<=n)out.push(...g);if(out.length>=n)break}
   return out.length?out:shuffle(pool).slice(0,n)};
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
+const VERSION='1.2.0'; // keep in step with app/package.json
 const HIST_MAX=15000; // newest reviews kept, about 45 bytes each, so storage stays small
 const tsDay=t=>{const d=new Date(t);return Math.floor((t-d.getTimezoneOffset()*6e4-((S.opt&&S.opt.roll)||0)*36e5)/864e5)};
 const blank=()=>({v:2,epoch:0,ts:0,answers:{},flags:{},notes:{},custom:[],exam:'',log:{},exams:[],hist:[],time:{},cars:[],focus:[],susp:{},bury:{},tags:{},opt:{}});
@@ -1453,7 +1454,7 @@ const typing=()=>/INPUT|TEXTAREA/.test(document.activeElement?.tagName);
    4. in the Mac app, files written by the main process.
    Two copies that have both changed are merged, never overwritten. ---------- */
 const QKEY='mcatqb_quiz',FKEY='mcatqb_full',BAK='mcatqb_bak',SYNC='mcatqb_synced';
-let loaded=false; // nothing is written until the stored progress has been read, or a quick close could overwrite it with a blank state
+let mirrorTs=null,lastSnap,loaded=false; // nothing is written until the stored progress has been read, or a quick close could overwrite it with a blank state
 let qStr=null,fStr=null,pT,mT,pendingQ=null,pendingF=null,lastBak=0,lastSave=0,sig='',syncedTs=0,baks=[],pushing=false,again=false,cloud=null,cloudMeta=null;
 // What counts as the user's work; used so an empty or older copy never replaces a fuller one.
 const count=s=>s?Object.keys(s.answers||{}).length+(s.custom||[]).length+(s.hist||[]).length+Object.keys(s.notes||{}).length+Object.keys(s.flags||{}).length+(s.exams||[]).length:0;
@@ -1514,13 +1515,22 @@ function writeLocal(j){
   catch{ // storage full: drop the extra copies (other copies exist) and try once more
     try{localStorage.removeItem(BAK);localStorage.removeItem('mcatqb_corrupt');localStorage.removeItem('mcatqb_safety');localStorage.setItem('mcatqb',j);lsOk=true;lastSave=Date.now()}catch{lsOk=false}}
 }
+// Past the storage limit, windows no longer hear about each other's changes, so merge the other one's before writing.
+function mirror(j){
+  let merged_=false;
+  return idbRun('readwrite',s=>{
+    const put=()=>{try{s.put(S.ts,'latestTs');s.put(j,'latest');mirrorTs=S.ts}catch{s.transaction.abort()}}; // a throw inside a callback would escape the promise
+    if(lsOk)return put();
+    const g=s.get('latestTs');g.onsuccess=()=>{if(g.result==null||g.result===mirrorTs)return put();
+      const o=s.get('latest');o.onsuccess=()=>{try{const n=load(JSON.parse(o.result));S=merge(S,n);S.ts=Math.max(Date.now(),(n.ts||0)+1,(S.ts||0)+1);sig=sigOf();j=JSON.stringify(S);merged_=true}catch{}put()}};
+  }).then(()=>{mirrorOk=true;if(merged_)swapped()},()=>{mirrorOk=false}).then(paintSync);
+}
 function save(now){
   if(!loaded)return;
   const g=sigOf();if(g!==sig){sig=g;S.ts=Math.max(Date.now(),(S.ts||0)+1)} // only real changes move the clock, so an idle window can never look newer
   const j=JSON.stringify(S);writeLocal(j);
   // The mirror is the only copy once the ~5 MB browser store is full, so it cannot wait then: a reload would lose the change.
-  clearTimeout(mT);const mirror=()=>idbRun('readwrite',s=>s.put(j,'latest')).then(()=>{mirrorOk=true},()=>{mirrorOk=false}).then(paintSync);
-  if(now||!lsOk)mirror();else mT=setTimeout(mirror,500);
+  clearTimeout(mT);if(now||!lsOk)mirror(j);else mT=setTimeout(mirror,500,j);
   if(window.mcatApp){clearTimeout(pT);pT=setTimeout(pushMain,800)}
   if(cloud){clearTimeout(dbT);if(now)push();else dbT=setTimeout(push,3000)}
   paintSync();
@@ -1582,7 +1592,9 @@ function snapQuiz(){
   try{const Q=ui.quiz;
     if(Q&&Q.i<Q.ids.length){pendingQ=null;qStr=JSON.stringify({v:1,left:Q.deadline?Math.max(0,Q.deadline-Date.now()):0,Q})}else if(!pendingQ)qStr=null;
     if(ui.full)fStr=JSON.stringify(ui.full);else if(!pendingF)fStr=null;
-    for(const[k,v]of[[QKEY,qStr],[FKEY,fStr]])v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch{}
+    const at=Date.now(),now=qStr+'|'+fStr;if(now!==lastSnap){lastSnap=now;idbSet('session',{q:qStr,f:fStr,at})}
+    for(const[k,v]of[[QKEY,qStr],[FKEY,fStr]])v?localStorage.setItem(k,v):localStorage.removeItem(k);
+    localStorage.setItem('mcatqb_sat',at)}catch{} // only reached if the snapshot fit
   if(window.mcatApp){clearTimeout(pT);pT=setTimeout(pushMain,800)}
 }
 // The Mac app keeps its own copy, written by the main process, because the browser engine writes to disk lazily.
@@ -1646,11 +1658,18 @@ async function init(){
   let best=newest(found.filter(c=>!c.hurt))||newest(found);
   for(const c of found)if(c.hurt&&best&&c.s!==best&&(c.s.epoch||0)===(best.epoch||0))best=merge(best,{...c.s,ts:0});
   if(best){S=best;sig=sigOf()}
+  mirrorTs=await Promise.race([idbGet('latestTs'),timeout(3000)]).catch(()=>null)??null;
   if(best&&(!local||best!==local.s)){writeLocal(JSON.stringify(S));if(file&&!newer(best,file.s))try{for(const[k,v]of[[QKEY,m.q],[FKEY,m.f]])v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch{}}
   if(ui.damaged)ui.msg=best&&count(best)?'Some saved data was damaged. Your progress was recovered from a second copy, and the damaged data was kept (Bank tab).':'Your saved progress could not be read. A copy of the damaged data was kept. Restore an automatic backup in the Bank tab.';
   if(!sig)sig=sigOf();
+  if(localStorage.getItem('mcatqb_version')!==VERSION){
+    if(count(S))keep('safety','before update to '+VERSION);
+    try{localStorage.setItem('mcatqb_version',VERSION)}catch{}
+  }
   dailyBackup();
   qStr=localStorage.getItem(QKEY);fStr=localStorage.getItem(FKEY);
+  const sn=await Promise.race([idbGet('session'),timeout(3000)]).catch(()=>null);
+  if(sn&&sn.at>(Number(localStorage.getItem('mcatqb_sat'))||0)){qStr=sn.q;fStr=sn.f} // newer than the copy that fit
   try{const q=JSON.parse(qStr||'null');
     // A deleted question would shift every later position, so a session with a missing question is dropped.
     if(q&&q.v===1&&q.Q&&Array.isArray(q.Q.ids)&&q.Q.ids.length&&q.Q.ids.every(byId)&&Number.isInteger(q.Q.i)&&q.Q.i>=0&&q.Q.i<q.Q.ids.length&&Array.isArray(q.Q.res))pendingQ=q}catch{}
@@ -1747,7 +1766,7 @@ const requeue=(Q,id)=>{Q.re[id]=(Q.re[id]||0)+1;Q.ids.splice(Math.min(Q.i+5,Q.id
 function submit(){
   const Q=ui.quiz,q=byId(Q.ids[Q.i]);if(Q.picked==null||Q.done||(!Q.timed&&!Q.conf))return;
   const ok=Q.picked===q.answer,first=Q.re[q.id]==null;Q.ms=Date.now()-Q.t0;
-  Q.undo={h:S.hist.length,a:JSON.stringify(S.answers[q.id]??null),l:JSON.stringify(S.log[day()]??null),ids:[...Q.ids],re:{...Q.re},g:first&&!Q.cram,s:!!S.susp[q.id],tg:[...tagsOf(q.id)]}; // undo a mis-click
+  Q.undo={id:q.id,a:JSON.stringify(S.answers[q.id]??null),l:JSON.stringify(S.log[day()]??null),re:{...Q.re},g:first&&!Q.cram,s:!!S.susp[q.id],tg:[...tagsOf(q.id)]}; // undo a mis-click
   if(first){if(!Q.cram)grade(q,ok,Q.ms,Q.conf)} // cram mode practises without touching the schedule
   else{const a=ans(q.id);if(a){a.relearned=(a.relearned||0)+1;save()}} // a relearning attempt leaves the schedule alone
   if(Q.relearn){const a=ans(q.id);if(a){if(ok)delete a.rl;else a.rl=Date.now()+10*6e4;save()}}
@@ -1758,11 +1777,11 @@ function submit(){
 }
 // Back is read-only: answered questions are shown again with their result and are never re-graded.
 function undo(){
-  const Q=ui.quiz,U=Q.undo,id=Q.ids[Q.i];if(!U||!Q.done)return;
+  const Q=ui.quiz,U=Q.undo,id=Q.ids[Q.i];if(!U||U.id!==id||!Q.done)return;
   const a=JSON.parse(U.a),l=JSON.parse(U.l);a?S.answers[id]=a:delete S.answers[id];l?S.log[day()]=l:delete S.log[day()];
   if(U.g&&S.hist.at(-1)?.[1]===id)S.hist.pop();
   U.s?S.susp[id]=true:delete S.susp[id];U.tg.length?S.tags[id]=U.tg:delete S.tags[id];
-  Q.ids=U.ids;Q.re=U.re;Q.res.pop();Q.done=false;Q.undo=null;Q.t0=Date.now();save();render();
+  if(Q.res.pop()?.rq){const k=Q.ids.indexOf(id,Q.i+1);if(k>0)Q.ids.splice(k,1)}Q.re=U.re;Q.done=false;Q.undo=null;Q.t0=Date.now();save();render();
 }
 // Endless study: more questions are queued just before the end is reached. Missed ones come first, then unseen, then due.
 // Once everything in scope has been asked, a new round starts.
@@ -1771,16 +1790,18 @@ function moreEndless(Q){
   let pool=all.filter(q=>!Q.seen[q.id]);
   if(!pool.length){Q.round++;Q.seen={};for(const id of Q.ids.slice(-10))Q.seen[id]=1;pool=all.filter(q=>!Q.seen[q.id]);if(!pool.length)pool=all} // not the last ten again
   const add=groupPassages(pickSets(pool,20,g=>Math.min(...g.map(subjRank))).map(q=>q.id));
-  for(const id of add)Q.seen[id]=1;Q.ids.push(...add);
+  for(const id of add){Q.seen[id]=1;delete Q.re[id]}Q.ids.push(...add);
 }
 function startEndless(scope){
-  const E={endless:scope,seen:{},round:1,ids:[]};moreEndless(E);
+  const E={endless:scope,seen:{},round:1,ids:[],re:{}};moreEndless(E);
+  if(!E.ids.length){ui.msg='No questions there right now. Suspended and buried ones are left out.';return render()}
   startQuiz(E.ids,'Endless: '+(scope==='all'?'all subjects':SUBJ[scope]),false,{endless:scope,seen:E.seen,round:1});
 }
 const quizPlace=Q=>Q.title+' · '+(Q.endless?'question '+(Q.i+1)+(Q.round>1?' · round '+Q.round:'')+' · '+Q.res.filter(x=>x.ok).length+' right of '+Q.res.length:(Q.i+1)+' of '+Q.ids.length);
 // An endless session has no last question, so it gets a Finish button that shows the score.
 const endButton=Q=>h('button',{onclick:()=>{if(Q.endless&&Q.res.length)Q.i=Q.ids.length;else ui.quiz=null;render();window.scrollTo(0,0)}},Q.endless?'Finish':'End session');
-function go(d){const Q=ui.quiz;ui.edit=null;if(Q.endless&&d>0&&Q.i+d>=Q.ids.length-1)moreEndless(Q);Q.i+=d;const r=Q.res[Q.i];Q.picked=r?r.picked:null;Q.conf=r?r.conf:null;Q.done=!!r;Q.ms=r?r.ms:0;Q.t0=Date.now();render();window.scrollTo(0,0)}
+function go(d){const Q=ui.quiz;ui.edit=null;if(d>0&&!Q.sim)Q.ids=Q.ids.filter((id,k)=>k<=Q.i||!(Q.re[id]&&(S.susp[id]||buried(id)))); // a suspended miss does not come back
+  if(Q.endless&&d>0&&Q.i+d>=Q.ids.length-1)moreEndless(Q);Q.i+=d;const r=Q.res[Q.i];Q.picked=r?r.picked:null;Q.conf=r?r.conf:null;Q.done=!!r;Q.ms=r?r.ms:0;Q.t0=Date.now();render();window.scrollTo(0,0)}
 const next=()=>go(1);
 /* ---------- section simulation: exam-style, answers graded only at the end ---------- */
 const SIM={CP:[59,95],BB:[59,95],PS:[59,95],CARS:[53,90]}; // questions, minutes (real exam length; scaled down when the bank is smaller)
@@ -1840,6 +1861,7 @@ function simView(){
 function del(id){
   const Q=ui.quiz;keep('safety','before deleting a question');S.custom=S.custom.filter(c=>c.id!==id);for(const m of[S.answers,S.flags,S.notes,S.susp,S.bury,S.tags])delete m[id];Q.orders={};Q.struck={};
   for(let j=Q.ids.length-1;j>=0;j--)if(Q.ids[j]===id){Q.ids.splice(j,1);if(j<Q.res.length)Q.res.splice(j,1);if(j<Q.i)Q.i--} // also drops relearning repeats
+  if(Q.endless&&Q.i>=Q.ids.length-1)moreEndless(Q);
   save();go(0);
 }
 // One place recomputes the interval from the saved base, so rating and reason checks never compound.
@@ -1889,7 +1911,7 @@ function nav(){
   const tabs=[['today','Today'],['subjects','Subjects'],['practice','Practice'],['saved','Saved ('+Object.keys(S.flags).length+')'],['plan','Plan'],['stats','Stats'],['browse','Browse'],['exams','Exams'],['bank','Bank']];
   return h('div',{class:'tabs',role:'tablist'},tabs.map(([k,l])=>h('button',{role:'tab','aria-selected':ui.tab===k,onclick:()=>{ui.tab=k;ui.msg='';render()}},l)));
 }
-function footer(){return h('footer',{},h('p',{id:'sync'},syncText()),h('p',{},'Sample questions are original practice items. This app is not affiliated with the AAMC or UWorld.'))}
+function footer(){return h('footer',{},h('p',{id:'sync'},syncText()),h('p',{},'Version '+VERSION+'. Sample questions are original practice items. This app is not affiliated with the AAMC or UWorld.'))}
 const tile=(n,l)=>h('div',{class:'tile'},h('b',{},n),h('span',{},l));
 const mins=sec=>sec>=3600?Math.floor(sec/3600)+'h '+String(Math.round(sec%3600/60)).padStart(2,'0')+'m':Math.round(sec/60)+'m';
 // Bars for a list of values. Long ranges are bucketed so the chart never shows more than about 60 bars.
@@ -2251,6 +2273,7 @@ function subjectsView(){
   return h('div',{class:'subjects'},
     h('p',{class:'muted'},'Each set starts with what you missed, then questions you have not seen. Endless keeps going until you press Finish.'),
     h('button',{class:'primary all',onclick:()=>startEndless('all')},'Endless: all subjects'),
+    ui.msg&&h('p',{class:'msg',role:'status'},ui.msg),
     Object.entries(SUBJ).map(([k,label])=>{
       const whole=every.filter(q=>subjOf(q)===k),list=all.filter(q=>subjOf(q)===k);if(!whole.length)return null;
       const p=progress(whole),now=progress(list),open=ui.subj===k,go=(set,title)=>startQuiz(shuffle(set).map(q=>q.id),title);
@@ -2484,7 +2507,7 @@ function importText(t,pack){
   if(v&&!Array.isArray(v)&&v.answers&&typeof v.answers==='object')return restore(v);
   const arr=Array.isArray(v)?v:v&&v.questions;
   if(!Array.isArray(arr))return 'Expected a JSON array of questions or a backup.';
-  const same=q=>JSON.stringify([q.q,q.passage,q.choices,q.back,q.stem,q.exam]),have=new Set(bank().map(same));let add=0,dup=0,bad=[];
+  const same=q=>JSON.stringify([q.q,q.passage||'',q.choices,q.back,q.stem,q.exam]),have=new Set(bank().map(same));let add=0,dup=0,bad=[];
   arr.forEach((r,i)=>{if(pack&&r&&typeof r==='object'&&!r.pack)r={...r,pack};
     const q=r&&(typeof r.front==='string'||r.ext===true)?cleanCard(r):clean(r);
     if(!q){bad.push('item '+(i+1)+': '+badWhy(r));return}
@@ -2494,7 +2517,7 @@ function importText(t,pack){
 const CSV_TEMPLATE='section,topic,category,passage,question,A,B,C,D,answer,explanation\nBB,Enzyme kinetics,1A,,Which change raises Km without changing Vmax?,Competitive inhibitor,Noncompetitive inhibitor,Higher temperature,More enzyme,A,A competitive inhibitor raises apparent Km only.\n';
 function importFile(f,name){
   return new Promise(res=>{
-    if(f.size>20e6)return res(f.name+': over 20 MB, split it into smaller files.');
+    if(f.size>2e8)return res(f.name+': over 200 MB, which is too large to read.');
     const r=new FileReader();
     r.onerror=()=>res(f.name+': could not read that file.');
     r.onload=()=>res(f.name+': '+importText(String(r.result),(name||f.name.replace(/\.[^.]*$/,'')).trim().slice(0,60)));
@@ -2570,7 +2593,7 @@ function quizView(){
       h('label',{class:'muted',for:'note'},'Your note'),
       h('textarea',{id:'note',rows:2,oninput:e=>{S.notes[q.id]=e.target.value;save()}},S.notes[q.id]||''),
       h('div',{class:'row'},h('button',{onclick:()=>toggleFlag(q.id)},S.flags[q.id]?'Saved for later ✓':'Save for later'),
-        Q.undo&&Q.res.length===Q.i+1&&h('button',{onclick:undo},'Undo answer'),
+        Q.undo?.id===q.id&&Q.res.length===Q.i+1&&h('button',{onclick:undo},'Undo answer'),
         nd<365&&h('button',{onclick:()=>{ans(q.id).due=day()+365;save();render()}},'Stop reviewing'),
         h('button',{onclick:()=>{S.susp[q.id]?unsuspend(q.id):(S.susp[q.id]=true);save();render()}},S.susp[q.id]?'Unsuspend':'Suspend'),
         !S.susp[q.id]&&h('button',{onclick:()=>{buried(q.id)?delete S.bury[q.id]:(S.bury[q.id]=day()+1);save();render()}},buried(q.id)?'Unbury':'Bury until tomorrow'),

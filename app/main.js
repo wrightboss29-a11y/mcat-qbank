@@ -17,9 +17,9 @@ function writeBackup(json){
     put(f,json);prune(/^mcatqb-\d{4}-\d\d-\d\d\.json$/,30);prune(/-earlier\.json$/,30);return true}catch{return false}
 }
 function writeSafety(json){try{if(!size(parse(json)))return false;put(path.join(bdir(),'safety-'+Date.now()+'.json'),json);prune(/^safety-\d+\.json$/,20);return true}catch{return false}}
-const fromPage=(e,j)=>fromApp(e)&&typeof j==='string'&&j.length<5e7;
+const fromPage=(e,j)=>fromApp(e)&&typeof j==='string'&&j.length<2e8;
 ipcMain.handle('snapshot',(e,j)=>fromPage(e,j)?writeSafety(j):false);
-ipcMain.handle('backup',(e,j)=>fromApp(e)&&typeof j==='string'&&j.length<5e7?writeBackup(j):false);
+ipcMain.handle('backup',(e,j)=>fromApp(e)&&typeof j==='string'&&j.length<2e8?writeBackup(j):false);
 // Second copy of the progress, written by this process so a force-quit or crash cannot lose the last seconds (the page's own storage is flushed lazily).
 const progFile=()=>path.join(app.getPath('userData'),'progress.json');
 ipcMain.handle('persist',(e,o)=>{if(!o||!fromPage(e,o.s))return false;
@@ -65,7 +65,7 @@ const fileMenu={label:'File',submenu:[
     const r=await dialog.showSaveDialog(win,{defaultPath:'mcat-qbank-backup-'+new Date().toISOString().slice(0,10)+'.json',filters:[{name:'Backup',extensions:['json']}]});
     if(!r.canceled&&r.filePath)fs.writeFileSync(r.filePath,j)}},
   {label:'Import backup…',click:async()=>{if(!win)return;const r=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'Backup',extensions:['json','txt']}]});
-    if(r.canceled||!r.filePaths[0])return;const st=fs.statSync(r.filePaths[0]);if(st.size>5e7){dialog.showErrorBox('Import','That file is too large to be a backup.');return}
+    if(r.canceled||!r.filePaths[0])return;const st=fs.statSync(r.filePaths[0]);if(st.size>2e8){dialog.showErrorBox('Import','That file is too large to be a backup.');return}
     const ok=await dialog.showMessageBox(win,{type:'warning',buttons:['Replace my progress','Cancel'],defaultId:1,cancelId:1,message:'Replace your current progress with this backup?',detail:'Your current progress is saved first as mcatqb-before-import.json in the backup folder.'});
     if(ok.response!==0)return;const cur=await flushNow();if(cur)try{fs.mkdirSync(bdir(),{recursive:true});fs.writeFileSync(path.join(bdir(),'mcatqb-before-import.json'),cur)}catch{}
     win.webContents.send('import-backup',fs.readFileSync(r.filePaths[0],'utf8'))}},

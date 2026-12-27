@@ -41,3 +41,8 @@ When merging two devices that both changed, something deleted on one (a flag, a 
 Questions are written from general subject knowledge organised by the public AAMC *What's on the MCAT Exam* outline.
 OpenStax textbooks (CC BY-NC-SA 4.0) and Khan Academy (CC BY-NC-SA) are good free references for checking facts; nothing is copied from them.
 Keep this project non-commercial and do not add copyrighted question text.
+
+## Getting new features
+Open a Claude Code session on this repository and say what you want. When it is done, download the new Mac zip and drag the app over the old one in Applications.
+
+Your history stays: it is stored outside the app, the app copies it before a new version first runs, and the tests open saves from older versions before anything ships. For your own peace of mind, File → Export backup before updating.
