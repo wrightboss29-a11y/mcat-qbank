@@ -1,7 +1,7 @@
 // Your data must survive every new version. These are real saves made by older releases (tests/fixtures).
 // When a release changes what is saved, add a save from the release before it.
 const {chromium}=require('playwright'),path=require('path'),fs=require('fs');
-const fx=path.join(__dirname,'fixtures'),url='file://'+path.join(__dirname,'..','index.html');
+const fx=path.join(__dirname,'fixtures'),url=require('./lib/serve');
 (async()=>{const fail=[],errs=[];
 for(const f of fs.readdirSync(fx).filter(f=>/^save-.*\.json$/.test(f))){
   const store=JSON.parse(fs.readFileSync(path.join(fx,f))),old=JSON.parse(store.mcatqb);
@@ -17,7 +17,8 @@ for(const f of fs.readdirSync(fx).filter(f=>/^save-.*\.json$/.test(f))){
     chk(when+' every answered question still exists',await p.evaluate(()=>Object.keys(S.answers).every(id=>byId(id))));
     if(when==='first open'){
       chk('safety copy before the update',await p.evaluate(()=>autoBaks().some(x=>x.kind==='safety'&&/before update/.test(x.why)&&x.n>0)));
-      await p.reload();await ready()}
+      chk('says what came across: '+await p.evaluate(()=>ui.msg),await p.evaluate(()=>{const t=document.querySelector('#app').innerText;return t.includes('Everything came across: '+Object.keys(S.answers).length+' studied question')&&t.includes(S.custom.length+' questions of your own')}));
+      await p.waitForTimeout(300);await p.reload();await ready();{const m=await p.evaluate(()=>ui.msg);chk('and only once: '+m,!m)}}
   }
   await p.click('button:has-text("Resume")');
   const was=JSON.parse(store.mcatqb_quiz).Q;

@@ -1,7 +1,7 @@
 // Years of use and imported banks: every question has a subject, imports keep it, and nothing is dropped, slow or lost.
 const {chromium}=require('playwright'),path=require('path');
 (async()=>{const b=await chromium.launch(),p=await (await b.newContext()).newPage(),errs=[],fail=[];p.on('pageerror',e=>errs.push(String(e)));const chk=(n,c)=>{if(!c)fail.push(n)};
-const url='file://'+path.join(__dirname,'..','index.html'),ev=(f,a)=>p.evaluate(f,a),ready=()=>p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded,null,{timeout:60000});
+const url=require('./lib/serve'),ev=(f,a)=>p.evaluate(f,a),ready=()=>p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded,null,{timeout:60000});
 await p.goto(url);await ready();
 chk('every built-in question has a subject',await ev(()=>SAMPLE.every(q=>SUBJ[q.subj])));
 chk('audit moves',await ev(()=>['r4c16 GC Gases','r6genchem403 BC Protein techniques','r4p44 SOC Social interaction'].every(s=>{const[i,k,...t]=s.split(' ');return subjOf(byId(i))===k&&byId(i).topic===t.join(' ')})));

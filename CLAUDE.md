@@ -22,10 +22,12 @@ Saved progress exists only on the user's device, so a change that loses it canno
 - Science questions: one right answer, per-choice reasons, no "choice B" or "previous question" (order is shuffled).
 - Keep the right answer from being the longest choice, or it can be guessed by length (`tests/answer_length.js` checks). New psych or soc questions only if asked.
 
+- Pictures: real ones from Wikimedia Commons only, never drawn or generated. `PICS` holds each with author, licence and source; `PIC_OF` maps question ids to the concept picture, then a wider one (`tests/pictures.js` checks).
+
 ## Adding features without losing anyone's history
 Wright keeps using the app while it changes, so every release must open the data the last one saved.
 - Only add to what is saved. Do not rename, remove or change the meaning of a field, because old saves still use it.
 - Do not delete or reuse a question id, because history is filed under it. Add new ids to `tests/fixtures/question-ids.txt`.
 - If a release changes what is saved, first add a save made by the previous release to `tests/fixtures/`. `tests/upgrade.js` opens them all.
 - For a release, bump `VERSION` in `index.html` and `version` in `app/package.json` together (`tests/identity.js` checks). The app copies the data before a new version first touches it.
-- Give each new feature its own test in `tests/`.
+- Give each new feature its own test in `tests/`. A test that reloads the page opens it with `require('./lib/serve')`, not `file://`.

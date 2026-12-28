@@ -1,7 +1,7 @@
 // Endless study never runs out, stays in its subject, starts a new round after everything, survives a reload and ends with a score.
 const {chromium}=require('playwright'),path=require('path');
 (async()=>{const b=await chromium.launch(),p=await b.newPage(),errs=[],fail=[];p.on('pageerror',e=>errs.push(String(e)));const chk=(n,c)=>{if(!c)fail.push(n)};
-const url='file://'+path.join(__dirname,'..','index.html'),ev=(f,a)=>p.evaluate(f,a),ready=()=>p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
+const url=require('./lib/serve'),ev=(f,a)=>p.evaluate(f,a),ready=()=>p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
 await p.goto(url);await ready();
 // answers n questions correctly, moving on each time
 const play=n=>ev(n=>{for(let i=0;i<n;i++){const Q=ui.quiz,q=byId(Q.ids[Q.i]);if(q.card){Q.picked=1;cardAnswer('g')}else{Q.picked=q.answer;Q.conf='s';submit()}next()}},n);

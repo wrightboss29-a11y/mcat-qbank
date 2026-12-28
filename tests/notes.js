@@ -30,8 +30,8 @@ chk('back then next keeps results lined up',await ev(()=>{S.susp={};ui.quiz=null
   go1(true);next();go1(false);const missed=Q.ids[1],len=Q.ids.length;suspendHere();go(-1);go(1);return Q.ids[1]===missed&&Q.ids.length===len-1&&Q.res[1].id===missed&&Q.done}));
 await ev(()=>{S.susp={};ui.quiz=null;startQuiz([SAMPLE[33].id],'x');ui.quiz.picked=0;ui.quiz.conf='s';render()});await p.focus('.notefold summary');await p.keyboard.press('Enter');
 chk('Enter on the note heading opens it and does not submit',await ev(()=>!ui.quiz.done&&document.querySelector('.notefold').open));
-chk('reset keeps notes and exam scores',await ev(()=>{ui.quiz=null;S.notes={[SAMPLE[0].id]:'keep me'};S.exams=[{id:'e',name:'n',date:iso(),s:{},total:500}];S.perDay=33;ui.confirmReset=true;ui.tab='bank';render();
-  [...document.querySelectorAll('button')].find(x=>x.textContent.startsWith('Click again to erase')).click();return S.notes[SAMPLE[0].id]==='keep me'&&S.exams.length===1&&S.perDay===33&&!Object.keys(S.answers).length}));
+chk('reset keeps notes and exam scores',await ev(async()=>{ui.quiz=null;S.notes={[SAMPLE[0].id]:'keep me'};S.exams=[{id:'e',name:'n',date:iso(),s:{},total:500}];S.perDay=33;ui.tab='bank';render();ui.confirmReset=true;render();
+  [...document.querySelectorAll('button')].find(x=>x.textContent.startsWith('Click again to erase')).click();await new Promise(r=>setTimeout(r,100));return S.notes[SAMPLE[0].id]==='keep me'&&S.exams.length===1&&S.perDay===33&&!Object.keys(S.answers).length}));
 chk('the saved text is the whole state',await ev(()=>{S.time={[day()]:5};grade(SAMPLE[40],true,900,'s');return JSON.stringify(load(JSON.parse(localStorage.getItem('mcatqb'))))===JSON.stringify(load(JSON.parse(JSON.stringify(S))))}));
 for(const w of [320,380,1280]){await p.setViewportSize({width:w,height:800});const o=await ev(()=>{render();return document.documentElement.scrollWidth-innerWidth});if(o>1)fail.push('overflow '+w+' '+o)}
 console.log(JSON.stringify({fail,errs}));await b.close();process.exit(fail.length||errs.length?1:0)})();

@@ -17,6 +17,7 @@ const info=await w.evaluate(()=>mcatApp.folder('choose'));
 const copies=fs.readdirSync(out).filter(f=>/^mcat-qbank-auto-[A-Za-z0-9-]+-\d{4}-\d\d-\d\d\.json$/.test(f));
 chk('folder remembered',info&&info.folder===out&&!info.error);
 chk('copy written',copies.length===1&&Object.keys(JSON.parse(fs.readFileSync(path.join(out,copies[0]),'utf8')).answers).length===3);
+chk('each Mac has its own file name',/^mcat-qbank-auto-[a-z0-9]{8}-/.test(copies[0]));
 chk('other files untouched',fs.readFileSync(path.join(out,'my-notes.txt'),'utf8')==='keep');
 chk('stop copying',(await w.evaluate(()=>mcatApp.folder('stop'))).folder===null&&fs.existsSync(path.join(out,copies[0])));
 // a wrong file chosen in File > Import backup leaves the session in progress alone

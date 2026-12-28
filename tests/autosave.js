@@ -1,5 +1,5 @@
 const {chromium}=require('playwright');
-const URL='file://'+require('path').join(__dirname,'..','index.html');
+const URL=require('./lib/serve');
 (async()=>{const b=await chromium.launch();const ctx=await b.newContext({viewport:{width:900,height:900}});const p=await ctx.newPage();const errs=[];p.on('pageerror',e=>errs.push(String(e)));
 await p.goto(URL);await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
 const R={};
@@ -16,7 +16,7 @@ await p.evaluate(()=>{ui.quiz=null;render()});
 R.cleared=await p.evaluate(()=>localStorage.getItem('mcatqb_quiz'));
 // 2. discard removes it
 await p.evaluate(()=>{startQuiz(bank().filter(q=>!q.card).slice(0,4).map(q=>q.id),'Practice')});await p.reload();await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
-await p.click('button:has-text("Discard")');R.discard=await p.evaluate(()=>[!!ui.quiz,localStorage.getItem('mcatqb_quiz'),document.body.innerText.includes('unfinished')]);
+await p.click('button:has-text("Discard")');await p.click('button:has-text("Click again to discard")');R.discard=await p.evaluate(()=>[!!ui.quiz,localStorage.getItem('mcatqb_quiz'),document.body.innerText.includes('unfinished')]);
 // 3. a timed simulation pauses while the app is closed
 await p.click('role=tab[name^="Practice"]');await p.click('button:has-text("Psych/Soc (")');
 await p.evaluate(()=>{ui.quiz.deadline=Date.now()+600000;ui.quiz.picks[ui.quiz.ids[0]]=1;render()});
@@ -49,7 +49,7 @@ await p.evaluate(()=>{ui.quiz=null;ui.full=null;render();localStorage.setItem('m
 await p.reload();await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);R.missing=await p.evaluate(()=>[pendingQ===null,document.body.innerText.includes('unfinished')]);
 await p.evaluate(()=>{startQuiz(bank().filter(q=>!q.card).slice(0,3).map(q=>q.id),'Practice');ui.quiz=null;render()});await p.reload();await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
 await p.evaluate(()=>{startQuiz(bank().filter(q=>!q.card).slice(0,3).map(q=>q.id),'Practice')});await p.reload();await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
-R.stale=await p.evaluate(()=>[pendingQ&&pendingQ.Q.ids.length]);await p.evaluate(()=>{pendingQ=null;localStorage.removeItem('mcatqb_quiz')});
+R.stale=await p.evaluate(()=>[pendingQ&&pendingQ.Q.ids.length]);await p.evaluate(()=>dropQ());
 // 9. corrupt storage is kept aside, the app still loads, and the message is shown
 const p2=await ctx.newPage();p2.on('pageerror',e=>errs.push(String(e)));
 await p2.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.setItem('mcatqb','{"answers":{bad')}});

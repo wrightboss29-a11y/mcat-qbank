@@ -1,7 +1,7 @@
 // Settings (report, check and repair, restore), the 1-5 rating, and same-day scheduling.
 const {chromium}=require('playwright'),path=require('path');
 (async()=>{const b=await chromium.launch(),p=await b.newPage(),errs=[],fail=[];p.on('pageerror',e=>{if(!/planted/.test(e.message))errs.push(String(e))});const chk=(n,c)=>{if(!c)fail.push(n)};
-const url='file://'+path.join(__dirname,'..','index.html'),ev=f=>p.evaluate(f),ready=()=>p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
+const url=require('./lib/serve'),ev=f=>p.evaluate(f),ready=()=>p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
 await p.goto(url);await ready();
 await ev(()=>{S.notes[SAMPLE[0].id]='private words';grade(SAMPLE[0],true,1000,'s');setTimeout(()=>{throw new Error('planted failure')},0)});await p.waitForTimeout(100);
 await p.click('role=tab[name="Settings"]');
@@ -9,7 +9,7 @@ chk('report has version and errors but no notes',await ev(()=>{const r=problemRe
 await ev(()=>{S.answers[SAMPLE[0].id].ease=9;S.custom.push({id:'d',q:'x',choices:['a','b'],answer:0},{id:'d',q:'x',choices:['a','b'],answer:0})});
 await p.click('text=Check and repair my data');
 chk('repair fixes and keeps notes',await ev(()=>S.answers[SAMPLE[0].id].ease===3&&S.custom.length===1&&S.notes[SAMPLE[0].id]==='private words'&&/duplicated/.test(ui.msg)));
-chk('data-and-report file restores',await ev(()=>{const j=JSON.stringify({report:'r',data:S});delete S.notes[SAMPLE[0].id];return importText(j)==='Backup restored.'&&S.notes[SAMPLE[0].id]==='private words'}));
+chk('data-and-report file restores',await ev(()=>{const j=JSON.stringify({report:'r',data:S});delete S.notes[SAMPLE[0].id];return importText(j).startsWith('Backup restored: ')&&S.notes[SAMPLE[0].id]==='private words'}));
 // 1-5
 await ev(()=>{S.answers={};ui.quiz=null;startQuiz([SAMPLE[1].id,SAMPLE[2].id],'T')});
 const pos=await ev(()=>order(ui.quiz,SAMPLE[1]).indexOf(SAMPLE[1].answer));
@@ -36,7 +36,7 @@ await ev(()=>{ui.quiz=null;S.log={};S.opt={};const q=SAMPLE[40];importText(JSON.
   startQuiz([S.custom.at(-1).id],'F');ui.quiz.picked=1;cardAnswer(4);ui.quiz=null;render()});
 chk('cram and flashcards are counted',await ev(()=>doneToday()===2&&S.log[day()].fc===1&&document.querySelector('[data-done]').textContent==='2 done today'));
 chk('day ends at 3 am',await ev(()=>{const t=(d,h,m)=>tsDay(new Date(2026,11,d,h,m).getTime());return rollHour()===3&&t(28,2,59)===t(27,23,0)&&t(28,3,0)===t(27,23,0)+1}));
-chk('day table',await ev(()=>{ui.tab='stats';render();const r=document.querySelectorAll('[data-days] tr');return r.length===15&&r[1].children[1].textContent==='2'&&r[1].children[2].textContent==='1'}));
+chk('day table',await ev(()=>{ui.tab='stats';ui.sv='habits';render();const r=document.querySelectorAll('[data-days] tr');return r.length===15&&r[1].children[1].textContent==='2'&&r[1].children[2].textContent==='1'}));
 chk('cram answers show in every stat',await ev(()=>{ui.quiz=null;S.log={};S.answers={};const q=SAMPLE[41];startQuiz([q.id],'Cram',false,{cram:true});ui.quiz.picked=q.answer;ui.quiz.conf='s';submit();ui.quiz=null;ui.tab='stats';ui.sr='30';render();
-  const t=[...document.querySelectorAll('.tiles > *')].map(e=>e.innerText.replace(/\s+/g,' ').toLowerCase());return t.some(x=>x.includes('1')&&x.includes('answers'))&&t.some(x=>x.startsWith('1 ')&&x.includes('longest'))}));
+  const T=()=>[...document.querySelectorAll('.tiles > *')].map(e=>e.innerText.replace(/\s+/g,' ').toLowerCase()),t=[...(ui.sv='overview',render(),T()),...(ui.sv='habits',render(),T())];return t.some(x=>x.includes('1')&&x.includes('answers'))&&t.some(x=>x.startsWith('1 ')&&x.includes('longest'))}));
 console.log(JSON.stringify({fail,errs}));await b.close();process.exit(fail.length||errs.length?1:0)})();
