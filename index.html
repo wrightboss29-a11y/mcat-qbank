@@ -3347,12 +3347,16 @@ function snapQuiz(){
     localStorage.setItem('mcatqb_sat',at)}catch{} // only reached if the snapshot fit
   if(window.mcatApp&&changed)pT||=setTimeout(pushMain,800);
 }
+// A CARS timing in progress. Its clock stands still while the app is closed.
+const CARSKEY='mcatqb_cars';
+function snapCars(){try{const c=ui.cars;c.run||c.t.length?localStorage.setItem(CARSKEY,JSON.stringify({...c,at:Date.now()})):localStorage.removeItem(CARSKEY)}catch{}}
+function loadCars(){try{const c=JSON.parse(localStorage.getItem(CARSKEY)||'null');if(c&&Array.isArray(c.t)&&c.t.every(Number.isFinite)&&Number.isFinite(c.at)){const{at,...x}=c;ui.cars={run:!!x.run,t:x.t,t0:(x.t0||at)+Date.now()-at,sc:x.sc&&typeof x.sc==='object'?x.sc:{}}}}catch{}}
 // The Mac app keeps its own copy, written by the main process, because the browser engine writes to disk lazily.
 let macOk=true;
 function pushMain(){pT=0;if(!loaded)return;
   const done=ok=>{if(ok!==macOk){macOk=ok;paintSync()}if(!ok)pT||=setTimeout(pushMain,5000)}; // keep trying, and say so meanwhile
   try{mcatApp.persist({s:JSON.stringify(S),q:qStr,f:fStr}).then(ok=>done(ok!==false),()=>done(false))}catch{done(false)}}
-function flush(){if(!loaded)return null;save(true);snapQuiz();dailyBackup(true);if(window.mcatApp)pushMain();return JSON.stringify(S)}
+function flush(){if(!loaded)return null;save(true);snapQuiz();snapCars();dailyBackup(true);if(window.mcatApp)pushMain();return JSON.stringify(S)}
 window.__flush=flush;
 addEventListener('pagehide',flush);
 addEventListener('visibilitychange',()=>{if(document.hidden)flush();else push()}); // coming back: see what the other device did before writing over it
@@ -3365,10 +3369,10 @@ addEventListener('storage',e=>{if(e.key===SYNC&&mineTs.has(+e.newValue))syncedTs
   if(newer(n,S)){if(count(n)<count(S))keep('safety','before taking changes from another window');S=n;sig=sigOf();mineTs.add(n.ts);swapped()}
   else if(n.ts!==S.ts&&!mineTs.has(n.ts)&&(n.epoch||0)===(S.epoch||0)){S=merge(S,n);save();swapped()}}catch{}}); // written at the same moment as ours, or handed over late: keep both
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();flush();ui.msg='Saved.';paintMsg()}});
-function resumeQ(){const p=pendingQ;if(!p)return;if(!p.Q.ids.every(byId)){ui.msg='That session used questions that are no longer in your bank.';return dropQ()}pendingQ=null;ui.quiz=p.Q;if(pendingF&&p.Q.sim&&p.Q.full!==false&&p.Q.sec===FULL[pendingF.res.length]){ui.full=pendingF;pendingF=null}if(p.Q.deadline)p.Q.deadline=Date.now()+p.left;delete p.Q.paused;p.Q.t0=Date.now();render()}
-function dropQ(){pendingQ=null;try{localStorage.removeItem(QKEY);localStorage.removeItem(QKEY+'2')}catch{}render()}
+function resumeQ(){const p=pendingQ;if(!p)return;if(!p.Q.ids.every(byId)){const gone='That session used questions that are no longer in your bank.';dropQ();ui.msg=gone;return render()}pendingQ=null;ui.msg='';ui.quiz=p.Q;if(pendingF&&p.Q.sim&&p.Q.full!==false&&p.Q.sec===FULL[pendingF.res.length]){ui.full=pendingF;pendingF=null}if(p.Q.deadline)p.Q.deadline=Date.now()+p.left;delete p.Q.paused;p.Q.t0=Date.now();render()}
+function dropQ(){pendingQ=null;ui.msg='';try{localStorage.removeItem(QKEY);localStorage.removeItem(QKEY+'2')}catch{}render()}
 function nextFull(){const f=pendingF;pendingF=null;ui.full=f;startSim(FULL[f.res.length],true)}
-function dropFull(){pendingF=null;ui.full=null;render()}
+function dropFull(){pendingF=null;ui.full=null;ui.msg='';render()}
 async function saveFile(name,text){
   try{const dl=window.claude&&await claude.use('downloads');if(dl){await dl.save({filename:name,data:text});return}}
   catch{ui.msg='The download was not allowed. Use Copy backup instead.';return paintMsg()}
@@ -3387,7 +3391,7 @@ function backupRows(){
   if(!list.length)return null;
   const rows=l=>l.map(b=>{const when=new Date(b.at).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
     const label=b.kind==='daily'?'Restore automatic backup from '+b.d+' ('+b.n+' answers)':b.kind==='safety'?'Restore safety copy: '+b.why+' ('+when+', '+b.n+' answers)':'Download rescued data ('+when+')';
-    return h('div',{class:'row'},h('button',{onclick:()=>{
+    return h('div',{class:'row'},h('button',{onclick:e=>{if(e.detail>1)return;
       if(b.kind==='rescue')return saveFile('mcat-qbank-rescued-'+b.d+'.json',b.json);
       if(ui.confirmBak!==b.k){ui.confirmBak=b.k;render();return}ui.confirmBak=null;seeOther().then(()=>{ui.msg=importText(b.json);render()})}},ui.confirmBak===b.k?'Click again to replace current progress':label))});
   return h('div',{},h('h2',{},'Automatic copies'),rows(list),older.length>0&&h('details',{open:!!ui.oldBaks,ontoggle:e=>{ui.oldBaks=e.target.open}},h('summary',{class:'muted'},'Show '+older.length+' older copies'),rows(older)));
@@ -3439,7 +3443,7 @@ function settingsView(){
       h('div',{class:'row'},h('button',{onclick:exportHistory},'History spreadsheet'),h('button',{onclick:()=>saveFile('mcat-qbank-days-'+iso()+'.csv','\ufeff'+daysCSV())},'Day-by-day spreadsheet'),
         h('button',{disabled:!S.custom.length,onclick:()=>saveFile('mcat-qbank-my-questions-'+iso()+'.json',myQuestions())},'My added questions')),
       folderRows(),
-      old.length?[h('p',{class:'muted'},'Copies taken before each update:'),old.slice(0,5).map(b=>h('div',{class:'row'},h('button',{onclick:()=>{if(ui.confirmBak!==b.k){ui.confirmBak=b.k;return render()}ui.confirmBak=null;seeOther().then(()=>{ui.msg=importText(b.json);render()})}},
+      old.length?[h('p',{class:'muted'},'Copies taken before each update:'),old.slice(0,5).map(b=>h('div',{class:'row'},h('button',{onclick:e=>{if(e.detail>1)return;if(ui.confirmBak!==b.k){ui.confirmBak=b.k;return render()}ui.confirmBak=null;seeOther().then(()=>{ui.msg=importText(b.json);render()})}},
         ui.confirmBak===b.k?'Click again to replace current progress':b.why.replace('before update to ','Before version ')+' · '+b.d+' · '+b.n+' answers')))]:h('p',{class:'muted'},'A copy is taken automatically before each new version runs.')),
     h('details',{class:'card'},h('summary',{},'Picture credits ('+Object.keys(PICS).length+')'),h('p',{class:'muted'},'Pictures in explanations come from Wikimedia Commons and keep their own licences. They were only made smaller.'),h('ul',{},Object.values(PICS).map(p=>h('li',{},p.t+'. ',h('span',{class:'muted'},credit(p)))))),
     card('What is new in '+VERSION,h('ul',{},['Pictures in explanations: one of the concept and one of the bigger picture around it. Press a picture to enlarge it. They work offline.',
@@ -3502,7 +3506,7 @@ async function init(){
   try{const f=JSON.parse(fStr||'null');
     if(f&&Array.isArray(f.res)&&f.res.length<FULL.length&&f.res.every(r=>r&&FULL.includes(r.sec)&&Number.isFinite(r.ok)&&Number.isFinite(r.n)))pendingF=f}catch{}
   if(window.mcatApp)mcatApp.onImport(t=>{const m=importText(t);ui.msg=m;if(ui.quiz)alert(m);else ui.tab='bank';render()}); // restore() ends the session itself, only when it works
-  loaded=true;
+  loadCars();loaded=true;
   render();
   try{window.mcatApp&&mcatApp.ready&&mcatApp.ready()}catch{} // tells the app this version started
   try{
@@ -3726,7 +3730,7 @@ function simView(){
     h('h2',{},'Review'),h('p',{},(n-unans.length)+' of '+n+' answered · '+unans.length+' unanswered · '+fl.length+' flagged'),
     h('p',{class:'muted'},'Unanswered questions count as wrong. Click a number to go back to it.'),pal,
     h('div',{class:'row'},h('button',{onclick:()=>simGo(Math.max(0,Q.ids.indexOf(unans[0]??fl[0]??Q.ids[0])))},unans.length||fl.length?'Go to first '+(unans.length?'unanswered':'flagged'):'Back to questions'),
-      h('button',{class:'primary',onclick:()=>Q.sure?simFinish():(Q.sure=true,render())},Q.sure?'Really finish and grade?':'Finish and grade')));
+      h('button',{class:'primary',onclick:e=>{if(e.detail>1)return;Q.sure?simFinish():(Q.sure=true,render())}},Q.sure?'Really finish and grade?':'Finish and grade')));
   return h('div',{class:'card'},head,
     h('span',{class:'tag'},SEC[q.section]),
     passageView(q),markBar(Q,q),
@@ -3770,8 +3774,8 @@ document.addEventListener('keydown',e=>{
     const id=ui.quiz?!ui.quiz.sim&&ui.quiz.ids[ui.quiz.i]:ui.tab==='browse'&&ui.br?.shown?.[ui.br.cur];
     if(id&&byId(id)){e.preventDefault();setFlag(id,+e.code[5]);render()}return}
   if(!ui.quiz&&ui.tab==='browse'&&(e.metaKey||e.ctrlKey)&&!e.altKey&&e.key.toLowerCase()==='a'&&!typingIn(e.target)){e.preventDefault();for(const id of ui.br?.all||[])ui.br.sel[id]=true;render();return}
-  if(!ui.quiz&&ui.tab==='browse'&&!e.ctrlKey&&!e.metaKey&&!e.altKey)return browseKeys(e);
   if(e.key==='?'&&!e.ctrlKey&&!e.metaKey&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return showKeys();
+  if(!ui.quiz&&ui.tab==='browse'&&!e.ctrlKey&&!e.metaKey&&!e.altKey)return browseKeys(e);
   const Q=ui.quiz;if(!Q||Q.paused||Q.i>=Q.ids.length||e.ctrlKey||e.metaKey||e.altKey||(e.key==='Enter'&&/BUTTON|SUMMARY/.test(e.target.tagName))||/TEXTAREA|SELECT/.test(e.target.tagName)||(e.target.tagName==='INPUT'&&e.target.type!=='checkbox'))return;
   if(e.key.toLowerCase()==='h'&&$('.passage')){addMark();return}
   if(Q.sim){ // simulation keys: 1-4 or A-D pick (again to clear), arrows move, F flags
@@ -3940,7 +3944,7 @@ function browseKeys(e){
 /* ---------- views ---------- */
 function render(){
   if(!ui.quiz&&ui.full)keepFull(); // left part way: keep it so Today can offer the next section
-  clearInterval(tick);snapQuiz();drawnDay=day();
+  clearInterval(tick);snapQuiz();if(loaded)snapCars();drawnDay=day();
   // a "click again" that was not followed through does not wait for you on another screen
   const place=ui.quiz?'quiz '+ui.quiz.i:ui.tab;if(place!==lastPlace){if(lastPlace!=null){ui.sure=ui.confirmDel=ui.confirmForget=ui.delPack=ui.confirmBak=null;ui.confirmReset=false}lastPlace=place}
   const old=$('.passage'),was=old&&[old.textContent,old.scrollTop];
@@ -4175,7 +4179,7 @@ function todayView(){
     h('div',{class:'row'},
       h('button',{onclick:()=>{const a=pickSets(live().filter(x=>!x.card),10).map(x=>x.id);a.length&&startQuiz(a,'Quick 10')}},'Quick 10 random'),
       h('button',{onclick:()=>startEndless('all')},'Endless: all subjects'),
-      (f=>f.length>0&&h('button',{onclick:()=>startQuiz(f,'Saved for later')},'Saved for later ('+f.length+')'))(Object.keys(S.flags).filter(k=>S.flags[k]&&byId(k)))),
+      (f=>f.length>0&&h('button',{onclick:()=>startQuiz(f,'Saved for later')},'Saved for later ('+f.length+')'))(Object.keys(S.flags).filter(k=>S.flags[k]&&byId(k)&&!S.susp[k]))),
     h('h2',{},'Reviews coming up'),h('div',{class:'week'},wk),
     h('p',{class:'muted'},'A missed question returns tomorrow. A correct one returns after about 3, 8 and 20 days, then at most every 45. Each question adapts to how you do, and your 1 to 5 rating of how you feel fine-tunes it.'));
 }
@@ -4224,7 +4228,7 @@ function carsBlock(){
       h('div',{class:'row'},h('button',{class:'primary',onclick:()=>{
         const c=[0,1,2].map(i=>+sc['c'+i]),n=[0,1,2].map(i=>+(sc['n'+i]??6));
         if(c.some((v,i)=>!Number.isInteger(v)||!Number.isInteger(n[i])||v<0||n[i]<1||v>n[i])){$('#cmsg').textContent='Each score needs whole numbers, with correct no larger than total.';return}
-        S.cars.push({d:iso(),t:C.t,c,n});S.cars=S.cars.slice(-365);ui.cars={run:false,t:[],t0:0,sc:{}};save();render()}},'Save session'),h('button',{onclick:()=>{ui.cars={run:false,t:[],t0:0,sc:{}};render()}},'Discard')))
+        S.cars.push({d:iso(),t:C.t,c,n});S.cars=S.cars.slice(-5000);ui.cars={run:false,t:[],t0:0,sc:{}};save();render()}},'Save session'),askTwice('dropcars','Discard','Click again to discard these times',()=>{ui.cars={run:false,t:[],t0:0,sc:{}};render()})))
     :C.run?h('div',{class:'row'},h('b',{},'Passage '+(cur+1)+' of 3'),h('span',{id:'ctimer',class:'timer'},fmt(Math.floor((Date.now()-C.t0)/1000))),
       h('button',{class:'primary',onclick:()=>{C.t.push(Math.floor((Date.now()-C.t0)/1000));C.t0=Date.now();if(C.t.length>=3)C.run=false;render()}},cur<2?'Passage done':'Finish'),
       h('button',{onclick:()=>{ui.cars={run:false,t:[],t0:0,sc:{}};render()}},'Cancel'))
@@ -4334,8 +4338,8 @@ function browseView(){
     h('div',{class:'row'},h('button',{onclick:()=>{for(const q of show)B.sel[q.id]=true;render()}},'Select this page'),h('button',{disabled:!rows.length,onclick:()=>{for(const q of rows)B.sel[q.id]=true;render()}},'Select all '+rows.length),h('button',{onclick:()=>{B.sel={};render()}},'Clear'),
       h('button',{class:'primary',disabled:!study.length,onclick:()=>startQuiz(study,'From Browse')},chosen.length?'Study '+chosen.length+' selected':'Study these '+study.length)),
     h('div',{class:'row'},act('Suspend','suspend'),act('Unsuspend','unsuspend'),act('Bury until tomorrow','bury'),act('Unbury','unbury'),act('Clear flag','unflag'),
-      h('button',{disabled:!chosen.length,onclick:()=>{if(ui.confirmForget!==chosen.join()){ui.confirmForget=chosen.join();return render()}ui.confirmForget=null;bulk(chosen,'forget');ui.msg='Forgot '+chosen.length+': back to new. A safety copy was kept.';B.sel={};render()}},chosen.length&&ui.confirmForget===chosen.join()?'Click again to forget '+chosen.length:'Forget (back to new)'),
-      mine.length>0&&h('button',{onclick:()=>{if(ui.confirmDel!==mine.join()){ui.confirmDel=mine.join();return render()}ui.confirmDel=null;removeOwn(mine,'before deleting '+mine.length+' questions');B.sel={};B.info=null;ui.msg='Deleted '+mine.length+' of your own question(s).';render()}},ui.confirmDel===mine.join()?'Click again to delete '+mine.length:'Delete my '+mine.length)),
+      h('button',{disabled:!chosen.length,onclick:e=>{if(e.detail>1)return;if(ui.confirmForget!==chosen.join()){ui.confirmForget=chosen.join();return render()}ui.confirmForget=null;bulk(chosen,'forget');ui.msg='Forgot '+chosen.length+': back to new. A safety copy was kept.';B.sel={};render()}},chosen.length&&ui.confirmForget===chosen.join()?'Click again to forget '+chosen.length:'Forget (back to new)'),
+      mine.length>0&&h('button',{onclick:e=>{if(e.detail>1)return;if(ui.confirmDel!==mine.join()){ui.confirmDel=mine.join();return render()}ui.confirmDel=null;removeOwn(mine,'before deleting '+mine.length+' questions');B.sel={};B.info=null;ui.msg='Deleted '+mine.length+' of your own question(s).';render()}},ui.confirmDel===mine.join()?'Click again to delete '+mine.length:'Delete my '+mine.length)),
     h('div',{class:'row'},h('span',{class:'muted'},'Flag selected'),[1,2,3,4].map(n=>h('button',{class:'flag bulk f'+n,'aria-label':'Flag selected '+FLAGS[n],disabled:!chosen.length,onclick:()=>{if(chosen.some(id=>flagOf(id)&&flagOf(id)!==n))keep('safety','before recolouring flags');for(const id of chosen)S.flags[id]=n===1?true:n;save();ui.msg='Flagged '+chosen.length+' '+FLAGS[n]+'.';render()}},'⚑'))),
     h('div',{class:'row'},h('label',{class:'muted',for:'bdue'},'Set due in ',h('select',{id:'bdue',onchange:e=>{B.days=+e.target.value}},[1,2,3,7,14,30].map(n=>h('option',{value:n,selected:B.days===n},n+' day(s)')))),
       h('button',{disabled:!chosen.length,onclick:()=>{const n=chosen.filter(ans).length;bulk(chosen,'due',B.days);ui.msg='Rescheduled '+n+' question(s).'+(chosen.length>n?' '+(chosen.length-n)+' are new and have no date yet.':'');B.sel={};render()}},'Set due date'),
@@ -4412,7 +4416,7 @@ let lastIn=Date.now(),tTick=0,lastRR=0;
 let drawnDay,lastPlace;
 setInterval(()=>{if(loaded&&drawnDay!==day()&&!ui.quiz&&!ui.edit&&!typing())render(); // left open overnight: show the new study day
   if(document.visibilityState!=='visible'||Date.now()-lastIn>12e4)return;
-  const d=day();S.time[d]=(S.time[d]||0)+5;if(++tTick%6===0){save();dailyBackup()}snapQuiz();const rr=relearnReady();if(rr!==lastRR){lastRR=rr;if(!ui.quiz&&ui.tab==='today'&&!typing())render()}},5000);
+  const d=day();S.time[d]=(S.time[d]||0)+5;if(++tTick%6===0){save();dailyBackup()}snapQuiz();snapCars();const rr=relearnReady();if(rr!==lastRR){lastRR=rr;if(!ui.quiz&&ui.tab==='today'&&!typing())render()}},5000);
 /* ---------- pictures: the concept, then a slightly wider view. Only ever shown with the answer. ---------- */
 let topicPics;
 // Your own questions borrow the picture most used for the same subject and topic.
@@ -4454,18 +4458,18 @@ function notesView(){
   return h('div',{class:'card'},
     h('input',{id:'nk','aria-label':'Search notes',placeholder:'Search your notes and their questions',value:N.kw,style:'width:100%',...liveInput(v=>{if(v===N.kw)return false;N.kw=v;N.n=30})}),
     h('div',{class:'row'},h('label',{class:'muted',for:'nsubj'},'Subject ',h('select',{id:'nsubj',onchange:e=>{N.subj=e.target.value;N.n=30;render()}},h('option',{value:''},'Any subject'),Object.entries(SUBJ).map(([k,l])=>h('option',{value:k,selected:N.subj===k},l)))),
-      h('button',{class:'primary',disabled:!rows.length,onclick:()=>startQuiz(shuffle(rows.map(q=>q.id)),'Notes')},'Practice these '+rows.length)),
+      (l=>h('button',{class:'primary',disabled:!l.length,onclick:()=>startQuiz(shuffle(l),'Notes')},'Practice these '+l.length))(rows.filter(q=>!S.susp[q.id]).map(q=>q.id))),
     h('p',{class:'muted','data-count':rows.length},rows.length+' of '+all.length+' notes'),
     rows.slice(0,N.n).map(notedItem),
     rows.length>N.n&&h('button',{onclick:()=>{N.n+=30;render()}},'Show more'));
 }
 function savedView(){
-  const ids=Object.keys(S.flags).filter(byId);
+  const ids=Object.keys(S.flags).filter(byId),open=l=>l.filter(id=>!S.susp[id]);
   if(!ids.length)return h('div',{class:'card'},h('p',{},'Nothing saved yet. Use “Save for later” on any question to keep it here.'));
   return h('div',{class:'card'},
-    h('button',{class:'primary',onclick:()=>startQuiz(shuffle(ids),'Saved')},'Practice all saved ('+ids.length+')'),
+    h('button',{class:'primary',disabled:!open(ids).length,onclick:()=>startQuiz(shuffle(open(ids)),'Saved')},'Practice all saved ('+open(ids).length+')'),
     Object.entries(SUBJ).map(([k,label])=>{const g=ids.filter(id=>subjOf(byId(id))===k);
-      return g.length>0?[h('div',{class:'row'},h('h2',{},label+' ('+g.length+')'),h('button',{'aria-label':'Practice saved '+label,onclick:()=>startQuiz(shuffle(g),'Saved: '+label)},'Practice')),
+      return g.length>0?[h('div',{class:'row'},h('h2',{},label+' ('+g.length+')'),h('button',{'aria-label':'Practice saved '+label,disabled:!open(g).length,onclick:()=>startQuiz(shuffle(open(g)),'Saved: '+label)},'Practice')),
         g.map(id=>{const q=byId(id);return h('div',{class:'item'},
           h('div',{},h('span',{class:'flag f'+flagOf(id)},'⚑ '),h('span',{class:'tag'},q.topic),h('p',{},q.q.length>140?q.q.slice(0,140)+'…':q.q),S.notes[id]&&h('p',{class:'muted'},'Note: '+S.notes[id])),
           h('div',{class:'row'},h('button',{onclick:()=>startQuiz([id],'Saved')},'Open'),h('button',{onclick:()=>toggleFlag(id)},'Remove')))})]:null}));
@@ -4612,7 +4616,7 @@ function bankView(){
     backupRows(),
     h('p',{class:'msg',id:'msg',role:'status'},ui.msg),undoAdd(),
     ui.askRestore&&h('div',{class:'row'},h('button',{class:'primary',onclick:async()=>{const{t}=ui.askRestore;ui.askRestore=null;await seeOther();ui.msg=importText(t);if(ui.imp===t)ui.imp='';render()}},'Replace my progress with '+(ui.askRestore.name==='The pasted text'?'the pasted backup':ui.askRestore.name)),h('button',{onclick:()=>{ui.askRestore=null;ui.msg='Nothing was changed.';render()}},'Cancel'),h('span',{class:'muted'},'A copy of your current progress is kept first.')),
-    h('button',{onclick:async()=>{if(!ui.confirmReset){ui.confirmReset=true;render();return}await seeOther();keep('safety','before reset');S={...blank(),custom:S.custom,exam:S.exam,opt:S.opt,notes:S.notes,noteT:S.noteT,exams:S.exams,cars:S.cars,focus:S.focus,perDay:S.perDay,setT:S.setT,
+    h('button',{onclick:async e=>{if(e.detail>1)return;if(!ui.confirmReset){ui.confirmReset=true;render();return}await seeOther();keep('safety','before reset');S={...blank(),custom:S.custom,exam:S.exam,opt:S.opt,notes:S.notes,noteT:S.noteT,exams:S.exams,cars:S.cars,focus:S.focus,perDay:S.perDay,setT:S.setT,
       // your own tags and suspensions stay; the ones the app made from misses go with the misses
       susp:Object.fromEntries(Object.entries(S.susp).filter(([id])=>!S.tags[id]?.includes('leech'))),tags:Object.fromEntries(Object.entries(S.tags).map(([id,t])=>[id,t.filter(x=>x!=='leech')]).filter(([,t])=>t.length)),epoch:Date.now()};pendingQ=pendingF=null;ui.full=null;ui.confirmReset=false;save(true);render()}},ui.confirmReset?'Click again to erase answers, history, study time and flags (everything you typed stays)':'Reset progress'));
 }
@@ -4765,7 +4769,7 @@ function banksList(){
   const g={};for(const q of S.custom)(g[q.pack||'Added by hand']||(g[q.pack||'Added by hand']=[])).push(q.id);
   const kb=Math.round(JSON.stringify(S).length/1024);
   return [Object.keys(g).length?Object.entries(g).map(([n,ids])=>h('div',{class:'item'},h('div',{},h('b',{},n),h('p',{class:'muted'},ids.length+' items')),
-      h('button',{'aria-label':'Remove bank '+n,onclick:()=>{if(ui.delPack!==n){ui.delPack=n;render();return}
+      h('button',{'aria-label':'Remove bank '+n,onclick:e=>{if(e.detail>1)return;if(ui.delPack!==n){ui.delPack=n;render();return}
         removeOwn(ids,'before removing a bank');ui.delPack=null;ui.msg='Removed '+n+'.';render()}},ui.delPack===n?'Click again to remove it and its progress':'Remove'))):h('p',{class:'muted'},'No banks added yet.'),
     h('p',{class:'muted'},'Saved data: about '+(kb>1024?(kb/1024).toFixed(1)+' MB':kb+' KB')+'. Past about 5 MB it is kept in the browser\'s larger store; download a backup file now and then.')];
 }
