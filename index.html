@@ -3319,7 +3319,7 @@ async function push(){
   pushing=false;paintSync();
 }
 // Before anything that replaces progress: take in what the other device did, but never wait long for it.
-const seeOther=()=>cloud?Promise.race([push(),timeout(8000)]).catch(()=>{}):Promise.resolve();
+const seeOther=()=>cloud?Promise.race([(async()=>{while(pushing)await new Promise(r=>setTimeout(r,100));await push()})(),timeout(8000)]).catch(()=>{}):Promise.resolve();
 const clock=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
 const syncText=()=>!macOk?'NOT saved to the disk. Free some space and keep the app open.':(sync==='account'?'Progress is saved to your account.':lsOk?'Progress is saved on this device only.':mirrorOk?"The browser's main storage is full, so progress is saved to its backup store. Download a backup file from the Bank tab to be safe.":'Progress is not being saved. Download a backup from the Bank tab before you leave.')+((lsOk||mirrorOk)&&lastSave?' Last saved '+clock(lastSave)+'.':'');
 /* ---------- autosave: flush when the window hides or closes, and a snapshot of an unfinished session so it can be resumed ---------- */
@@ -3427,7 +3427,7 @@ function settingsView(){
         h('button',{onclick:showKeys},'Keyboard shortcuts'),
         h('button',{onclick:()=>saveFile('mcat-qbank-everything-'+iso()+'.json',JSON.stringify({report:problemReport(),data:S}))},'Download data and report')),
       h('p',{class:'muted'},'“Data and report” includes your notes and own questions. Attach it only if you want Claude to see them. You can restore it from the Bank tab.')),
-    card('Your data',h('p',{},'Export everything: one file with your progress, history, notes, added questions, exam scores and study options. Importing it brings all of that back.'),
+    card('Your data',h('p',{},'Export everything: one file with your progress, history, notes, added questions, exam scores and study options. Importing it brings all of that back. A session you are in the middle of stays on this computer, so finish it before you move to another one.'),
       h('div',{class:'row'},h('button',{class:'primary',onclick:downloadBackup},'Export everything'),h('button',{onclick:()=>{ui.tab='bank';ui.msg='';render()}},'Restore or import in Bank')),
       h('p',{class:'muted'},'Spreadsheets open in Numbers or Excel. The answer history holds your newest '+HIST_MAX+' answers; daily totals are kept for good.'),
       h('div',{class:'row'},h('button',{onclick:exportHistory},'History spreadsheet'),h('button',{onclick:()=>saveFile('mcat-qbank-days-'+iso()+'.csv','\ufeff'+daysCSV())},'Day-by-day spreadsheet'),
@@ -3482,6 +3482,7 @@ async function init(){
   if(ui.damaged)ui.msg=best&&count(best)?'Some saved data was damaged. Your progress was recovered from a second copy, and the damaged data was kept (Bank tab).':'Your saved progress could not be read. A copy of the damaged data was kept. Restore an automatic backup in the Bank tab.';
   else if(m?.damaged&&!best)ui.msg='The saved progress on this Mac could not be read. The damaged files were kept in the backup folder (File, Show backup folder). If you have an exported backup or an extra backup folder, restore it from the Bank tab before you go on.';
   if(!sig)sig=sigOf();
+  if(/^1\.[0-6]\./.test(localStorage.getItem('mcatqb_version')))for(const k of[QKEY,FKEY])localStorage.removeItem(k+'2'); // versions before 1.7 do not know the spare copy, so it can be an old, finished session
   if(localStorage.getItem('mcatqb_version')!==VERSION){
     if(count(S)){keep('safety','before update to '+VERSION);if(!ui.damaged)ui.msg='Updated to version '+VERSION+'. Everything came across: '+inventory(S)+'. A copy from before the update is in Settings.'}
     try{localStorage.setItem('mcatqb_version',VERSION)}catch{}
@@ -3608,7 +3609,7 @@ function submit(){
   if(first&&!Q.cram)grade(q,ok,Q.ms,Q.conf,Q.feel); // cram mode practises without touching the schedule
   else{const a=!first&&ans(q.id);if(a)a.relearned=(a.relearned||0)+1;save()} // a relearning attempt leaves the schedule alone
   if(Q.relearn){const a=ans(q.id);if(a){if(ok)delete a.rl;else a.rl=Date.now()+10*6e4;save()}}
-  const entry={id:q.id,ok,re:!first,conf:Q.conf,feel:Q.feel,picked:Q.picked,ms:Q.ms};Q.res.push(entry);
+  const entry={id:q.id,ok,re:!first,conf:Q.conf,feel:Q.feel,picked:Q.picked,ms:Q.ms};Q.res.push(entry);clearTimeout(mT);mirror(latest); // the session is stored at once, so its answer must be too
   if(!ok&&!Q.timed&&(first||Q.re[q.id]<2)){requeue(Q,q.id);entry.rq=true}
   if(Q.timed)return go(1); // timed blocks show no explanation until the end
   Q.done=true; render();
@@ -3804,7 +3805,7 @@ const historyCSV=()=>csvOf([['date','time','result','seconds','feeling 1-5','fir
 const daysCSV=()=>csvOf([['study day','answers','flashcards','graded','graded right','new questions','minutes'],
   ...[...new Set([...Object.keys(S.log),...Object.keys(S.time)])].map(Number).filter(Number.isFinite).sort((a,b)=>a-b).map(d=>{const L=S.log[d]||{};return [new Date(d*864e5).toISOString().slice(0,10),doneToday(d),L.fc||0,L.done||0,L.ok||0,L.new||0,Math.round((S.time[d]||0)/60)]})]);
 // The questions and cards you added, in the form the import box reads back.
-const myQuestions=()=>JSON.stringify(S.custom.map(({ref,was,et,...c})=>!c.card?c:{id:c.id,...(c.ext?{ext:true,src:c.q.slice(5,c.q.length-c.topic.length-3),key:c.key,back:c.back.split('\n').slice(1).join('\n'),stem:c.stem,exam:c.exam,cause:c.cause}:{front:c.q,back:c.back}),section:c.section,subj:c.subj,cat:c.cat,topic:c.topic,pack:c.pack,fc:c.fc}),null,1);
+const myQuestions=()=>JSON.stringify(S.custom.map(({ref,was,was0,et,...c})=>!c.card?c:{id:c.id,...(c.ext?{ext:true,src:c.q.slice(5,c.q.length-c.topic.length-3),key:c.key,back:c.back.split('\n').slice(1).join('\n'),stem:c.stem,exam:c.exam,cause:c.cause}:{front:c.q,back:c.back}),section:c.section,subj:c.subj,cat:c.cat,topic:c.topic,pack:c.pack,fc:c.fc}),null,1);
 const exportHistory=()=>saveFile('mcat-qbank-history-'+iso()+'.csv','\ufeff'+historyCSV());
 // Removes added questions together with their progress, after a safety copy.
 function removeOwn(ids,why){const set=new Set(ids);keep('safety',why);S.custom=S.custom.filter(q=>!set.has(q.id));for(const id of ids)for(const m of[S.answers,S.flags,S.notes,S.susp,S.bury,S.tags])delete m[id];save()}
@@ -4033,7 +4034,7 @@ function statsView(){
     const G=groups(start,today),known=by(now,topicOf),rank=[...known].filter(([,o])=>o.n>=4).sort((x,y)=>x[1].r/x[1].n-y[1].r/y[1].n),low=rank.filter(([,o])=>o.r/o.n<.8).slice(0,3),high=rank.filter(([t,o])=>o.r/o.n>=.8&&!low.some(l=>l[0]===t)).reverse().slice(0,3);
     const seenQ=all.filter(q=>ans(q.id)).length,unseen=all.filter(q=>!ans(q.id)&&!S.susp[q.id]).length,left=daysLeft(),pace14=Math.round(sum('nw',today-13,today)/Math.max(1,Math.min(14,today-firstDay+1))*10)/10,finish=pace14>0?Math.ceil(unseen/pace14):null,room=Math.max(0,left-7); // the last 7 days bring no new questions
     return [
-      h('p',{class:'lead'},n?'You answered '+n.toLocaleString()+(n===1?' question':' questions')+' in '+period+(a!=null?' and got '+a+'% right':'')+(pa!=null&&a!=null?a===pa?', the same as the period before.':', '+(a>pa?'up ':'down ')+Math.abs(a-pa)+' points on the period before.':'.'):'No answers in '+period+' yet.'),
+      h('p',{class:'lead'},n?'You answered '+n.toLocaleString()+(n===1?' question':' questions')+' in '+period+(a!=null?' and got '+a+'% right':'')+(pa!=null&&a!=null?a===pa?', the same as the period before.':', '+(a>pa?'up ':'down ')+Math.abs(a-pa)+(Math.abs(a-pa)===1?' point':' points')+' on the period before.':'.'):'No answers in '+period+' yet.'),
       h('h2',{},'Today'),h('div',{class:'tiles'},big(sj?D[today]?.n||0:doneToday(),'Done today'),!sj&&big(S.log[today]?.fc||0,'Flashcards today'),big(mins(D[today]?.t||0),sj?'Time answering':'Time in the app'),big(pctText(D[today]?.r,(D[today]?.r||0)+(D[today]?.w||0)),'Correct today'),!sj&&big(streak(),'Day streak')),
       h('h2',{},R==='all'?'All time':'Last '+R+' days'),
       h('div',{class:'tiles'},big(n.toLocaleString(),'Answers',before&&change(n,sum('n',...before))),big(a==null?'–':a+'%','Correct',before&&change(a,pa,' points')),big(mins(sum('t')),sj?'Time answering':'Time in the app'),big(active(start,today)+' of '+span,'Days studied'),big(now.length?fmt(Math.round(now.reduce((t,e)=>t+e[3]/10,0)/now.length)):'–','Average per question (target '+fmt(TARGET_S)+')')),
@@ -4709,7 +4710,7 @@ function importText(t,pack,update){
     return{r,raw,q:r&&(typeof r.front==='string'||r.ext===true)?cleanCard(r):clean(r),rid:goodId(raw?.id)?raw.id:null}});
   const have=new Set(bank().map(exactKey)),ids=new Set(bank().map(q=>q.id)),before=[...S.custom],byRef=new Map(),exact=new Map(),stems=new Map(),taken=new Set();
   for(const m of before){for(const k of[m.id,m.ref])if(k)byRef.set(fileId(k,m.pack),m);if(!exact.has(exactKey(m)))exact.set(exactKey(m),m);stems.set(m.q,[...stems.get(m.q)||[],m])}
-  const inFile=new Set(items.map(x=>x.q&&exactKey(x.q)));
+  const inFile=new Set(items.map(x=>x.q&&exactKey(x.q))),mineNow=before.filter(m=>m.was!=null),sameFile=(m,q)=>m.was===fileSays(q)||!q.why&&m.was0===fileSays(q);
   let add=0,dup=0,upd=0,kept=0,lost=0,bad=[];
   items.forEach(({r,raw,q,rid},i)=>{
     if(!q){bad.push('item '+(i+1)+': '+badWhy(r));return}
@@ -4719,10 +4720,10 @@ function importText(t,pack,update){
     // rows get renumbered, and different questions share choices such as Increases / Decreases, so a typed id also needs similar wording
     if(old&&typed&&(!old.card!==!q.card||inFile.has(exactKey(old))||exact.has(exactKey(q))||!(old.q===q.q||(alike(old.q,q.q)&&(q.card?old.back===q.back:mostChoices(old,q)&&right(old)===right(q))))))old=null;
     // the same wording in another bank is the same question only if the right answer is too
-    if(update&&!old)old=exact.get(exactKey(q))||(!q.card&&(stems.get(q.q)||[]).find(x=>!x.card&&!taken.has(x.id)&&!inFile.has(exactKey(x))&&(raw.passage===undefined||(x.passage||'')===q.passage)&&mostChoices(x,q)&&(x.pack===q.pack||right(x)===right(q))));
+    if(update&&!old)old=exact.get(exactKey(q))||(!q.card&&(stems.get(q.q)||[]).find(x=>!x.card&&!taken.has(x.id)&&!inFile.has(exactKey(x))&&(raw.passage===undefined||(x.passage||'')===q.passage)&&mostChoices(x,q)&&(x.pack===q.pack||right(x)===right(q))))||mineNow.find(m=>!taken.has(m.id)&&sameFile(m,q)); // last: a question you reworded, found by what the file said before
     if(old){
       if(taken.has(old.id)){dup++;return}taken.add(old.id);
-      const edited=old.was!=null;if(edited&&old.was===fileSays(q)){kept++;return}
+      const edited=old.was!=null;if(edited&&sameFile(old,q)){kept++;return}
       if(rid&&own!==old.id)old.ref=rid;
       // what the file leaves out stays as it was
       for(const k of['subj','cat','lvl','fc','key','cause','stem','exam'])q[k]??=old[k];
@@ -4886,7 +4887,8 @@ function aiBlock(q,ok,Q){
 function editOwn(q,change){
   const now=byId(q.id);if(!now){$('#emsg').textContent='This question was removed in another window or device. Copy your text before you leave.';return false}
   if(change.answer!=null&&change.answer!==now.answer)delete now.ex; // reasons written for the old key would contradict the new one
-  now.was??=fileSays(now);Object.assign(now,change,{et:Math.max(Date.now(),(now.et||0)+1)});return true;
+  if(now.was==null){now.was=fileSays(now);now.was0=fileSays({...now,why:''})} // was0: a later file may leave the explanation column out
+  Object.assign(now,change,{et:Math.max(Date.now(),(now.et||0)+1)});return true;
 }
 function editForm(q){
   const f=(id,l,v,rows)=>[h('label',{class:'muted',for:id},l),h('textarea',{id,rows},v)];
