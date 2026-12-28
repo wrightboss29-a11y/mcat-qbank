@@ -47,7 +47,17 @@ Questions are written from general subject knowledge organised by the public AAM
 OpenStax textbooks (CC BY-NC-SA 4.0) and Khan Academy (CC BY-NC-SA) are good free references for checking facts; nothing is copied from them.
 Keep this project non-commercial and do not add copyrighted question text.
 
-## Getting new features
-Open a Claude Code session on this repository and say what you want. When it is done, download the new Mac zip and drag the app over the old one in Applications.
+## Upgrading and adding features without losing anything
+Open a Claude Code session on this repository and say what you want. When it is done:
+1. File → Export everything (a copy of your own, just in case).
+2. Quit the app, unzip the new one, drag it to Applications and choose Replace.
+3. Open it. It says what came across: studied questions, history, notes, your own questions, flags, scores.
 
-Your history stays: it is stored outside the app, the app copies it before a new version first runs, and the tests open saves from older versions before anything ships. For your own peace of mind, File → Export everything before updating.
+Why this is safe: the app holds only the program and the built-in questions. Everything you make is in a separate folder (`~/Library/Application Support/mcat-qbank`) that replacing the app does not touch.
+- Progress is filed under each question's permanent ID, so questions can be corrected or added without moving your history. A removed or reused ID fails the tests.
+- Before a new version first uses your data it copies it. The copy is in Settings and the Bank tab.
+- New versions only add to what is saved. Going back to an older version and forward again keeps the parts it did not know.
+- `tests/upgrade.js` opens real saves from older versions and compares every field. `tests/keep_everything.js`, `tests/data_safety.js`, `tests/audit_fixes.js` and `tests/electron_data.js` cover crashes, a full disk, damaged files, two windows and two devices.
+- To add questions to your own bank later, import the file again under the same bank name. Changed questions update in place, new ones are added, and your own edits stay unless the file changed that question too.
+
+With the web copy on more than one device, reload every device after an update.
