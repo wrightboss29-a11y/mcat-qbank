@@ -3327,7 +3327,8 @@ function snapQuiz(){
   try{const Q=ui.quiz;
     if(Q&&Q.i<Q.ids.length){pendingQ=null;qStr=JSON.stringify({v:1,left:Q.deadline?Math.max(0,Q.deadline-(Q.paused||Date.now())):0,Q})}else if(!pendingQ)qStr=null;
     if(ui.full)fStr=JSON.stringify(ui.full);else if(!pendingF)fStr=null;
-    const at=Date.now(),now=qStr+'|'+fStr;if(now!==lastSnap){lastSnap=now;changed=true;idbSet('session',{q:qStr,f:fStr,at})}
+    const at=Date.now(),now=qStr+'|'+fStr;if(now===lastSnap)return; // nothing new here, so a session another window has moved on with is not overwritten
+    lastSnap=now;changed=true;idbSet('session',{q:qStr,f:fStr,at});
     // written twice: a tab still running an older version removes the first pair
     for(const[k,v]of[[QKEY,qStr],[FKEY,fStr],[QKEY+'2',qStr],[FKEY+'2',fStr]])v?localStorage.setItem(k,v):localStorage.removeItem(k);
     localStorage.setItem('mcatqb_sat',at)}catch{} // only reached if the snapshot fit
@@ -3343,7 +3344,8 @@ window.__flush=flush;
 addEventListener('pagehide',flush);
 addEventListener('visibilitychange',()=>{if(document.hidden)flush();else push()}); // coming back: see what the other device did before writing over it
 // Another window wrote newer progress: take it, so this window cannot overwrite it later.
-addEventListener('storage',e=>{if(e.key!=='mcatqb'||!e.newValue)return;try{const n=load(JSON.parse(e.newValue));
+addEventListener('storage',e=>{if(e.key===SYNC&&mineTs.has(+e.newValue))syncedTs=+e.newValue; // another window synced a version we hold
+  if(e.key!=='mcatqb'||!e.newValue)return;try{const n=load(JSON.parse(e.newValue));
   if((n.epoch||0)===(S.epoch||0)){const t={...n.time};for(const d in S.time)t[d]=Math.max(t[d]||0,S.time[d]);S.time=n.time=t} // study time alone does not make a save newer
   if(newer(n,S)){if(count(n)<count(S))keep('safety','before taking changes from another window');S=n;sig=sigOf();mineTs.add(n.ts);swapped()}
   else if(n.ts!==S.ts&&!mineTs.has(n.ts)&&(n.epoch||0)===(S.epoch||0)){S=merge(S,n);save();swapped()}}catch{}}); // written at the same moment as ours, or handed over late: keep both
@@ -3478,6 +3480,7 @@ async function init(){
   qStr=localStorage.getItem(QKEY)||localStorage.getItem(QKEY+'2');fStr=localStorage.getItem(FKEY)||localStorage.getItem(FKEY+'2');
   const sn=await Promise.race([idbGet('session'),timeout(3000)]).catch(()=>null);
   if(sn&&sn.at>(Number(localStorage.getItem('mcatqb_sat'))||0)){qStr=sn.q;fStr=sn.f} // newer than the copy that fit
+  lastSnap=qStr+'|'+fStr;
   try{const q=JSON.parse(qStr||'null');
     // A deleted question would shift every later position, so a session with a missing question is dropped.
     if(q&&q.v===1&&q.Q&&Array.isArray(q.Q.ids)&&q.Q.ids.length&&q.Q.ids.every(byId)&&Number.isInteger(q.Q.i)&&q.Q.i>=0&&q.Q.i<q.Q.ids.length&&Array.isArray(q.Q.res))pendingQ=q}catch{}
@@ -3723,9 +3726,10 @@ function simView(){
       Q.i+1<n?h('button',{class:'primary',onclick:()=>simGo(Q.i+1)},'Next →'):h('button',{class:'primary',onclick:()=>{Q.spent[id]=(Q.spent[id]||0)+Date.now()-Q.t0;Q.review=true;render()}},'Review all')),
     pal);
 }
-// Anything that throws work away takes a second press.
-const askTwice=(key,label,again,run,attrs={})=>h('button',{...attrs,onclick:()=>{if(ui.sure!==key){ui.sure=key;return render()}ui.sure=null;run()}},ui.sure===key?again:label);
-const delButton=(q,label)=>h('button',{onclick:()=>{if(ui.confirmDel!==q.id){ui.confirmDel=q.id;return render()}ui.confirmDel=null;del(q.id)}},ui.confirmDel===q.id?'Click again to delete it and its history':label);
+// Anything that throws work away takes a second press, soon after the first. A double click is one press.
+const askTwice=(key,label,again,run,attrs={})=>{const armed=()=>ui.sure===key&&Date.now()-ui.sureAt<1e4;
+  return h('button',{...attrs,'data-sure':key,onclick:e=>{if(e.detail>1)return;if(!armed()){ui.sure=key;ui.sureAt=Date.now();render();$('[data-sure="'+CSS.escape(key)+'"]')?.focus();return}ui.sure=null;run()}},armed()?again:label)};
+const delButton=(q,label)=>askTwice('del'+q.id,label,'Click again to delete it and its history',()=>del(q.id));
 function del(id){
   const Q=ui.quiz;keep('safety','before deleting a question');S.custom=S.custom.filter(c=>c.id!==id);for(const m of[S.answers,S.flags,S.notes,S.susp,S.bury,S.tags])delete m[id];Q.orders={};Q.struck={};
   for(let j=Q.ids.length-1;j>=0;j--)if(Q.ids[j]===id){Q.ids.splice(j,1);if(j<Q.res.length)Q.res.splice(j,1);if(j<Q.i)Q.i--} // also drops relearning repeats
@@ -3799,7 +3803,7 @@ async function addingQuestions(work){
   const had=new Set(S.custom.map(q=>q.id)),epoch=S.epoch;ui.changed=[];ui.msg=await work();
   const restored=S.epoch!==epoch;ui.added=restored?null:S.custom.filter(q=>!had.has(q.id)).map(q=>q.id);if(restored)ui.changed=[];render();
 }
-const untouched=id=>byId(id)&&!S.answers[id]&&!S.notes[id]&&!S.flags[id]&&!S.susp[id]&&!S.tags[id];
+const untouched=id=>byId(id)&&byId(id).was==null&&!S.answers[id]&&!S.notes[id]&&!S.flags[id]&&!S.susp[id]&&!S.tags[id];
 function undoAdd(){
   const add=(ui.added||[]).filter(untouched),old=(ui.changed||[]).filter(c=>byId(c.was.id)&&content(byId(c.was.id))===c.now);if(!add.length&&!old.length)return false;
   return h('button',{onclick:()=>{
@@ -3922,6 +3926,8 @@ function browseKeys(e){
 function render(){
   if(!ui.quiz&&ui.full)keepFull(); // left part way: keep it so Today can offer the next section
   clearInterval(tick);snapQuiz();drawnDay=day();
+  // a "click again" that was not followed through does not wait for you on another screen
+  const place=ui.quiz?'quiz '+ui.quiz.i:ui.tab;if(place!==lastPlace){if(lastPlace!=null){ui.sure=ui.confirmDel=ui.confirmForget=ui.delPack=ui.confirmBak=null;ui.confirmReset=false}lastPlace=place}
   const old=$('.passage'),was=old&&[old.textContent,old.scrollTop];
   $('#app').replaceChildren(header(),...(ui.quiz?[ui.quiz.paused?pausedView():quizView()]:[nav(),tabView()]),footer());
   const now=was&&$('.passage');if(now&&now.textContent===was[0])now.scrollTop=was[1];
@@ -3996,7 +4002,7 @@ function statsView(){
   // D: per study day, n every answer, r right, w missed, nw new, t seconds. With a subject chosen only the answer history can say, so repeats are not in it.
   const num=x=>Number.isFinite(x)?x:0,D={},at=d=>D[d]||(D[d]={n:0,r:0,w:0,nw:0,t:0});
   if(sj)H.forEach((e,i)=>{const o=at(HD[i]);o.n++;e[2]?o.r++:o.w++;if(e[6])o.nw++;o.t+=e[3]/10});
-  else{for(const[d,v]of Object.entries(S.log)){const o=at(d);o.n=num(doneToday(d));o.r=num(v.ok);o.w=Math.max(0,num(v.done)-o.r);o.nw=num(v.new)}for(const d in S.time)at(d).t=num(S.time[d])}
+  else{for(const[d,v]of Object.entries(S.log)){const o=at(d);o.n=Math.max(num(doneToday(d)),num(v.done));o.r=num(v.ok);o.w=Math.max(0,num(v.done)-o.r);o.nw=num(v.new)}for(const d in S.time)at(d).t=num(S.time[d])}
   const seenDays=Object.keys(D).map(Number).filter(Number.isFinite),firstDay=Math.min(today,...seenDays),span=R==='all'?today-firstDay+1:+R,start=today-span+1;
   const sum=(k,a=start,b=today)=>{let t=0;for(const d of seenDays)if(d>=a&&d<=b)t+=D[d][k];return t},acc=(a,b)=>pct(sum('r',a,b),sum('r',a,b)+sum('w',a,b));
   const active=(a,b)=>seenDays.filter(d=>d>=a&&d<=b&&(D[d].n||(!sj&&D[d].t))).length,before=R!=='all'&&firstDay<start?[start-span,start-1]:null;
@@ -4011,7 +4017,7 @@ function statsView(){
   const n=sum('n'),a=acc(start,today),pa=before&&acc(...before);
   const overview=()=>{
     const G=groups(start,today),known=by(now,topicOf),rank=[...known].filter(([,o])=>o.n>=4).sort((x,y)=>x[1].r/x[1].n-y[1].r/y[1].n),low=rank.filter(([,o])=>o.r/o.n<.8).slice(0,3),high=rank.filter(([t,o])=>o.r/o.n>=.8&&!low.some(l=>l[0]===t)).reverse().slice(0,3);
-    const unseen=all.filter(q=>!ans(q.id)&&!S.susp[q.id]).length,left=daysLeft(),pace14=Math.round(sum('nw',today-13,today)/Math.max(1,Math.min(14,today-firstDay+1))*10)/10,finish=pace14>0?Math.ceil(unseen/pace14):null;
+    const seenQ=all.filter(q=>ans(q.id)).length,unseen=all.filter(q=>!ans(q.id)&&!S.susp[q.id]).length,left=daysLeft(),pace14=Math.round(sum('nw',today-13,today)/Math.max(1,Math.min(14,today-firstDay+1))*10)/10,finish=pace14>0?Math.ceil(unseen/pace14):null;
     return [
       h('p',{class:'lead'},n?'You answered '+n.toLocaleString()+(n===1?' question':' questions')+' in '+period+(a!=null?' and got '+a+'% right':'')+(pa!=null&&a!=null?a===pa?', the same as the period before.':', '+(a>pa?'up ':'down ')+Math.abs(a-pa)+' points on the period before.':'.'):'No answers in '+period+' yet.'),
       h('h2',{},'Today'),h('div',{class:'tiles'},big(sj?D[today]?.n||0:doneToday(),'Done today'),!sj&&big(S.log[today]?.fc||0,'Flashcards today'),big(mins(D[today]?.t||0),sj?'Time answering':'Time in the app'),big(pctText(D[today]?.r,(D[today]?.r||0)+(D[today]?.w||0)),'Correct today'),!sj&&big(streak(),'Day streak')),
@@ -4020,7 +4026,7 @@ function statsView(){
       before&&h('p',{class:'muted'},'Arrows compare with the '+R+' days before.'),
       h('h2',{},G[0].a===G[0].b?'Answers per day':'Answers over time'),plot('Answers over time',G.map(g=>{const r=sum('r',g.a,g.b),w=sum('w',g.a,g.b);return {...g,v:[r,w,...(sj?[]:[Math.max(0,sum('n',g.a,g.b)-r-w)])]}}),{names:['Right','Missed',...(sj?[]:['Repeats and cram'])]}),
       h('h2',{},'Percent correct over time'),(g=>g.filter(x=>x.v[0]!=null).length>1?plot('Percent correct',g,{line:true,max:100,fmt:v=>v+'%',names:['Correct'],ref:a!=null?{v:a,name:'Average '+a+'%'}:null}):none('This line appears once you have 5 or more answers on two different days.'))(G.map(g=>{const m=sum('r',g.a,g.b)+sum('w',g.a,g.b);return {...g,v:[m>=5?acc(g.a,g.b):null],note:m?m+' answers':''}})),
-      h('h2',{},'Road to your exam'),meter(all.length-unseen,all.length),h('p',{class:'muted'},(all.length-unseen).toLocaleString()+' of '+all.length.toLocaleString()+' questions seen. '+(unseen?(pace14?'At your pace of '+pace14+' new a day over the last two weeks you would see the rest in '+finish+' days'+(left>0?', '+(finish<=left?'before':'after')+' your exam in '+left+' days. ':'. '):'No new questions in the last two weeks. ')+(left>0?'Seeing them all by then takes '+Math.ceil(unseen/left)+' new a day.':'Set your exam date at the top to see if that is enough.'):'You have seen every one.')),
+      h('h2',{},'Road to your exam'),meter(seenQ,all.length),h('p',{class:'muted'},seenQ.toLocaleString()+' of '+all.length.toLocaleString()+' questions seen. '+(unseen?(pace14?'At your pace of '+pace14+' new a day over the last two weeks you would see the rest in '+finish+' days'+(left>0?', '+(finish<=left?'before':'after')+' your exam in '+left+' days. ':'. '):'No new questions in the last two weeks. ')+(left>0?'Seeing them all by then takes '+Math.ceil(unseen/left)+' new a day.':'Set your exam date at the top to see if that is enough.'):'Nothing new is left.')),
       (low.length||high.length)?h('div',{class:'pair'},[['Work on these',low],['Going well',high]].map(([t,l])=>l.length>0&&h('div',{},h('h2',{},t),l.map(([k,o])=>line(k,o,null,()=>practiceSet(live().filter(q=>q.topic===k&&(!sj||subjOf(q)===sj)),k)))))):none('Your weakest and strongest topics appear after 4 answers in a topic.')]};
   const accuracy=()=>{
     if(!now.length)return none('No graded answers in '+period+' yet.');
@@ -4385,8 +4391,8 @@ const SHEET=[['Mechanics','v = v₀ + at · x = v₀t + ½at² · v² = v₀² +
 ['Constants','R = 8.31 J/(mol·K) = 0.0821 L·atm/(mol·K) · F = 96,485 C/mol · N_A = 6.02 × 10²³ · h = 6.63 × 10⁻³⁴ J·s · c = 3.0 × 10⁸ m/s · e = 1.60 × 10⁻¹⁹ C · k = 8.99 × 10⁹ N·m²/C² · g = 9.8 m/s² (10 for estimates)']];
 const sheetBlock2=()=>h('details',{},h('summary',{},'Equation and constant sheet'),SHEET.map(([t,x])=>h('p',{class:'muted'},h('b',{},t+': '),x)));
 let lastIn=Date.now(),tTick=0,lastRR=0;
-['pointerdown','keydown','scroll','touchstart'].forEach(e=>addEventListener(e,()=>lastIn=Date.now(),{passive:true}));
-let drawnDay;
+['pointerdown','keydown','scroll','touchstart'].forEach(e=>addEventListener(e,()=>{if(Date.now()-lastIn>6e4)push();lastIn=Date.now()},{passive:true})); // back after a break: look at the account first
+let drawnDay,lastPlace;
 setInterval(()=>{if(loaded&&drawnDay!==day()&&!ui.quiz&&!ui.edit&&!typing())render(); // left open overnight: show the new study day
   if(document.visibilityState!=='visible'||Date.now()-lastIn>12e4)return;
   const d=day();S.time[d]=(S.time[d]||0)+5;if(++tTick%6===0){save();dailyBackup()}snapQuiz();const rr=relearnReady();if(rr!==lastRR){lastRR=rr;if(!ui.quiz&&ui.tab==='today'&&!typing())render()}},5000);
@@ -4401,7 +4407,7 @@ function picsFor(q){
 const credit=p=>['Picture: '+p.by+', '+p.lic+', ',h('a',{href:p.src,target:'_blank',rel:'noopener'},'Wikimedia Commons'),'. Resized.'];
 function zoomPic(k){
   const p=PICS[k];$('#zoom')?.remove();
-  const d=h('dialog',{id:'zoom','aria-label':p.t,onclose:()=>d.remove(),onclick:e=>{if(e.target===d)d.close()}},h('h2',{},p.t),h('img',{src:p.d,alt:p.t}),h('p',{},p.c),h('p',{class:'muted'},credit(p)),h('form',{method:'dialog'},h('button',{class:'primary'},'Close')));
+  const d=h('dialog',{id:'zoom','aria-label':p.t,onclose:()=>d.remove(),onclick:e=>{if(e.target===d)d.close()}},h('h2',{},p.t),h('img',{src:p.d,alt:p.t}),h('p',{},p.c),h('p',{class:'muted'},credit(p)),h('form',{method:'dialog'},h('button',{class:'primary',autofocus:true},'Close')));
   document.body.append(d);d.showModal();
 }
 const picBlock=q=>{const l=picsFor(q);return l.length>0&&h('div',{class:'pics'},l.map((k,i)=>{const p=PICS[k];return h('figure',{'data-pic':k},h('button',{class:'pic','aria-label':'Enlarge: '+p.t,onclick:()=>zoomPic(k)},h('img',{src:p.d,alt:p.t,width:p.w,height:p.h})),
@@ -4669,7 +4675,8 @@ const badWhy=r=>!r||typeof r!=='object'?'not an object':typeof r.front==='string
 const exactKey=q=>JSON.stringify([q.q,q.passage||'',q.choices,q.back,q.stem,q.exam]);
 const mostChoices=(a,b)=>a.choices.length>1&&a.choices.length===b.choices.length&&b.choices.filter(c=>!a.choices.includes(c)).length<=1;
 const content=q=>JSON.stringify([q.q,q.passage||'',q.choices,q.answer,q.why||'',q.back||'',q.stem||'',q.exam||'',q.ex||null,q.topic,q.section,q.subj||null,q.cat||null,q.lvl||null]);
-const APP_ID=/^c[0-9a-z]{11,}$/; // ids this app makes; anything else was typed by hand and can repeat between banks
+// Ids this app makes hold the time they were made. Anything else was typed by hand and can repeat between banks.
+const APP_ID={test:id=>{const t=/^c[0-9a-z]{9,13}$/.test(id)?parseInt(id.slice(1,9),36):0;return t>1.79e12&&t<Date.now()+864e5}};
 const goodId=v=>typeof v==='string'&&/^[\p{L}\p{N}][\p{L}\p{N}_.:-]{0,139}$/u.test(v)&&!(v in {});
 // A typed id is only unique inside its own bank, so it is filed as bank:id, with a mark made from the question so that
 // two different files with the same name never share one. The file's own id is kept in ref. Without a bank name it is not used.
@@ -4701,11 +4708,11 @@ function importText(t,pack,update){
     if(update&&!old)old=exact.get(exactKey(q))||(!q.card&&(stems.get(q.q)||[]).find(x=>!x.card&&!taken.has(x.id)&&!inFile.has(exactKey(x))&&(raw.passage===undefined||(x.passage||'')===q.passage)&&mostChoices(x,q)&&(x.pack===q.pack||right(x)===right(q))));
     if(old){
       if(taken.has(old.id)){dup++;return}taken.add(old.id);
-      if(old.was!=null){if(old.was===fileSays(q)){kept++;return}lost++}
+      const edited=old.was!=null;if(edited&&old.was===fileSays(q)){kept++;return}
       if(rid&&own!==old.id)old.ref=rid;
       // what the file leaves out stays as it was
       for(const k of['subj','cat','lvl','fc','key','cause','stem','exam'])q[k]??=old[k];
-      if(!raw.topic&&!raw.cat)q.topic=old.topic;
+      if(!raw.topic&&!(q.card&&raw.cat))q.topic=old.topic;
       if(!raw.section&&!raw.subj&&!raw.subject&&!raw.cat){q.section=old.section;q.subj=old.subj}
       if(raw.passage===undefined)q.passage=old.passage;
       if(raw.ai===undefined)q.ai=old.ai;
@@ -4713,6 +4720,7 @@ function importText(t,pack,update){
       if(!q.ex&&old.ex&&(q.answer===old.answer||right(q)===right(old))&&mostChoices(old,q))q.ex=q.choices.map(c=>old.ex[old.choices.indexOf(c)]||'');
       q.id=old.id;q.pack=old.pack;
       if(content(q)===content(old)){dup++;return}
+      if(edited)lost++;
       if(!upd)keep('safety','before updating questions from a file');
       upd++;(ui.changed??=[]).push({was:{...old},now:content(q)});const ref=old.ref;for(const k in old)delete old[k];Object.assign(old,q,{et:Date.now()});if(ref)old.ref=ref;return}
     if(have.has(exactKey(q))){dup++;return}
@@ -4806,7 +4814,7 @@ function quizView(){
       noteBox(q),
       h('div',{class:'row'},h('button',{onclick:()=>toggleFlag(q.id)},S.flags[q.id]?'Saved for later ✓':'Save for later'),reportButton(q),
         Q.undo?.id===q.id&&Q.res.length===Q.i+1&&h('button',{onclick:undo},'Undo answer'),
-        nd<365&&h('button',{onclick:()=>{ans(q.id).due=day()+365;save();render()}},'Stop reviewing'),
+        nd<365&&h('button',{onclick:()=>{const a=ans(q.id);a.due=day()+365;a.t=Math.max(Date.now(),(a.t||0)+1);save();render()}},'Stop reviewing'),
         h('button',{onclick:()=>{S.susp[q.id]?unsuspend(q.id):(S.susp[q.id]=true);save();render()}},S.susp[q.id]?'Unsuspend':'Suspend'),
         !S.susp[q.id]&&h('button',{onclick:()=>{buried(q.id)?delete S.bury[q.id]:(S.bury[q.id]=day()+1);save();render()}},buried(q.id)?'Unbury':'Bury until tomorrow'),
         S.custom.some(c=>c.id===q.id)&&h('button',{onclick:()=>{ui.edit=q.id;render()}},'Edit question'),
