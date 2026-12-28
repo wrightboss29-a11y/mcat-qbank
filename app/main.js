@@ -150,7 +150,7 @@ const fileMenu={label:'File',submenu:[
 // Menu items that act inside the page.
 function command(c){if(win)win.webContents.executeJavaScript('window.__menu&&window.__menu('+JSON.stringify(c)+')').catch(()=>{})}
 const goMenu={label:'Go',submenu:[...['Today','Subjects','Practice','Saved','Plan','Stats','Browse','Exams','Bank'].map((label,i)=>({label,accelerator:'CmdOrCtrl+'+(i+1),click:()=>command(label.toLowerCase())})),
-  {type:'separator'},{label:'Settings',accelerator:'CmdOrCtrl+,',click:()=>command('settings')},{label:'Find a question…',accelerator:'CmdOrCtrl+F',click:()=>command('find')}]};
+  {label:'Notes',click:()=>command('notes')},{type:'separator'},{label:'Settings',accelerator:'CmdOrCtrl+,',click:()=>command('settings')},{label:'Find a question…',accelerator:'CmdOrCtrl+F',click:()=>command('find')}]};
 const helpMenu={role:'help',submenu:[{label:'Keyboard shortcuts',accelerator:'CmdOrCtrl+/',click:()=>command('help')}]};
 Menu.setApplicationMenu(Menu.buildFromTemplate([{role:'appMenu'},fileMenu,{role:'editMenu'},goMenu,{role:'viewMenu'},{role:'windowMenu'},helpMenu]));
 if(!app.requestSingleInstanceLock())app.quit();

@@ -9,6 +9,9 @@ Saved progress exists only on the user's device, so a change that loses it canno
 - Question or wording edit: `sh tests/run.sh fixes` only. No Mac build.
 - Saving, loading, backup or sync change: also run `data_safety`, `autosave`, and `mac`.
 
+## Big jobs
+- When a request holds a lot of work or many tasks, run a swarm (parallel subagents): Sonnet for the work, Opus 5.6 at high effort to check it and the whole build. Wright asked for this on 2026-12-28.
+
 ## Delivering
 - Rebuild Mac zips and republish the hosted page only when the change is being shipped, because both are slow.
 - Hosted page: https://claude.ai/artifact/4CdsVMGP9es2aLKvGqVxmS (read it before replacing it).
