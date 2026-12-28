@@ -3191,7 +3191,7 @@ function merge(a,b){
   for(const id in o.answers){const x=o.answers[id],y=n.answers[id];if(y&&((x.t||0)>(y.t||0)||(!x.t&&!y.t&&x.right+x.wrong>y.right+y.wrong)))m.answers[id]=x}
   for(const d in o.bury)m.bury[d]=Math.max(o.bury[d],n.bury[d]||0);
   for(const d in o.time)m.time[d]=Math.max(o.time[d],n.time[d]||0);
-  for(const d in o.log){const x=o.log[d],y=n.log[d];if(y)m.log[d]={done:Math.max(x.done||0,y.done||0),ok:Math.max(x.ok||0,y.ok||0),new:Math.max(x.new||0,y.new||0),cards:Math.max(x.cards??x.done??0,y.cards??y.done??0),fc:Math.max(x.fc||0,y.fc||0)}}
+  for(const d in o.log){const x=o.log[d],y=n.log[d];if(y)m.log[d]={done:Math.max(x.done||0,y.done||0),ok:Math.max(x.ok||0,y.ok||0),new:Math.max(x.new||0,y.new||0),cards:Math.max(x.cards??x.done??0,y.cards??y.done??0),fc:Math.max(x.fc||0,y.fc||0),...(x.bl||y.bl?{bl:Math.max(x.bl||0,y.bl||0)}:{})}}
   for(const id in o.tags)if(n.tags[id])m.tags[id]=[...new Set([...n.tags[id],...o.tags[id]])].slice(0,20);
   const seen=new Set(n.hist.map(e=>e[0]+'|'+e[1]));m.hist=[...n.hist,...o.hist.filter(e=>!seen.has(e[0]+'|'+e[1]))].sort((x,y)=>x[0]-y[0]).slice(-HIST_MAX);
   const by=(k,key)=>{const have=new Set(n[k].map(key));m[k]=[...n[k],...o[k].filter(x=>!have.has(key(x)))]};
@@ -3661,7 +3661,7 @@ function simGo(i){const Q=ui.quiz;if(Q.i<Q.ids.length&&!Q.review)Q.spent[Q.ids[Q
 function simFinish(){
   const Q=ui.quiz;if(!Q||!Q.sim||Q.i>=Q.ids.length)return;
   if(!Q.review)Q.spent[Q.ids[Q.i]]=(Q.spent[Q.ids[Q.i]]||0)+Date.now()-Q.t0;
-  holdSave=true;try{Q.ids.forEach(id=>{const q=byId(id),pk=Q.picks[id],ok=pk===q.answer,ms=Q.spent[id]||0;if(pk!=null)countAnswer(q);if(pk!=null||ms>=2000)grade(q,ok,ms,null); // running out of time says nothing about a question never read
+  holdSave=true;try{Q.ids.forEach(id=>{const q=byId(id),pk=Q.picks[id],ok=pk===q.answer,ms=Q.spent[id]||0;if(pk!=null)countAnswer(q);if(pk!=null||ms>=2000){grade(q,ok,ms,null);if(pk==null){S.hist.at(-1)[8]=1;const L=S.log[day()];L.bl=(L.bl||0)+1}} // seen but left blank: scheduled as a miss, not counted as an answer. Running out of time says nothing about a question never read
     Q.res.push({id,ok,picked:pk,ms,un:pk==null,re:false,conf:null})})}finally{holdSave=false}
   save();
   if(ui.full){ui.full.res.push({sec:Q.sec,ok:Q.res.filter(x=>x.ok).length,n:Q.ids.length});
@@ -3799,7 +3799,7 @@ const csvCell=v=>{let t=String(v??'');if(/^[=+\-@\t\r]/.test(t))t="'"+t;return /
 const csvOf=rows=>rows.map(r=>r.map(csvCell).join(',')).join('\n')+'\n';
 const localStamp=t=>new Date(t-new Date(t).getTimezoneOffset()*6e4).toISOString();
 const historyCSV=()=>csvOf([['date','time','result','seconds','feeling 1-5','first time','subject','topic','question id','question'],
-  ...S.hist.map(e=>{const s=localStamp(e[0]*1000),q=byId(e[1]);return [s.slice(0,10),s.slice(11,19),e[2]?'right':'wrong',(e[3]/10).toFixed(1),e[7]||'',e[6]?'yes':'no',q?SUBJ[subjOf(q)]||'':'',q?q.topic:'',e[1],q?q.q:'(no longer in your bank)']})]);
+  ...S.hist.map(e=>{const s=localStamp(e[0]*1000),q=byId(e[1]);return [s.slice(0,10),s.slice(11,19),e[8]?'blank':e[2]?'right':'wrong',(e[3]/10).toFixed(1),e[7]||'',e[6]?'yes':'no',q?SUBJ[subjOf(q)]||'':'',q?q.topic:'',e[1],q?q.q:'(no longer in your bank)']})]);
 const daysCSV=()=>csvOf([['study day','answers','flashcards','graded','graded right','new questions','minutes'],
   ...[...new Set([...Object.keys(S.log),...Object.keys(S.time)])].map(Number).filter(Number.isFinite).sort((a,b)=>a-b).map(d=>{const L=S.log[d]||{};return [new Date(d*864e5).toISOString().slice(0,10),doneToday(d),L.fc||0,L.done||0,L.ok||0,L.new||0,Math.round((S.time[d]||0)/60)]})]);
 // The questions and cards you added, in the form the import box reads back.
@@ -3932,11 +3932,13 @@ function browseKeys(e){
 }
 
 /* ---------- views ---------- */
+let armT=null;function disarm(){ui.sure=ui.confirmDel=ui.confirmForget=ui.delPack=ui.confirmBak=null;ui.confirmReset=false}
 function render(){
   if(!ui.quiz&&ui.full)keepFull(); // left part way: keep it so Today can offer the next section
   clearInterval(tick);snapQuiz();if(loaded)snapCars();drawnDay=day();
   // a "click again" that was not followed through does not wait for you on another screen
-  const place=ui.quiz?'quiz '+ui.quiz.i:ui.tab;if(place!==lastPlace){if(lastPlace!=null){ui.sure=ui.confirmDel=ui.confirmForget=ui.delPack=ui.confirmBak=null;ui.confirmReset=false}lastPlace=place}
+  const place=ui.quiz?'quiz '+ui.quiz.i:ui.tab;if(place!==lastPlace){if(lastPlace!=null)disarm();lastPlace=place}
+  clearTimeout(armT);if(ui.confirmDel||ui.confirmForget||ui.delPack||ui.confirmBak||ui.confirmReset)armT=setTimeout(()=>{disarm();if(!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName))render()},10000); // a forgotten first press must not make the next one final
   const old=$('.passage'),was=old&&[old.textContent,old.scrollTop];
   const f=document.activeElement,named=e=>e.id||e.getAttribute('aria-label')||e.textContent,kept=!ui.quiz&&f&&$('#app').contains(f)&&f.matches('button:focus-visible,input[type=checkbox]:focus-visible,select:focus-visible,summary:focus-visible')&&[f.tagName,named(f)];
   $('#app').replaceChildren(header(),...(ui.quiz?[ui.quiz.paused?pausedView():quizView()]:[nav(),tabView()]),footer());
@@ -3964,14 +3966,14 @@ const mins=sec=>sec>=3600?Math.floor(sec/3600)+'h '+String(Math.round(sec%3600/6
 function heatmap(per,mx){
   const today=day(),dow=(today+3)%7,first=today-dow-26*7;// weeks start on Monday
   return h('div',{class:'heatwrap'},h('div',{class:'heat',role:'img','aria-label':'Study calendar, last 27 weeks'},[...Array(27*7)].map((_,i)=>{const d=first+i,c=per[d]||0;
-    return d>today?h('i',{style:'visibility:hidden'}):h('i',{title:new Date(d*864e5+12*36e5).toLocaleDateString()+': '+c+(c===1?' answer':' answers'),style:c?'background:var(--accent);opacity:'+(.25+.75*c/mx):''})})));
+    return d>today?h('i',{style:'visibility:hidden'}):h('i',{title:new Date(d*864e5).toLocaleDateString(undefined,{timeZone:'UTC'})+': '+c+(c===1?' answer':' answers'),style:c?'background:var(--accent);opacity:'+(.25+.75*c/mx):''})})));
 }
 // The last two weeks, newest first. A study day runs from the roll-over hour to the same hour next morning.
 function dayTable(){
   const h2=rollHour(),label=d=>new Date(d*864e5).toLocaleDateString(undefined,{weekday:'short',month:'short',day:'numeric',timeZone:'UTC'});
   return h('div',{},h('p',{class:'muted'},'A day ends at '+(h2?h2+' am':'midnight')+'. Done counts every answer, including repeats and cram.'),
     h('div',{class:'scroll'},h('table',{'data-days':1},h('tr',{},['Day','Done','Flashcards','Right','Minutes'].map(t=>h('th',{},t))),
-      [...Array(14)].map((_,i)=>day()-i).map(d=>{const L=S.log[d]||{};return h('tr',{},[label(d),doneToday(d),L.fc||0,L.done&&doneToday(d)?Math.round(100*(L.ok||0)/L.done)+'%':'-',Math.round((S.time[d]||0)/60)].map(t=>h('td',{},t+'')))}))));
+      [...Array(14)].map((_,i)=>day()-i).map(d=>{const L=S.log[d]||{};return h('tr',{},[label(d),doneToday(d),L.fc||0,L.done&&doneToday(d)?Math.round(100*(L.ok||0)/Math.max(1,L.done-(L.bl||0)))+'%':'-',Math.round((S.time[d]||0)/60)].map(t=>h('td',{},t+'')))}))));
 }
 /* ---------- charts ---------- */
 const niceMax=v=>{const p=10**Math.floor(Math.log10(Math.max(1,v)));return v<=4?4:[1,2,4,5,10].map(m=>m*p).find(m=>m>=v)||10};
@@ -4009,14 +4011,14 @@ const STAT_TABS=[['overview','Overview'],['accuracy','Accuracy'],['reviews','Rev
 const pct=(r,n)=>n?Math.round(100*r/n):null,pctText=(r,n)=>n?pct(r,n)+'%':'–';
 function statsView(){
   showTip();
-  const R=ui.sr||'30',sj=ui.ssj||'',tab=ui.sv||'overview',today=day(),mine=e=>{if(!sj)return true;const q=byId(e[1]);return !!q&&subjOf(q)===sj},H=S.hist.filter(mine),HD=H.map(e=>tsDay(e[0]*1000));
+  const R=ui.sr||'30',sj=ui.ssj||'',tab=ui.sv||'overview',today=day(),mine=e=>{if(e[8])return false;if(!sj)return true;const q=byId(e[1]);return !!q&&subjOf(q)===sj},H=S.hist.filter(mine),HD=H.map(e=>tsDay(e[0]*1000));
   // D: per study day, n every answer, r right, w missed, nw new, t seconds. With a subject chosen only the answer history can say, so repeats are not in it.
   const num=x=>Number.isFinite(x)?x:0,D={},at=d=>D[d]||(D[d]={n:0,r:0,w:0,nw:0,t:0});
   if(sj)H.forEach((e,i)=>{const o=at(HD[i]);o.n++;e[2]?o.r++:o.w++;if(e[6])o.nw++;o.t+=e[3]/10});
-  else{for(const[d,v]of Object.entries(S.log)){const o=at(d);o.n=Math.max(num(doneToday(d)),num(v.done));o.r=num(v.ok);o.w=Math.max(0,num(v.done)-o.r);o.nw=num(v.new)}for(const d in S.time)at(d).t=num(S.time[d])}
+  else{for(const[d,v]of Object.entries(S.log)){const o=at(d);o.n=num(doneToday(d));o.r=num(v.ok);o.w=Math.max(0,Math.min(num(v.done)-o.r-num(v.bl),o.n-o.r));o.nw=num(v.new)}for(const d in S.time)at(d).t=num(S.time[d])}
   const seenDays=Object.keys(D).map(Number).filter(Number.isFinite),firstDay=Math.min(today,...seenDays),span=R==='all'?today-firstDay+1:+R,start=today-span+1;
   const sum=(k,a=start,b=today)=>{let t=0;for(const d of seenDays)if(d>=a&&d<=b)t+=D[d][k];return t},acc=(a,b)=>pct(sum('r',a,b),sum('r',a,b)+sum('w',a,b));
-  const active=(a,b)=>seenDays.filter(d=>d>=a&&d<=b&&(D[d].n||(!sj&&D[d].t))).length,before=R!=='all'&&firstDay<start?[start-span,start-1]:null;
+  const active=(a,b)=>seenDays.filter(d=>d>=a&&d<=b&&D[d].n).length,before=R!=='all'&&firstDay<start?[start-span,start-1]:null;
   const now=H.filter((e,i)=>HD[i]>=start),past=before?H.filter((e,i)=>HD[i]>=before[0]&&HD[i]<=before[1]):[];
   const by=(list,f)=>{const m=new Map();for(const e of list){const k=f(e);if(k==null)continue;const o=m.get(k)||{r:0,n:0,t:0};o.n++;o.r+=e[2]?1:0;o.t+=e[3]/10;m.set(k,o)}return m};
   const change=(x,y,unit='')=>{if(x==null||y==null)return null;const d=x-y;return d?h('em',{class:d>0?'up':'down'},(d>0?'▲ ':'▼ ')+Math.abs(d)+unit):h('em',{},'no change')};
@@ -4028,7 +4030,7 @@ function statsView(){
   const n=sum('n'),a=acc(start,today),pa=before&&acc(...before);
   const overview=()=>{
     const G=groups(start,today),known=by(now,topicOf),rank=[...known].filter(([,o])=>o.n>=4).sort((x,y)=>x[1].r/x[1].n-y[1].r/y[1].n),low=rank.filter(([,o])=>o.r/o.n<.8).slice(0,3),high=rank.filter(([t,o])=>o.r/o.n>=.8&&!low.some(l=>l[0]===t)).reverse().slice(0,3);
-    const seenQ=all.filter(q=>ans(q.id)).length,unseen=all.filter(q=>!ans(q.id)&&!S.susp[q.id]).length,left=daysLeft(),pace14=Math.round(sum('nw',today-13,today)/Math.max(1,Math.min(14,today-firstDay+1))*10)/10,finish=pace14>0?Math.ceil(unseen/pace14):null;
+    const seenQ=all.filter(q=>ans(q.id)).length,unseen=all.filter(q=>!ans(q.id)&&!S.susp[q.id]).length,left=daysLeft(),pace14=Math.round(sum('nw',today-13,today)/Math.max(1,Math.min(14,today-firstDay+1))*10)/10,finish=pace14>0?Math.ceil(unseen/pace14):null,room=Math.max(0,left-7); // the last 7 days bring no new questions
     return [
       h('p',{class:'lead'},n?'You answered '+n.toLocaleString()+(n===1?' question':' questions')+' in '+period+(a!=null?' and got '+a+'% right':'')+(pa!=null&&a!=null?a===pa?', the same as the period before.':', '+(a>pa?'up ':'down ')+Math.abs(a-pa)+' points on the period before.':'.'):'No answers in '+period+' yet.'),
       h('h2',{},'Today'),h('div',{class:'tiles'},big(sj?D[today]?.n||0:doneToday(),'Done today'),!sj&&big(S.log[today]?.fc||0,'Flashcards today'),big(mins(D[today]?.t||0),sj?'Time answering':'Time in the app'),big(pctText(D[today]?.r,(D[today]?.r||0)+(D[today]?.w||0)),'Correct today'),!sj&&big(streak(),'Day streak')),
@@ -4037,7 +4039,7 @@ function statsView(){
       before&&h('p',{class:'muted'},'Arrows compare with the '+R+' days before.'),
       h('h2',{},G[0].a===G[0].b?'Answers per day':'Answers over time'),plot('Answers over time',G.map(g=>{const r=sum('r',g.a,g.b),w=sum('w',g.a,g.b);return {...g,v:[r,w,...(sj?[]:[Math.max(0,sum('n',g.a,g.b)-r-w)])]}}),{names:['Right','Missed',...(sj?[]:['Repeats and cram'])]}),
       h('h2',{},'Percent correct over time'),(g=>g.filter(x=>x.v[0]!=null).length>1?plot('Percent correct',g,{line:true,max:100,fmt:v=>v+'%',names:['Correct'],ref:a!=null?{v:a,name:'Average '+a+'%'}:null}):none('This line appears once you have 5 or more answers on two different days.'))(G.map(g=>{const m=sum('r',g.a,g.b)+sum('w',g.a,g.b);return {...g,v:[m>=5?acc(g.a,g.b):null],note:m?m+' answers':''}})),
-      h('h2',{},'Road to your exam'),meter(seenQ,all.length),h('p',{class:'muted'},seenQ.toLocaleString()+' of '+all.length.toLocaleString()+' questions seen. '+(unseen?(pace14?'At your pace of '+pace14+' new a day over the last two weeks you would see the rest in '+finish+' days'+(left>0?', '+(finish<=left?'before':'after')+' your exam in '+left+' days. ':'. '):'No new questions in the last two weeks. ')+(left>0?'Seeing them all by then takes '+Math.ceil(unseen/left)+' new a day.':'Set your exam date at the top to see if that is enough.'):'Nothing new is left.')),
+      h('h2',{},'Road to your exam'),meter(seenQ,all.length),h('p',{class:'muted'},seenQ.toLocaleString()+' of '+all.length.toLocaleString()+' questions seen. '+(unseen?(pace14?'At your pace of '+pace14+' new a day over the last two weeks you would see the rest in '+finish+' days'+(left>0?finish<=room?', in time for your exam in '+left+' days. ':', too late for your exam in '+left+' days, since its last week brings no new ones. ':'. '):'No new questions in the last two weeks. ')+(left>0?room?'Seeing them all by then takes '+Math.ceil(unseen/room)+' new a day.':'The last week is for reviews only.':'Set your exam date at the top to see if that is enough.'):'Nothing new is left.')),
       (low.length||high.length)?h('div',{class:'pair'},[['Work on these',low],['Going well',high]].map(([t,l])=>l.length>0&&h('div',{},h('h2',{},t),l.map(([k,o])=>line(k,o,null,()=>practiceSet(live().filter(q=>q.topic===k&&(!sj||subjOf(q)===sj)),k)))))):none('Your weakest and strongest topics appear after 4 answers in a topic.')]};
   const accuracy=()=>{
     if(!now.length)return none('No graded answers in '+period+' yet.');
@@ -4045,8 +4047,8 @@ function statsView(){
     const L=by(now,ofQ(q=>q.lvl?(sj?q.topic:subjOf(q))+'|'+q.lvl:null)),keys=[...S1.keys()].sort((x,y)=>S1.get(x).r/S1.get(x).n-S1.get(y).r/S1.get(y).n);
     const C=by(now,ofQ(catOf)),F=by(now,e=>e[7]||null),T=by(now,e=>e[3]<300?0:e[3]<600?1:e[3]<=TARGET_S*10?2:3),W=[...by(now,topicOf)].filter(([,o])=>o.n>=3).sort((x,y)=>x[1].r/x[1].n-y[1].r/y[1].n).slice(0,8);
     const cell=o=>o?h('td',{class:'heatcell',style:o.n>=3?'--m:'+Math.round(o.r/o.n*46)+'%':''},h('b',{},o.n>=3?pct(o.r,o.n)+'%':'–'),h('small',{},o.n+'')):h('td',{class:'heatcell'},'');
-    const cc={};for(const q of all){const x=ans(q.id);if(x?.cause)cc[x.cause]=(cc[x.cause]||0)+1}const causes=Object.entries(cc).sort((x,y)=>y[1]-x[1]);
-    let over=0,lucky=0;for(const q of all){const x=ans(q.id);if(x){over+=x.over||0;if(x.reason==='n')lucky++}}
+    const cc={};for(const q of all){const x=ans(q.id);if(x?.cause&&x.ld>=start)cc[x.cause]=(cc[x.cause]||0)+1}const causes=Object.entries(cc).sort((x,y)=>y[1]-x[1]);
+    const over=now.filter(e=>!e[2]&&e[4]==='s').length,lucky=all.filter(q=>ans(q.id)?.reason==='n'&&ans(q.id).ld>=start).length;
     const bands=['Under 30 s','30 to 60 s','1 min to '+fmt(TARGET_S),'Over '+fmt(TARGET_S)],col=(m,ks,ls,ticks)=>ks.map((k,i)=>{const o=m.get(k);return {x:ls[i],tick:(ticks||ls)[i],v:[o?pct(o.r,o.n):null],note:o?o.n+(o.n===1?' answer':' answers'):''}});
     return [
       h('h2',{},sj?'By topic':'By subject'),h('p',{class:'muted'},'Weakest first. Press a name to practice it.'),(sj?keys.slice(0,12):keys).map(k=>line(name(k),S1.get(k),S0.get(k),()=>practiceSet(pickQ(k),name(k)))),
@@ -4055,7 +4057,7 @@ function statsView(){
       h('h2',{},'Do you really know it?'),F.size?[plot('Percent right by how you felt',col(F,[1,2,3,4,5],[1,2,3,4,5].map(i=>i+' '+FEEL[i][0]),[1,2,3,4,5].map(i=>FEEL[i][0])),{max:100,fmt:v=>v+'%',names:['Right'],head:'Your rating'}),none('Bars should climb from left to right. You were sure and wrong '+over+(over===1?' time':' times')+', and marked '+lucky+(lucky===1?' right answer':' right answers')+' as lucky.')]:none('Rate how you feel about an answer to see whether your confidence matches your results.'),
       h('h2',{},'Speed and accuracy'),plot('Percent right by time taken',col(T,[0,1,2,3],bands,['0–30 s','30–60 s','60–'+TARGET_S+' s','over '+TARGET_S+' s']),{max:100,fmt:v=>v+'%',names:['Right'],head:'Time taken'}),h('p',{class:'muted'},'If quick answers are much weaker, you are rushing. If slow ones are, skip and come back.'),
       W.length>0&&!sj&&[h('h2',{},'Weakest topics (3+ answers)'),W.map(([k,o])=>line(k,o,null,()=>practiceSet(live().filter(q=>q.topic===k),k)))],
-      causes.length>0&&[h('h2',{},'Why you miss questions'),causes.map(([c,k])=>h('div',{class:'stat'},h('span',{},c),h('div',{class:'bar'},h('i',{style:'width:'+Math.round(100*k/causes[0][1])+'%'})),h('span',{},k+(k===1?' miss':' misses'))))],
+      causes.length>0&&[h('h2',{},'Why you miss questions'),causes.map(([c,k])=>h('div',{class:'stat'},h('span',{},c),h('div',{class:'bar'},h('i',{style:'width:'+Math.round(100*k/causes[0][1])+'%'})),h('span',{},k+(k===1?' question':' questions'))))],
       !sj&&h('details',{},h('summary',{class:'muted'},'By section and foundational concept'),[...by(now,ofQ(q=>q.section))].map(([k,o])=>line(SEC[k],o)),[...by(now,ofQ(fcOf))].sort((x,y)=>(+x[0]||99)-(+y[0]||99)).map(([k,o])=>line(k==='CARS'?'CARS passages':'FC'+k+' '+FC_NAMES[k],o)))]};
   const reviews=()=>{
     const m={New:0,Learning:0,Reviewing:0,Mastered:0},due=Array(30).fill(0),iv=Array(6).fill(0);let over=0,susp=0;
@@ -4096,7 +4098,7 @@ const tabView=()=>({settings:settingsView,today:todayView,subjects:subjectsView,
 
 function pace(){
   const u=bank().filter(q=>!ans(q.id)).length,d=daysLeft();
-  return u?u+' unseen. At '+perDay()+'/day you finish in '+Math.ceil(u/perDay())+' days'+(d>0?' (exam in '+d+').':'.'):'Every question has been seen.';
+  return u?u+' unseen. At '+perDay()+'/day you finish in '+Math.ceil(u/perDay())+' days'+(d>0?' (exam in '+d+', and its last week brings no new ones).':'.'):'Every question has been seen.';
 }
 // Weakest topics: 3+ attempts and under 75% accuracy. Drill their unseen, missed and due questions.
 function weakSet(){
@@ -4138,7 +4140,7 @@ function optionsBlock(){
     h('div',{class:'row'},sel('o-ret','Desired retention','ret',[[.8,'80% (longer gaps)'],[.85,'85%'],[.9,'90% (default)'],[.95,'95% (shorter gaps)']],O.ret),
       sel('o-roll','New day starts at','roll',[0,1,2,3,4,5,6].map(n=>[n,n?n+' am':'midnight']),O.roll),
       sel('o-rev','Reviews per day','maxRev',[15,30,50,100,200].map(n=>[n,n]),O.maxRev),
-      sel('o-leech','Suspend a question after','leechAt',[[4,'4 misses'],[6,'6 misses'],[8,'8 misses'],[12,'12 misses'],[99,'never']],O.leechAt),
+      sel('o-leech','Suspend a question missed at least as often as right, after','leechAt',[[4,'4 misses'],[6,'6 misses'],[8,'8 misses'],[12,'12 misses'],[99,'never']],O.leechAt),
       sel('o-ord','New questions come','order',[['random','at random'],['category','by AAMC category'],['bank','in bank order']],O.order,String)),
     h('label',{class:'muted',for:'o-fuzz'},h('input',{id:'o-fuzz',type:'checkbox',checked:O.fuzz,onchange:e=>set('fuzz',e.target.checked)}),' Vary review gaps slightly so questions learned together do not always return together'),
     h('p',{class:'muted'},'Higher retention means more reviews. Changes apply to the next answer you give.'));
@@ -4146,7 +4148,7 @@ function optionsBlock(){
 function todayView(){
   const ws=weakSet(),due=dueIds(),L=S.log[day()]||{done:0,new:0},q=todayQueue();
   const wk=[...Array(7)].map((_,i)=>{const d=day()+i+1,n=bank().filter(x=>!S.susp[x.id]&&ans(x.id)&&ans(x.id).due===d).length;
-    return h('div',{},new Date(Date.now()-OPT().roll*36e5+(i+1)*864e5).toLocaleDateString(undefined,{weekday:'short'}),h('b',{},n))});
+    return h('div',{},new Date((day()+i+1)*864e5).toLocaleDateString(undefined,{weekday:'short',timeZone:'UTC'}),h('b',{},n))});
   return h('div',{class:'card'},
     optionsBlock(),
     ui.msg&&h('p',{class:'msg',role:'status'},ui.msg),
@@ -4165,7 +4167,7 @@ function todayView(){
     weakCatBlock(),
     (ov=>ov.length>0&&h('button',{onclick:()=>startQuiz(ov,'Sure but wrong')},'Drill confident mistakes ('+ov.length+')'))(live().filter(x=>ans(x.id)?.over>0&&ans(x.id).last==='w'&&ans(x.id).due<day()+300).map(x=>x.id)),
     (c=>c[0]+c[1]>=10&&c[0]/(c[0]+c[1])<.8&&h('p',{class:'muted'},'Calibration: only '+Math.round(100*c[0]/(c[0]+c[1]))+'% of your Sure answers were right. Slow down and check your reasoning before you mark Sure.'))(bank().reduce((t,x)=>{const v=ans(x.id)?.conf?.s;return v?[t[0]+v[0],t[1]+v[1]]:t},[0,0])),
-    (()=>{const goal=q.length+(L.done||0),d=L.done||0;return goal>0&&h('div',{},h('p',{class:'muted'},'Today’s set: '+Math.min(d,goal)+' of '+goal+' (repeats not counted)'),h('progress',{max:goal,value:Math.min(d,goal),'aria-label':'Today’s progress',style:'width:100%'}))})(),
+    (()=>{const t0=day(),d=new Set(S.hist.slice(-2000).filter(e=>tsDay(e[0]*1000)===t0).map(e=>e[1])).size,goal=q.length+d;return goal>0&&h('div',{},h('p',{class:'muted'},'Today’s set: '+Math.min(d,goal)+' of '+goal+' (repeats not counted)'),h('progress',{max:goal,value:Math.min(d,goal),'aria-label':'Today’s progress',style:'width:100%'}))})(),
     h('div',{class:'row'},
       h('button',{onclick:()=>{const a=pickSets(live().filter(x=>!x.card),10).map(x=>x.id);a.length&&startQuiz(a,'Quick 10')}},'Quick 10 random'),
       h('button',{onclick:()=>startEndless('all')},'Endless: all subjects'),
@@ -4267,7 +4269,7 @@ function sheetBlock(){
 const aheadIds=n=>live().filter(q=>{const a=ans(q.id);return a&&a.due>day()&&a.due<=day()+n&&a.due<365+day()-1}).sort((x,y)=>ans(x.id).due-ans(y.id).due).map(q=>q.id);
 const forgottenIds=n=>{const t=Date.now()-n*864e5,ok=new Set(live().map(q=>q.id)),out=new Set();for(const e of S.hist)if(e[2]===0&&e[0]*1000>=t&&ok.has(e[1]))out.add(e[1]);return[...out]};
 function customStudy(){
-  const C=ui.cs||(ui.cs={a:3,f:3}),A=aheadIds(C.a),F=forgottenIds(C.f),R=relearnIds();
+  const C=ui.cs||(ui.cs={a:3,f:3}),A=aheadIds(C.a),F=forgottenIds(C.f),R=relearnIds().filter(id=>ans(id).rl<=Date.now());
   const sel=(k,v)=>h('select',{'aria-label':k==='a'?'Review ahead days':'Forgotten days',onchange:e=>{C[k]=+e.target.value;render()}},[1,3,7,14,30].map(n=>h('option',{value:n,selected:C[k]===n},n+(n===1?' day':' days'))));
   return h('div',{class:'cs'},h('h2',{},'Custom study'),
     h('div',{class:'row'},h('span',{class:'muted'},'Review ahead:'),sel('a'),h('button',{disabled:!A.length,onclick:()=>startQuiz(A.slice(0,40),'Review ahead')},'Start ('+A.length+' due soon)')),
@@ -4379,7 +4381,7 @@ function practiceView(){
       h('label',{class:'muted',for:'pn'},'Questions ',h('select',{id:'pn',onchange:e=>{P.n=+e.target.value;render()}},[5,10,20,40,59].map(n=>h('option',{value:n,selected:P.n===n},n))))),
     h('label',{class:'muted',for:'ppass'},h('input',{id:'ppass',type:'checkbox',checked:!!P.pass,onchange:e=>{P.pass=e.target.checked;render()}}),' Passages only (questions come in whole passage sets)'),
     h('label',{class:'muted',for:'pcram'},h('input',{id:'pcram',type:'checkbox',checked:!!P.cram,onchange:e=>{P.cram=e.target.checked;render()}}),' Cram: practise without changing my review schedule'),
-    h('label',{class:'muted',for:'ptm'},h('input',{id:'ptm',type:'checkbox',checked:P.timed,onchange:e=>{P.timed=e.target.checked;render()}}),' Timed block: '+fmt(P.n*TARGET_S)+' total, no explanations until the end'),
+    h('label',{class:'muted',for:'ptm'},h('input',{id:'ptm',type:'checkbox',checked:P.timed,onchange:e=>{P.timed=e.target.checked;render()}}),' Timed block: '+fmt(Math.min(P.n,pool.length)*TARGET_S)+' total, no explanations until the end'),
     h('input',{id:'pk','aria-label':'Search questions',placeholder:'Search text, then press Enter',value:P.kw,onchange:e=>{P.kw=e.target.value.trim();render()}}),
     h('p',{class:'muted'},pool.length+' questions match.'),
     h('button',{class:'primary',disabled:!pool.length,onclick:()=>startQuiz(pickSets(pool,P.n).map(q=>q.id),P.timed?'Timed block':P.cram?'Cram':'Practice',P.timed,P.cram?{cram:true}:undefined)},'Start practice'),
@@ -4935,7 +4937,7 @@ function cardView(Q,q){
 function summary(){
   const Q=ui.quiz,F=Q.res.filter(x=>!x.re),r=F.filter(x=>x.ok).length,back=Q.res.filter(x=>x.re&&x.ok).length;
   return h('div',{class:'card'},
-    h('h2',{},Q.title+' complete'),hidBar(Q),h('div',{class:'tiles'},tile(r+' / '+(Q.timed?Q.ids.length:F.length),'Correct first time'),tile(fmt(Math.round(Q.res.reduce((t,x)=>t+x.ms,0)/Math.max(1,Q.res.length)/1000)),'Average time (target '+fmt(TARGET_S)+')'),Q.res.some(x=>x.re)&&tile(back,'Recovered after a miss'),Q.sim&&tile(Math.round(100*r/Q.ids.length)+'%','Score ('+(Q.ids.length-Q.res.filter(x=>x.un).length)+' answered, '+Q.mins+' min allowed)')),
+    h('h2',{},Q.title+' complete'),hidBar(Q),h('div',{class:'tiles'},tile(r+' / '+(Q.timed?Q.ids.length:F.length),'Correct first time'),tile(fmt((l=>Math.round(l.reduce((t,x)=>t+x.ms,0)/Math.max(1,l.length)/1000))(Q.res.filter(x=>!x.un))),'Average time (target '+fmt(TARGET_S)+')'),Q.res.some(x=>x.re)&&tile(back,'Recovered after a miss'),Q.sim&&tile(Math.round(100*r/Q.ids.length)+'%','Score ('+(Q.ids.length-Q.res.filter(x=>x.un).length)+' answered, '+Q.mins+' min allowed)')),
     (m=>m.length>1?[h('h2',{},'By subject'),m.map(([k,o])=>h('div',{class:'stat'},h('span',{},SUBJ[k]),meter(o.r,o.n),h('span',{},o.r+' / '+o.n)))]:null)(Object.entries((Q.timed?[...new Set(Q.ids)].map(id=>F.find(x=>x.id===id)||{id,ok:false}):F).reduce((m,x)=>{const q=byId(x.id);if(q){const o=m[subjOf(q)]||(m[subjOf(q)]={r:0,n:0});o.n++;o.r+=x.ok?1:0}return m},{}))),
     Q.timed?Q.res.map(x=>{const q=byId(x.id);return h('div',{class:'item'},h('div',{},h('span',{class:'verdict '+(x.ok?'good':'bad')},x.ok?'Correct':x.un?'Unanswered':'Incorrect'),h('p',{},q.q),h('p',{class:'muted'},'You chose: '+(x.picked!=null?q.choices[x.picked]:'nothing')),h('p',{class:'muted'},'Answer: '+q.choices[q.answer]),h('p',{class:'why'},q.why),
       h('details',{},h('summary',{},'Passage and every choice'),passageView(q),q.choices.map((c,i)=>h('p',{class:'muted'},h('b',{},(i===q.answer?'✓ ':'✗ ')+c),q.ex?.[i]?' — '+q.ex[i]:'')),picBlock(q),noteBox(q,'note-'+q.id),reportButton(q))))}):F.filter(x=>!x.ok).length?[h('h2',{},Q.cram?'Missed':'Missed (they return tomorrow)'),F.filter(x=>!x.ok).map(x=>{const q=byId(x.id);return h('div',{class:'item'},h('div',{},h('p',{},q.q),h('p',{class:'muted'},'Answer: '+(q.card?q.back:q.choices[q.answer])),q.why&&h('p',{class:'why'},q.why)))})]:h('p',{},'No misses.'),
