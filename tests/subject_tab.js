@@ -19,7 +19,7 @@ await ev(()=>{ui.quiz=null;S.flags[SAMPLE.find(q=>subjOf(q)==='BC').id]=true;S.f
 chk('saved grouped',await ev(()=>[...document.querySelectorAll('.card h2')].map(e=>e.textContent).join()==='Biochemistry (1),Psychology (1)'));
 await p.click('button[aria-label="Practice saved Psychology"]');chk('saved by subject',await ev(()=>ui.quiz.ids.length===1&&subjOf(byId(ui.quiz.ids[0]))==='PSY'));
 await ev(()=>{ui.quiz=null;ui.tab='browse';render()});await p.selectOption('#bsubj','OC');
-chk('browse filter',await ev(()=>[...document.querySelectorAll('tbody tr')].every(r=>r.children[2].textContent==='OC')));
+chk('browse filter',await ev(()=>[...document.querySelectorAll('tbody tr')].every(r=>r.children[3].textContent==='OC')));
 await ev(()=>{startQuiz(['BC','PSY'].map(k=>SAMPLE.find(q=>subjOf(q)===k&&!q.passage).id),'mix');for(let i=0;i<2;i++){ui.quiz.picked=byId(ui.quiz.ids[ui.quiz.i]).answer;ui.quiz.conf='s';submit();go(1)}});
 await ev(()=>{ui.quiz=null;ui.tab='subjects';render()});
 chk('selected tab is marked',(await p.getAttribute('role=tab[name="Subjects"]','aria-selected'))==='true');

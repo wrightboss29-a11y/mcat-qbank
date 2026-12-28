@@ -9,14 +9,29 @@ const size=o=>o?Object.keys(o.answers||{}).length+(o.custom||[]).length:0;
 const read=f=>{try{return fs.readFileSync(f,'utf8')}catch{return null}};
 // Atomic and flushed to disk, so a crash or power cut cannot leave half a file.
 function put(f,text){fs.mkdirSync(path.dirname(f),{recursive:true});const t=f+'.tmp',fd=fs.openSync(t,'w');try{fs.writeFileSync(fd,text);fs.fsyncSync(fd)}finally{fs.closeSync(fd)}fs.renameSync(t,f)}
-const prune=(re,n)=>fs.readdirSync(bdir()).filter(x=>re.test(x)).sort().slice(0,-n).forEach(x=>fs.unlinkSync(path.join(bdir(),x)));
-function writeBackup(json){
-  try{const o=parse(json);if(!size(o))return false; // never replace a good backup with an empty one
-    const day=new Date().toISOString().slice(0,10),f=path.join(bdir(),'mcatqb-'+day+'.json'),old=read(f);
-    if(old&&size(parse(old))>size(o))put(path.join(bdir(),'mcatqb-'+day+'-earlier.json'),old); // keep the fuller copy too
-    put(f,json);prune(/^mcatqb-\d{4}-\d\d-\d\d\.json$/,30);prune(/-earlier\.json$/,30);return true}catch{return false}
+const prune=(dir,re,n)=>fs.readdirSync(dir).filter(x=>re.test(x)).sort().slice(0,-n).forEach(x=>fs.unlinkSync(path.join(dir,x)));
+// One file a day per folder, 30 kept. Only files with our own name pattern are ever removed.
+function writeInto(dir,pre,json){
+  const o=parse(json),day=new Date().toISOString().slice(0,10),f=path.join(dir,pre+day+'.json'),old=read(f);
+  const e=path.join(dir,pre+day+'-earlier.json'),was=read(e);
+  if(old&&size(parse(old))>size(o)&&!(was&&size(parse(was))>=size(parse(old))))put(e,old); // keep the fullest copy of the day too
+  put(f,json);prune(dir,new RegExp('^'+pre+'\\d{4}-\\d\\d-\\d\\d\\.json$'),30);prune(dir,new RegExp('^'+pre+'\\d{4}-\\d\\d-\\d\\d-earlier\\.json$'),30);
 }
-function writeSafety(json){try{if(!size(parse(json)))return false;put(path.join(bdir(),'safety-'+Date.now()+'.json'),json);prune(/^safety-\d+\.json$/,20);return true}catch{return false}}
+// The extra folder the user picked, for example in iCloud Drive.
+const folderFile=()=>path.join(app.getPath('userData'),'backup-folder.json');
+const extraFolder=()=>(parse(read(folderFile()))||{}).folder||null;
+let extraError='';
+// Each Mac writes its own files, so two sharing one folder never overwrite each other.
+const macName=()=>require('os').hostname().split('.')[0].replace(/[^A-Za-z0-9-]/g,'').slice(0,40)||'mac';
+function copyOutside(json){
+  const dir=extraFolder();if(!dir)return;
+  try{if(!fs.existsSync(dir))throw new Error('the folder is not there');writeInto(dir,'mcat-qbank-auto-'+macName()+'-',json);extraError=''}catch(e){extraError=e.message}
+}
+function writeBackup(json){
+  try{if(!size(parse(json)))return false; // never replace a good backup with an empty one
+    writeInto(bdir(),'mcatqb-',json);copyOutside(json);return true}catch{return false}
+}
+function writeSafety(json){try{if(!size(parse(json)))return false;put(path.join(bdir(),'safety-'+Date.now()+'.json'),json);prune(bdir(),/^safety-\d+\.json$/,20);return true}catch{return false}}
 const fromPage=(e,j)=>fromApp(e)&&typeof j==='string'&&j.length<2e8;
 ipcMain.handle('snapshot',(e,j)=>fromPage(e,j)?writeSafety(j):false);
 ipcMain.handle('backup',(e,j)=>fromApp(e)&&typeof j==='string'&&j.length<2e8?writeBackup(j):false);
@@ -79,10 +94,33 @@ ipcMain.handle('update-install',async e=>{
 });
 const revert=async()=>{if(!win)return;const j=await flushNow();if(j){writeBackup(j);writeSafety(j)}try{fs.renameSync(updFile(),updFile()+'.old')}catch{}loadPage(win)};
 ipcMain.handle('update-revert',e=>{if(fromApp(e))return revert()});
+ipcMain.handle('folder',async(e,action)=>{
+  if(!fromApp(e)||!win)return null;
+  if(action==='choose')await chooseFolder();
+  if(action==='stop')try{fs.unlinkSync(folderFile());extraError=''}catch{}
+  return {folder:extraFolder(),error:extraError};
+});
+// The path only ever comes from this dialog, never from the page.
+async function chooseFolder(){
+  if(!win)return;
+  const r=await dialog.showOpenDialog(win,{properties:['openDirectory','createDirectory'],message:'Choose where extra backup copies go, for example a folder in iCloud Drive'});
+  if(r.canceled||!r.filePaths[0])return;
+  put(folderFile(),JSON.stringify({folder:r.filePaths[0]}));extraError='';
+  const j=await flushNow();if(j&&size(parse(j)))copyOutside(j);command('folder');
+}
+// Reviews due, shown on the Dock icon while the app is open.
+ipcMain.handle('badge',(e,n)=>{if(fromApp(e)&&app.dock)app.dock.setBadge(Number.isInteger(n)&&n>0?String(n):'')});
+// Right-click: spelling, cut, copy and paste.
+function contextMenu(w,p){
+  const spell=(p.dictionarySuggestions||[]).slice(0,5).map(s=>({label:s,click:()=>w.webContents.replaceMisspelling(s)}));
+  const items=p.isEditable?[...spell,...(spell.length?[{type:'separator'}]:[]),{role:'cut'},{role:'copy'},{role:'paste'},{role:'selectAll'}]:p.selectionText?[{role:'copy'}]:[];
+  if(items.length)Menu.buildFromTemplate(items).popup({window:w});
+}
 function open(){
   const w=win=new BrowserWindow({width:1100,height:850,...readBounds(),minWidth:380,title:'MCAT Question Bank',webPreferences:{contextIsolation:true,sandbox:true,preload:path.join(__dirname,'preload.js')}});
   loadPage(w);
   w.webContents.setWindowOpenHandler(({url})=>{if(/^https?:/.test(url))shell.openExternal(url);return {action:'deny'}});
+  w.webContents.on('context-menu',(e,p)=>contextMenu(w,p));
   w.webContents.on('will-navigate',(e,u)=>{if(!u.startsWith('file:'))e.preventDefault()});
   w.webContents.on('render-process-gone',()=>{if(!w.isDestroyed())w.reload()});
   // Closing first asks the page to save, then stores a backup file, so the last answer is never lost.
@@ -96,9 +134,11 @@ function open(){
 }
 const flushNow=async()=>{try{const j=await win.webContents.executeJavaScript('window.__flush?window.__flush():null');return typeof j==='string'?j:null}catch{return null}};
 const fileMenu={label:'File',submenu:[
-  {label:'Export backup…',accelerator:'CmdOrCtrl+E',click:async()=>{if(!win)return;const j=await flushNow();if(!j)return;
+  {label:'Export everything…',accelerator:'CmdOrCtrl+E',click:async()=>{if(!win)return;const j=await flushNow();if(!j)return;
     const r=await dialog.showSaveDialog(win,{defaultPath:'mcat-qbank-backup-'+new Date().toISOString().slice(0,10)+'.json',filters:[{name:'Backup',extensions:['json']}]});
     if(!r.canceled&&r.filePath)try{put(r.filePath,j)}catch(e){dialog.showErrorBox('Export failed','No backup was written. '+e.message)}}},
+  {label:'Export history spreadsheet…',click:()=>command('history')},
+  {label:'Also copy backups to a folder…',click:chooseFolder},
   {label:'Import backup…',click:async()=>{if(!win)return;const r=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'Backup',extensions:['json','txt']}]});
     if(r.canceled||!r.filePaths[0])return;const st=fs.statSync(r.filePaths[0]);if(st.size>2e8){dialog.showErrorBox('Import','That file is too large to be a backup.');return}
     const ok=await dialog.showMessageBox(win,{type:'warning',buttons:['Replace my progress','Cancel'],defaultId:1,cancelId:1,message:'Replace your current progress with this backup?',detail:'Your current progress is saved first as mcatqb-before-import.json in the backup folder.'});
@@ -107,7 +147,12 @@ const fileMenu={label:'File',submenu:[
   {label:'Go back to the version that came with the app',click:revert}, // works even if an update broke the Settings screen
   {label:'Show backup folder',click:()=>{fs.mkdirSync(bdir(),{recursive:true});shell.openPath(bdir())}},
   {type:'separator'},{role:'close'}]};
-Menu.setApplicationMenu(Menu.buildFromTemplate([{role:'appMenu'},fileMenu,{role:'editMenu'},{role:'viewMenu'},{role:'windowMenu'}]));
+// Menu items that act inside the page.
+function command(c){if(win)win.webContents.executeJavaScript('window.__menu&&window.__menu('+JSON.stringify(c)+')').catch(()=>{})}
+const goMenu={label:'Go',submenu:[...['Today','Subjects','Practice','Saved','Plan','Stats','Browse','Exams','Bank'].map((label,i)=>({label,accelerator:'CmdOrCtrl+'+(i+1),click:()=>command(label.toLowerCase())})),
+  {type:'separator'},{label:'Settings',accelerator:'CmdOrCtrl+,',click:()=>command('settings')},{label:'Find a question…',accelerator:'CmdOrCtrl+F',click:()=>command('find')}]};
+const helpMenu={role:'help',submenu:[{label:'Keyboard shortcuts',accelerator:'CmdOrCtrl+/',click:()=>command('help')}]};
+Menu.setApplicationMenu(Menu.buildFromTemplate([{role:'appMenu'},fileMenu,{role:'editMenu'},goMenu,{role:'viewMenu'},{role:'windowMenu'},helpMenu]));
 if(!app.requestSingleInstanceLock())app.quit();
 else{
   app.on('second-instance',()=>{if(win){if(win.isMinimized())win.restore();win.focus()}});

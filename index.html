@@ -74,6 +74,11 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .tag{font-size:12px;letter-spacing:.04em;text-transform:uppercase;color:var(--muted)}
 .passage{font:400 17px/1.6 var(--serif);border-left:3px solid var(--line);padding-left:14px;white-space:pre-wrap;max-height:420px;overflow:auto}
 .stem{font:400 20px/1.6 var(--serif)}
+.flags{display:inline-flex;gap:4px}.flag{background:none;padding:3px 9px;opacity:.5}.flag[aria-pressed="true"]{opacity:1;background:var(--tint);border-color:currentColor}
+.f0{color:var(--muted)}.f1{color:#d64545}.f2{color:#d9822b}.f3{color:#3a9a5b}.f4{color:#3b6fd8}td .flag,.item .flag,.flag.bulk:not(:disabled){opacity:1}
+tr.cur{outline:2px solid var(--accent);outline-offset:-2px}button.link{border:0;background:none;padding:0;text-align:left;color:inherit;font:inherit}.preview{border:1px solid var(--line);border-radius:12px;padding:14px;margin:10px 0}
+::highlight(mark){background:#ffe58a;color:#111}
+dialog{border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);max-width:min(520px,92vw);padding:20px}dialog::backdrop{background:rgba(0,0,0,.45)}dialog td{padding:4px 12px 4px 0;vertical-align:top}
 .passage{white-space:normal}.passage p{margin:0 0 10px;white-space:pre-wrap;text-wrap:pretty}.passage table{font:14px var(--sans);margin:4px 0 12px}.passage th,.passage td{border:1px solid var(--line);padding:5px 8px}
 .fig{width:100%;max-width:460px;height:auto;font:11px var(--sans);fill:var(--ink)}.fig .t{font-weight:600;font-size:12px}.fig .axis{fill:none;stroke:var(--muted)}
 .ptable{display:grid;grid-template-columns:repeat(18,minmax(34px,1fr));gap:2px;min-width:640px;font-size:11px;text-align:center}.ptable div{border:1px solid var(--line);border-radius:4px;padding:2px 0;line-height:1.2}.ptable small{display:block;color:var(--muted);font-size:9px}
@@ -1666,7 +1671,7 @@ const pickSets=(pool,n,rank)=>{const u={};for(const q of pool)(u[q.passage||q.id
 // Whole passage sets do not always add up to the wanted length: try again and keep the longest.
 const fullSet=(pool,n,rank)=>{let best=[];for(let i=0;i<60&&best.length<n;i++){const t=pickSets(pool,n,rank);if(t.length>best.length)best=t}return best};
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-const VERSION='1.4.0';
+const VERSION='1.5.0';
 // The last errors, kept on this device so a problem report can show what went wrong.
 // Light, dark or follow the computer. Kept per device, like the screen it is for.
 const THEMEKEY='mcatqb_theme';
@@ -1926,7 +1931,7 @@ const syncText=()=>(sync==='account'?'Progress is saved to your account.':lsOk?'
 function snapQuiz(){
   if(!loaded)return;
   try{const Q=ui.quiz;
-    if(Q&&Q.i<Q.ids.length){pendingQ=null;qStr=JSON.stringify({v:1,left:Q.deadline?Math.max(0,Q.deadline-Date.now()):0,Q})}else if(!pendingQ)qStr=null;
+    if(Q&&Q.i<Q.ids.length){pendingQ=null;qStr=JSON.stringify({v:1,left:Q.deadline?Math.max(0,Q.deadline-(Q.paused||Date.now())):0,Q})}else if(!pendingQ)qStr=null;
     if(ui.full)fStr=JSON.stringify(ui.full);else if(!pendingF)fStr=null;
     const at=Date.now(),now=qStr+'|'+fStr;if(now!==lastSnap){lastSnap=now;idbSet('session',{q:qStr,f:fStr,at})}
     for(const[k,v]of[[QKEY,qStr],[FKEY,fStr]])v?localStorage.setItem(k,v):localStorage.removeItem(k);
@@ -1942,14 +1947,14 @@ addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
 // Another window wrote newer progress: take it, so this window cannot overwrite it later.
 addEventListener('storage',e=>{if(e.key!=='mcatqb'||!e.newValue)return;try{const n=load(JSON.parse(e.newValue));if(newer(n,S)){if(count(n)<count(S))keep('safety','before taking changes from another window');S=n;sig=sigOf();swapped()}}catch{}});
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();flush();ui.msg='Saved.';paintMsg()}});
-function resumeQ(){const p=pendingQ;if(!p)return;if(!p.Q.ids.every(byId)){ui.msg='That session used questions that are no longer in your bank.';return dropQ()}pendingQ=null;ui.quiz=p.Q;if(pendingF&&p.Q.sim&&p.Q.full!==false&&p.Q.sec===FULL[pendingF.res.length]){ui.full=pendingF;pendingF=null}if(p.Q.deadline)p.Q.deadline=Date.now()+p.left;p.Q.t0=Date.now();render()}
+function resumeQ(){const p=pendingQ;if(!p)return;if(!p.Q.ids.every(byId)){ui.msg='That session used questions that are no longer in your bank.';return dropQ()}pendingQ=null;ui.quiz=p.Q;if(pendingF&&p.Q.sim&&p.Q.full!==false&&p.Q.sec===FULL[pendingF.res.length]){ui.full=pendingF;pendingF=null}if(p.Q.deadline)p.Q.deadline=Date.now()+p.left;delete p.Q.paused;p.Q.t0=Date.now();render()}
 function dropQ(){pendingQ=null;try{localStorage.removeItem(QKEY)}catch{}render()}
 function nextFull(){const f=pendingF;pendingF=null;ui.full=f;startSim(FULL[f.res.length],true)}
 function dropFull(){pendingF=null;ui.full=null;render()}
 async function saveFile(name,text){
   try{const dl=window.claude&&await claude.use('downloads');if(dl){await dl.save({filename:name,data:text});return}}
   catch{ui.msg='The download was not allowed. Use Copy backup instead.';return paintMsg()}
-  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+  const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:name.endsWith('.csv')?'text/csv':'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
 const downloadBackup=()=>saveFile('mcat-qbank-backup-'+iso()+'.json',JSON.stringify(S));
 // Replaces all progress with a backup: the current progress is copied first, and an empty backup never replaces real work.
@@ -1987,6 +1992,7 @@ function problemReport(){
   return ['MCAT QBank problem report','Version: '+VERSION+(window.mcatApp?' (Mac app)':' (browser)'),'System: '+navigator.userAgent,
     'Built-in questions: '+SAMPLE.length+', own: '+S.custom.length,'Answered: '+Object.keys(S.answers).length+', history entries: '+S.hist.length+', saved data: '+size+' KB',
     'Storage: '+(lsOk?'normal':'browser store full')+', sync: '+sync,'Options: '+JSON.stringify(S.opt),
+    'Questions reported as wrong: '+(reported().map(id=>id+(S.notes[id]?' ('+S.notes[id].slice(0,200)+')':'')).join(', ')||'none'),
     'Recent errors:',...(errorLog().map(e=>e.at+' v'+e.v+' '+e.msg)),errorLog().length?'':'none','','What went wrong (write here): '].join('\n');
 }
 function settingsView(){
@@ -2001,15 +2007,25 @@ function settingsView(){
         h('div',{class:'row'},h('button',{class:'primary',onclick:async()=>{flush();const m=await mcatApp.installUpdate();if(m){ui.msg=m;render()}}},'Install update file…'),
           u&&u.updated&&h('button',{onclick:async()=>{flush();await mcatApp.revertUpdate()}},'Go back to the version that came with the app'))]
       :h('p',{class:'muted'},window.mcatApp?'Download the new app from your Claude session and drag it over this one in Applications. Your data stays.':'This web copy updates when a new version is published to it. Your data stays.')),
-    card('Something wrong?',h('p',{class:'muted'},'Check your data, or copy a report and paste it into a Claude session with what you saw. The report has counts and error messages, not your questions or notes.'),
+    card('Something wrong?',h('p',{class:'muted'},'Check your data, or copy a report and paste it into a Claude session with what you saw. The report has counts, error messages and the questions you marked as wrong (with your notes on those only).'),
+      reported().length>0&&h('p',{},reported().length+' question(s) marked as wrong. ',h('button',{onclick:()=>{ui.br={kw:'',st:'all',tag:REPORT,sort:'due',page:0,sel:{},tg:'',days:3,info:null};ui.tab='browse';render()}},'Show them')),
       h('div',{class:'row'},h('button',{onclick:()=>{ui.msg=checkData();render()}},'Check and repair my data'),
         h('button',{onclick:()=>copyOut(problemReport(),'Problem report copied. Paste it into your Claude session.')},'Copy problem report'),
+        h('button',{onclick:showKeys},'Keyboard shortcuts'),
         h('button',{onclick:()=>saveFile('mcat-qbank-everything-'+iso()+'.json',JSON.stringify({report:problemReport(),data:S}))},'Download data and report')),
       h('p',{class:'muted'},'“Data and report” includes your notes and own questions. Attach it only if you want Claude to see them. You can restore it from the Bank tab.')),
-    card('Your data',h('div',{class:'row'},h('button',{class:'primary',onclick:downloadBackup},'Download backup file'),h('button',{onclick:()=>{ui.tab='bank';ui.msg='';render()}},'Restore or import in Bank')),
+    card('Your data',h('p',{},'Export everything: one file with your progress, history, notes, added questions, exam scores and study options. Importing it brings all of that back.'),
+      h('div',{class:'row'},h('button',{class:'primary',onclick:downloadBackup},'Export everything'),h('button',{onclick:()=>{ui.tab='bank';ui.msg='';render()}},'Restore or import in Bank')),
+      h('p',{class:'muted'},'Spreadsheets open in Numbers or Excel. The answer history holds your newest '+HIST_MAX+' answers; daily totals are kept for good.'),
+      h('div',{class:'row'},h('button',{onclick:exportHistory},'History spreadsheet'),h('button',{onclick:()=>saveFile('mcat-qbank-days-'+iso()+'.csv','\ufeff'+daysCSV())},'Day-by-day spreadsheet'),
+        h('button',{disabled:!S.custom.length,onclick:()=>saveFile('mcat-qbank-my-questions-'+iso()+'.json',myQuestions())},'My added questions')),
+      folderRows(),
       old.length?[h('p',{class:'muted'},'Copies taken before each update:'),old.slice(0,5).map(b=>h('div',{class:'row'},h('button',{onclick:()=>{if(ui.confirmBak!==b.k){ui.confirmBak=b.k;return render()}ui.confirmBak=null;ui.msg=importText(b.json);render()}},
         ui.confirmBak===b.k?'Click again to replace current progress':b.why.replace('before update to ','Before version ')+' · '+b.d+' · '+b.n+' answers')))]:h('p',{class:'muted'},'A copy is taken automatically before each new version runs.')),
-    card('What is new in '+VERSION,h('ul',{},['Rate how you feel about each answer from 1 to 5.','Answering again the same day no longer pushes a review back.','Every choice has a full explanation, and there are 180 new questions.','This Settings screen: update, repair and report.','A cleaner layout with the menu across the top, and a light or dark theme.','A count of what you did today, a day-by-day table, and a study day that ends at 3 am.','Passage sets with graphs, longer CARS passages, a periodic table, and cross-out in simulations.','Full review after timed sets, and full-length scores saved under Exams.'].map(t=>h('li',{},t)))));
+    card('What is new in '+VERSION,h('ul',{},['Export everything, plus spreadsheets of your history and a file of the questions you added. An import can be undone.',
+      'Every question has a permanent ID. Change a choice and import it again and it stays the same question, with its history.',
+      'Four flag colours, suspend from any question, and a stronger Browse: search like Anki, preview answers, select everything matching and study it.',
+      'Pause, passage highlighting, a break timer, a This looks wrong button, keyboard shortcuts, and in the Mac app a right-click menu, a Dock count and backup copies to a folder.','Rate how you feel about each answer from 1 to 5.','Answering again the same day no longer pushes a review back.','Every choice has a full explanation, and there are 180 new questions.','This Settings screen: update, repair and report.','A cleaner layout with the menu across the top, and a light or dark theme.','A count of what you did today, a day-by-day table, and a study day that ends at 3 am.','Passage sets with graphs, longer CARS passages, a periodic table, and cross-out in simulations.','Full review after timed sets, and full-length scores saved under Exams.'].map(t=>h('li',{},t)))));
 }
 function paintSync(){const e=$('#sync');if(e)e.textContent=syncText()}
 const timeout=ms=>new Promise((_,r)=>setTimeout(r,ms));
@@ -2152,7 +2168,7 @@ function startQuiz(ids,title,timed,mode){
   ui.quiz={struck:{},timed,deadline:timed?Date.now()+ids.length*TARGET_S*1000:0,ids,i:0,picked:null,conf:null,re:{},done:false,t0:Date.now(),ms:0,res:[],orders:{},title,...mode};
   render(); window.scrollTo(0,0);
 }
-const order=(Q,q)=>Q.orders[Q.i]||(Q.orders[Q.i]=/above|both|none of/i.test(q.choices.join(' '))?q.choices.map((_,i)=>i):shuffle(q.choices.map((_,i)=>i)));
+const order=(Q,q)=>Q.orders[Q.i]?.length===q.choices.length?Q.orders[Q.i]:(Q.orders[Q.i]=/above|both|none of/i.test(q.choices.join(' '))?q.choices.map((_,i)=>i):shuffle(q.choices.map((_,i)=>i)));
 const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
 const requeue=(Q,id)=>{Q.re[id]=(Q.re[id]||0)+1;Q.ids.splice(Math.min(Q.i+5,Q.ids.length),0,id)}; // relearning: a miss returns later in the session, up to twice
 function setFeel(Q,n){Q.feel=n;Q.conf=confOf(n)}
@@ -2160,7 +2176,7 @@ function submit(){
   const Q=ui.quiz,q=byId(Q.ids[Q.i]);if(Q.picked==null||Q.done||(!Q.timed&&!Q.conf))return;
   const ok=Q.picked===q.answer,first=Q.re[q.id]==null;Q.ms=Date.now()-Q.t0;
   Q.undo={id:q.id,d:day(),a:JSON.stringify(S.answers[q.id]??null),l:JSON.stringify(S.log[day()]??null),re:{...Q.re},g:first&&!Q.cram,s:!!S.susp[q.id],tg:[...tagsOf(q.id)]}; // undo a mis-click
-  countAnswer(q);
+  Q.hid=null;countAnswer(q);
   if(first&&!Q.cram)grade(q,ok,Q.ms,Q.conf,Q.feel); // cram mode practises without touching the schedule
   else{const a=!first&&ans(q.id);if(a)a.relearned=(a.relearned||0)+1;save()} // a relearning attempt leaves the schedule alone
   if(Q.relearn){const a=ans(q.id);if(a){if(ok)delete a.rl;else a.rl=Date.now()+10*6e4;save()}}
@@ -2174,7 +2190,7 @@ function undo(){
   const Q=ui.quiz,U=Q.undo,id=Q.ids[Q.i];if(!U||U.id!==id||!Q.done)return;
   const a=JSON.parse(U.a),l=JSON.parse(U.l);a?S.answers[id]=a:delete S.answers[id];l?S.log[U.d]=l:delete S.log[U.d];
   if(U.g&&S.hist.at(-1)?.[1]===id)S.hist.pop();
-  U.s?S.susp[id]=true:delete S.susp[id];U.tg.length?S.tags[id]=U.tg:delete S.tags[id];
+  const rep=tagsOf(id).includes(REPORT);U.s?S.susp[id]=true:delete S.susp[id];U.tg.length?S.tags[id]=U.tg:delete S.tags[id];if(rep)addTag(id,REPORT);
   if(Q.res.pop()?.rq){const k=Q.ids.indexOf(id,Q.i+1);if(k>0)Q.ids.splice(k,1)}Q.re=U.re;Q.done=false;Q.undo=null;Q.t0=Date.now();save();render();
 }
 // Endless study: more questions are queued just before the end is reached. Missed ones come first, then unseen, then due.
@@ -2202,6 +2218,7 @@ const SIM={CP:[59,95],BB:[59,95],PS:[59,95],CARS:[53,90]}; // questions, minutes
 const simPool=sec=>live().filter(q=>q.section===sec&&!q.card);
 function keepFull(){if(ui.full.res.length<FULL.length)pendingF=ui.full;ui.full=null}
 function startSim(sec,full){
+  ui.breakEnd=null;
   if(unfinished())return;
   if(!full&&ui.full)keepFull();
   const [N,mins]=SIM[sec],pool=simPool(sec);
@@ -2258,10 +2275,11 @@ function cell(z){ // [row, column] in the usual 18-column layout
 const periodicTable=()=>h('details',{},h('summary',{},'Periodic table'),h('div',{class:'scroll'},h('div',{class:'ptable'},ELEMENTS.map((e,i)=>{const[s,m]=e.split(' '),[r,c]=cell(i+1);return h('div',{style:'grid-row:'+r+';grid-column:'+c},h('small',{},i+1+''),h('b',{},s),h('small',{},m))}))));
 function fullBlock(){
   const F=ui.full;if(!F)return null;const k=F.res.length,done=k>=FULL.length;
+  if(!done&&ui.breakEnd)tick=setInterval(()=>{const e=$('#break');if(e)e.textContent=breakText()},1000);
   return h('div',{class:'card','data-full':1},h('h2',{},done?'Full-length exam complete':'Full-length exam: section '+k+' of 4 done'),
     h('table',{},F.res.map(r=>h('tr',{},h('td',{},SEC[r.sec]),h('td',{},r.ok+' / '+r.n),h('td',{},'≈ '+est(r.ok,r.n))))),
     done?h('p',{class:'msg'},'Rough total ≈ '+F.res.reduce((t,r)=>t+est(r.ok,r.n),0)+' (118–132 per section). This is an estimate from percent correct, not the official AAMC scale; use it for trends only.')
-    :h('div',{},h('p',{class:'muted'},'Take your break (the real exam allows 10 minutes), then start '+SEC[FULL[k]]+'.'),h('button',{class:'primary',onclick:()=>startSim(FULL[k],true)},'Start '+SEC[FULL[k]])));
+    :h('div',{},h('p',{class:'muted'},'Take your break (the real exam allows 10 minutes), then start '+SEC[FULL[k]]+'.'),ui.breakEnd?h('p',{id:'break',class:'timer'},breakText()):h('button',{onclick:()=>{ui.breakEnd=Date.now()+6e5;render()}},'Start 10-minute break'),' ',h('button',{class:'primary',onclick:()=>startSim(FULL[k],true)},'Start '+SEC[FULL[k]])));
 }
 function simView(){
   const Q=ui.quiz,n=Q.ids.length,q=byId(Q.ids[Q.i]),id=q.id,o=order(Q,q),left=()=>Math.ceil((Q.deadline-Date.now())/1000);
@@ -2269,7 +2287,7 @@ function simView(){
   const unans=Q.ids.filter(x=>Q.picks[x]==null),fl=Q.ids.filter(x=>Q.flags[x]);
   const pal=h('div',{class:'row',role:'navigation','aria-label':'Question palette'},Q.ids.map((x,i)=>h('button',{class:'chip'+(Q.picks[x]==null?'':' answered'),'aria-pressed':!Q.review&&i===Q.i,'aria-label':'Question '+(i+1)+(Q.picks[x]==null?', unanswered':', answered')+(Q.flags[x]?', flagged':''),onclick:()=>simGo(i)},(i+1)+(Q.flags[x]?'⚑':''))));
   const head=h('div',{class:'qhead'},h('span',{},Q.title+(Q.review?' · review':' · '+(Q.i+1)+' of '+n)),
-    h('span',{},h('span',{id:'timer',class:'timer'},fmt(Math.max(0,left()))+' left'),' ',!Q.review&&h('button',{onclick:()=>{Q.spent[id]=(Q.spent[id]||0)+Date.now()-Q.t0;Q.review=true;render()}},'Review all'),' ',h('button',{onclick:()=>{ui.quiz=null;render()}},'End without grading')));
+    h('span',{},h('span',{id:'timer',class:'timer'},fmt(Math.max(0,left()))+' left'),' ',!Q.review&&h('button',{onclick:()=>{Q.spent[id]=(Q.spent[id]||0)+Date.now()-Q.t0;Q.review=true;render()}},'Review all'),' ',pauseButton(Q),' ',h('button',{onclick:()=>{ui.quiz=null;render()}},'End without grading')));
   if(Q.review)return h('div',{class:'card'},head,
     h('h2',{},'Review'),h('p',{},(n-unans.length)+' of '+n+' answered · '+unans.length+' unanswered · '+fl.length+' flagged'),
     h('p',{class:'muted'},'Unanswered questions count as wrong. Click a number to go back to it.'),pal,
@@ -2277,7 +2295,7 @@ function simView(){
       h('button',{class:'primary',onclick:()=>Q.sure?simFinish():(Q.sure=true,render())},Q.sure?'Really finish and grade?':'Finish and grade')));
   return h('div',{class:'card'},head,
     h('span',{class:'tag'},SEC[q.section]),
-    passageView(q),
+    passageView(q),markBar(Q,q),
     h('p',{class:'stem'},q.q),
     h('div',{class:'choices',role:'radiogroup','aria-label':'Answer choices'},o.map((idx,pos)=>{const sk=Q.struck[id]||(Q.struck[id]={}),strike=()=>{sk[idx]=!sk[idx];render()};return h('div',{class:'crow'},
       h('button',{class:'choice'+(sk[idx]?' struck':''),role:'radio','aria-checked':Q.picks[id]===idx,oncontextmenu:e=>{e.preventDefault();strike()},onclick:()=>{Q.picks[id]=Q.picks[id]===idx?null:idx;if(Q.picks[id]==null)delete Q.picks[id];render()}},h('b',{},'ABCDEF'[pos]),h('span',{},q.choices[idx])),
@@ -2307,7 +2325,15 @@ const rate=(q,r)=>{const a=ans(q.id);a.rate={h:3,g:4,e:5}[r]||r;a.feel=a.rate;re
 const reason=(q,r)=>{ans(q.id).reason=r;resched(q)};
 function toggleFlag(id){S.flags[id]?delete S.flags[id]:(S.flags[id]=true);save();render()}
 document.addEventListener('keydown',e=>{
-  const Q=ui.quiz;if(!Q||Q.i>=Q.ids.length||e.ctrlKey||e.metaKey||e.altKey||(e.key==='Enter'&&e.target.tagName==='BUTTON')||/TEXTAREA|SELECT/.test(e.target.tagName)||(e.target.tagName==='INPUT'&&e.target.type!=='checkbox'))return;
+  if($('#keys')?.open)return;
+  if(e.altKey&&!e.ctrlKey&&!e.metaKey&&!typingIn(e.target)&&/^Digit[1-4]$/.test(e.code)){ // Option 1-4: coloured flag on the question in front of you
+    const id=ui.quiz?!ui.quiz.sim&&ui.quiz.ids[ui.quiz.i]:ui.tab==='browse'&&ui.br?.shown?.[ui.br.cur];
+    if(id&&byId(id)){e.preventDefault();setFlag(id,+e.code[5]);render()}return}
+  if(!ui.quiz&&ui.tab==='browse'&&(e.metaKey||e.ctrlKey)&&!e.altKey&&e.key.toLowerCase()==='a'&&!typingIn(e.target)){e.preventDefault();for(const id of ui.br?.all||[])ui.br.sel[id]=true;render();return}
+  if(!ui.quiz&&ui.tab==='browse'&&!e.ctrlKey&&!e.metaKey&&!e.altKey)return browseKeys(e);
+  if(e.key==='?'&&!e.ctrlKey&&!e.metaKey&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return showKeys();
+  const Q=ui.quiz;if(!Q||Q.paused||Q.i>=Q.ids.length||e.ctrlKey||e.metaKey||e.altKey||(e.key==='Enter'&&e.target.tagName==='BUTTON')||/TEXTAREA|SELECT/.test(e.target.tagName)||(e.target.tagName==='INPUT'&&e.target.type!=='checkbox'))return;
+  if(e.key.toLowerCase()==='h'&&$('.passage')){addMark();return}
   if(Q.sim){ // simulation keys: 1-4 or A-D pick (again to clear), arrows move, F flags
     if(Q.review)return;const id=Q.ids[Q.i],k=e.key,j=k.length===1?Math.max('123456'.indexOf(k),'abcde'.indexOf(k.toLowerCase())):-1;
     if(k==='ArrowRight'&&Q.i+1<Q.ids.length)simGo(Q.i+1);
@@ -2317,12 +2343,15 @@ document.addEventListener('keydown',e=>{
     return;
   }
   if(byId(Q.ids[Q.i]).card){ // cards: Enter shows the answer; 1-5 rate how you feel
+    if(e.key==='@'){suspendHere();return}
+    if(e.key.toLowerCase()==='f'){toggleFlag(Q.ids[Q.i]);return}
     if(e.key==='Enter'){e.preventDefault();if(Q.done)next();else if(Q.picked==null){Q.picked=1;render()}}
     else if(Q.picked!=null&&!Q.done&&e.key.length===1&&'12345'.includes(e.key))cardAnswer(+e.key);
     return;
   }
   if(e.key==='Enter'){e.preventDefault();Q.done?next():submit()}
   if(e.key.toLowerCase()==='f'){toggleFlag(Q.ids[Q.i]);return}
+  if(e.key==='@'){suspendHere();return}
   const low=e.key.toLowerCase();
   if(!Q.timed&&!Q.done&&e.key.length===1&&'gus'.includes(low)){setFeel(Q,feelOf(low));render();return}
   if(!Q.timed&&!Q.done&&Q.picked!=null&&e.key.length===1&&'12345'.includes(e.key)){setFeel(Q,+e.key);render();return} // once a choice is picked, numbers rate it
@@ -2330,13 +2359,152 @@ document.addEventListener('keydown',e=>{
   if(k>=0&&!Q.done){const o=order(Q,byId(Q.ids[Q.i]));const idx=o[k];if(idx!==undefined){Q.picked=idx;render()}}
 });
 
+/* ---------- exports, reporting, highlights and shortcuts ---------- */
+// A cell a spreadsheet would run as a formula is quoted off.
+const csvCell=v=>{let t=String(v??'');if(/^[=+\-@\t\r]/.test(t))t="'"+t;return /[",\n\r]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t};
+const csvOf=rows=>rows.map(r=>r.map(csvCell).join(',')).join('\n')+'\n';
+const localStamp=t=>new Date(t-new Date(t).getTimezoneOffset()*6e4).toISOString();
+const historyCSV=()=>csvOf([['date','time','result','seconds','feeling 1-5','first time','subject','topic','question id','question'],
+  ...S.hist.map(e=>{const s=localStamp(e[0]*1000),q=byId(e[1]);return [s.slice(0,10),s.slice(11,19),e[2]?'right':'wrong',(e[3]/10).toFixed(1),e[7]||'',e[6]?'yes':'no',q?SUBJ[subjOf(q)]||'':'',q?q.topic:'',e[1],q?q.q:'(no longer in your bank)']})]);
+const daysCSV=()=>csvOf([['study day','answers','flashcards','graded','graded right','new questions','minutes'],
+  ...[...new Set([...Object.keys(S.log),...Object.keys(S.time)])].map(Number).filter(Number.isFinite).sort((a,b)=>a-b).map(d=>{const L=S.log[d]||{};return [new Date(d*864e5).toISOString().slice(0,10),doneToday(d),L.fc||0,L.done||0,L.ok||0,L.new||0,Math.round((S.time[d]||0)/60)]})]);
+// The questions and cards you added, in the form the import box reads back.
+const myQuestions=()=>JSON.stringify(S.custom.map(({ref,...c})=>!c.card?c:{id:c.id,...(c.ext?{ext:true,src:c.q.slice(5,c.q.length-c.topic.length-3),key:c.key,back:c.back.split('\n').slice(1).join('\n'),stem:c.stem,exam:c.exam,cause:c.cause}:{front:c.q,back:c.back}),section:c.section,subj:c.subj,cat:c.cat,topic:c.topic,pack:c.pack,fc:c.fc}),null,1);
+const exportHistory=()=>saveFile('mcat-qbank-history-'+iso()+'.csv','\ufeff'+historyCSV());
+// Removes added questions together with their progress, after a safety copy.
+function removeOwn(ids,why){const set=new Set(ids);keep('safety',why);S.custom=S.custom.filter(q=>!set.has(q.id));for(const id of ids)for(const m of[S.answers,S.flags,S.notes,S.susp,S.bury,S.tags])delete m[id];save()}
+// Remembers what an import added so it can be taken back.
+async function addingQuestions(work){
+  const had=new Set(S.custom.map(q=>q.id)),epoch=S.epoch;ui.changed=[];ui.msg=await work();
+  const restored=S.epoch!==epoch;ui.added=restored?null:S.custom.filter(q=>!had.has(q.id)).map(q=>q.id);if(restored)ui.changed=[];render();
+}
+const untouched=id=>byId(id)&&!S.answers[id]&&!S.notes[id]&&!S.flags[id]&&!S.susp[id]&&!S.tags[id];
+function undoAdd(){
+  const add=(ui.added||[]).filter(untouched),old=ui.changed||[];if(!add.length&&!old.length)return false;
+  return h('button',{onclick:()=>{
+    keep('safety','before undoing an import');if(add.length)removeOwn(add,'before undoing an import');
+    for(const c of old){const q=byId(c.id);if(q){for(const k in q)delete q[k];Object.assign(q,c)}}
+    save();ui.added=ui.changed=null;ui.msg='Import undone. Anything you have studied or marked since was left alone.';render()}},
+    'Undo: '+[add.length&&'remove the '+add.length+' just added',old.length&&'restore the '+old.length+' changed'].filter(Boolean).join(', '));
+}const REPORT='looks-wrong';
+const reported=()=>Object.keys(S.tags).filter(id=>tagsOf(id).includes(REPORT)&&byId(id));
+const reportButton=q=>{const on=tagsOf(q.id).includes(REPORT);return h('button',{'data-report':1,'aria-pressed':on,onclick:()=>{on?delTag(q.id,REPORT):addTag(q.id,REPORT);save();render()}},on?'Reported as wrong ✓':'This looks wrong')};
+// Pausing timed work stops the clock: the deadline and the question's own timer move on by the time away.
+function pause(){ui.quiz.paused=Date.now();render()}
+function unpause(){const Q=ui.quiz,d=Date.now()-Q.paused;Q.deadline+=d;Q.t0+=d;delete Q.paused;render()}
+const pauseButton=Q=>Q.timed&&h('button',{onclick:pause},'Pause');
+const pausedView=()=>{const Q=ui.quiz;return h('div',{class:'card','data-paused':1},h('h2',{},'Paused'),h('p',{},fmt(Math.max(0,Math.ceil((Q.deadline-Q.paused)/1000)))+' left on the clock.'),h('p',{class:'muted'},'The real exam has no pause, so use it sparingly.'),h('button',{class:'primary',onclick:unpause},'Resume'))};
+// Highlighting is kept as character positions per passage and painted without touching the page's elements.
+const passKey=p=>p.textContent.length+':'+p.textContent.slice(0,80);
+function paintMarks(){
+  if(!window.Highlight)return;CSS.highlights.delete('mark');
+  const p=$('.passage'),list=p&&ui.quiz?.hl?.[passKey(p)];if(!list?.length)return;
+  const walk=document.createTreeWalker(p,4),nodes=[];let n,at=0;while(n=walk.nextNode()){nodes.push([n,at]);at+=n.length}
+  const point=i=>{const[m,from]=nodes.findLast(([,f])=>f<=i)||nodes[0];return [m,Math.min(i-from,m.length)]};
+  CSS.highlights.set('mark',new Highlight(...list.map(([a,b])=>{const r=new Range();r.setStart(...point(a));r.setEnd(...point(b));return r})));
+}
+function addMark(){
+  const Q=ui.quiz,p=$('.passage'),sel=getSelection();if(!Q||!p||!sel.rangeCount||sel.isCollapsed)return;
+  const r=sel.getRangeAt(0);if(!p.contains(r.startContainer))return;if(!p.contains(r.endContainer))r.setEnd(p,p.childNodes.length); // triple-click ends outside
+  const off=(node,o)=>{const x=new Range();x.selectNodeContents(p);x.setEnd(node,o);return x.toString().length};
+  ((Q.hl??={})[passKey(p)]??=[]).push([off(r.startContainer,r.startOffset),off(r.endContainer,r.endOffset)]);sel.removeAllRanges();render();
+}
+const markBar=(Q,q)=>q.passage&&window.Highlight&&h('div',{class:'row'},h('button',{class:'chip',onmousedown:e=>e.preventDefault(),onclick:addMark},'Highlight selection (H)'),
+  Q.hl&&Object.keys(Q.hl).length>0&&h('button',{class:'chip',onclick:()=>{const p=$('.passage');if(p)delete Q.hl[passKey(p)];render()}},'Clear highlights'));
+const breakText=()=>{const r=Math.ceil((ui.breakEnd-Date.now())/1000);return r>0?'Break: '+fmt(r)+' left':'Break is over. Start the next section when you are ready.'};
+const SHORTCUTS=[['1–4 or A–D','Pick an answer'],['1–5','Rate how you feel, after picking'],['Enter','Submit, then next question'],['F','Save for later, or flag'],['H','Highlight the selected passage text'],['← →','Move in a simulation'],['⌘1 – ⌘9','Today, Subjects, Practice, Saved, Plan, Stats, Browse, Exams, Bank'],['⌘,','Settings'],['⌘F','Find a question'],['⌘E','Export everything'],['⌘S','Save now'],['⌘+ and ⌘−','Bigger or smaller text'],['@','Suspend this question'],['⌥1 – ⌥4','Red, orange, green or blue flag'],['↑ ↓ Space Enter','Browse: move, select, preview'],['⌘/ or ?','This list']];
+function showKeys(){
+  let d=$('#keys');
+  if(!d){d=h('dialog',{id:'keys'},h('h2',{},'Keyboard shortcuts'),h('p',{class:'muted'},'The ⌘ shortcuts are in the Mac app.'),h('table',{},SHORTCUTS.map(([k,v])=>h('tr',{},h('td',{},h('b',{},k)),h('td',{},v)))),h('form',{method:'dialog'},h('button',{class:'primary'},'Close')));document.body.append(d)}
+  if(!d.open)d.showModal();
+}
+// The Mac app's menus call this. A running session is never left by a shortcut.
+window.__menu=cmd=>{
+  if(cmd==='folder'){ui.folder=null;if(!ui.quiz)render();return}
+  if(cmd==='help')return showKeys();
+  if(cmd==='history')return exportHistory();
+  if(ui.quiz)return;
+  ui.tab=cmd==='find'?'browse':cmd;ui.msg='';render();if(cmd==='find')$('#bk')?.focus();
+};
+// Extra backup copies in a folder of your choice (Mac app).
+function folderRows(){
+  if(!window.mcatApp?.folder)return null;
+  const ask=a=>mcatApp.folder(a).then(x=>{ui.folder=x||{};if(ui.tab==='settings'&&!ui.quiz)render()});
+  if(!ui.folder){ui.folder={};ask('info')}
+  return [h('p',{class:'muted'},ui.folder.folder?'Extra backup copies go to '+ui.folder.folder+'.'+(ui.folder.error?' The last copy failed: '+ui.folder.error+'.':''):'Keep extra backup copies somewhere safe, such as a folder in iCloud Drive, in case this Mac is lost or breaks.'),
+    h('div',{class:'row'},h('button',{onclick:()=>{flush();ask('choose')}},ui.folder.folder?'Change folder…':'Choose a folder…'),ui.folder.folder&&h('button',{onclick:()=>ask('stop')},'Stop copying'))];
+}
+
+/* ---------- flags, suspend and search ---------- */
+// Four colours, like Anki. Red is stored as true, which is what "Save for later" has always written.
+const FLAGS=['','red','orange','green','blue'];
+const flagOf=id=>{const v=S.flags[id];return v?FLAGS[v]?v:1:0};
+function setFlag(id,n){flagOf(id)===n?delete S.flags[id]:(S.flags[id]=n===1?true:n);save()}
+const flagPicker=id=>h('span',{class:'flags',role:'group','aria-label':'Flag'},[1,2,3,4].map(n=>h('button',{class:'flag f'+n,title:FLAGS[n]+' flag (Option '+n+')','aria-label':FLAGS[n]+' flag','aria-pressed':flagOf(id)===n,onclick:()=>{setFlag(id,n);render()}},'⚑')));
+// Suspending takes a question out of this session and out of reviews, and can be undone at once.
+function suspendHere(){
+  const Q=ui.quiz;if(!Q||Q.timed||Q.sim||Q.i>=Q.ids.length)return;
+  const id=Q.ids[Q.i];
+  if(Q.done){S.susp[id]?unsuspend(id):(S.susp[id]=true);save();render();return} // already answered: just the switch
+  S.susp[id]=true;
+  Q.ids=Q.ids.filter((x,k)=>k<Q.res.length||x!==id); // answered places stay, so results still line up
+  Q.hid={id,at:Q.i};forgetAhead(Q);if(Q.endless&&Q.i>=Q.ids.length-1)moreEndless(Q);save();go(0);
+}
+// choice order and cross-outs are filed by place, so places that moved must forget them
+const forgetAhead=Q=>{for(const m of[Q.orders,Q.struck])for(const k in m)if(+k>=Q.res.length)delete m[k]};
+function unsuspendHere(){const Q=ui.quiz,{id,at}=Q.hid;delete S.susp[id];if(Q.ids[at]!==id)Q.ids.splice(at,0,id);Q.hid=null;forgetAhead(Q);save();go(0)}
+const hidBar=Q=>Q.hid&&Q.hid.at===Q.i&&h('p',{class:'muted','data-hid':1},'Question suspended. ',h('button',{class:'chip',onclick:unsuspendHere},'Undo'));
+const quizTools=(Q,q)=>[h('div',{class:'row'},flagPicker(q.id),!Q.done&&!Q.timed&&h('button',{class:'chip',onclick:suspendHere},'Suspend (@)')),hidBar(Q)];
+let sampleIds;
+const isMine=q=>!(sampleIds??=new Set(SAMPLE.map(x=>x.id))).has(q.id);
+// Anki-style search: words and "phrases", a leading - to exclude, and is: flag: tag: subject: cat: topic: wrong: ivl:
+// Curly quotes, long dashes, subscripts and superscripts match what a keyboard types.
+const fold=s=>String(s).normalize('NFKC').replace(/[\u2018\u2019]/g,"'").replace(/[\u201C\u201D]/g,'"').replace(/[\u2013\u2014\u2212]/g,'-').toLowerCase();
+const searchText=q=>fold([q.q,q.topic,...tagsOf(q.id),...q.choices,q.why,q.passage,q.back,S.notes[q.id]].join(' '));
+const typingIn=t=>t.tagName==='TEXTAREA'||t.tagName==='SELECT'||(t.tagName==='INPUT'&&t.type!=='checkbox');
+const flagNumber=v=>/^[1-4]$/.test(v)?+v:v?FLAGS.indexOf(v):-1;
+// is: and flag: words that mean nothing are named, not silently searched for
+const badFilters=text=>(fold(text).match(/(?<=^|\s)-?(is|flag):[^\s"]*/g)||[]).map(t=>t.replace(/^-/,'')).filter(t=>{const[k,v]=t.split(':');return k==='is'?!Object.hasOwn(BSTATES,v):!['any','none','0'].includes(v)&&flagNumber(v)<1});
+const compare=(v,x)=>{const m=v.match(/^([<>]=?|=)?(\d+)$/);if(!m)return false;const n=+m[2];return m[1]==='>'?x>n:m[1]==='<'?x<n:m[1]==='>='?x>=n:m[1]==='<='?x<=n:x===n};
+function searchFilter(text){
+  const tests=(fold(text).match(/-?(?:[a-z]+:)?"[^"]*"|\S+/g)||[]).map(t=>{
+    const not=t.length>1&&t[0]==='-',[,k,raw]=(not?t.slice(1):t).match(/^(?:(is|flag|tag|subject|cat|topic|wrong|ivl|id):)?([\s\S]*)$/),v=raw.replace(/"/g,'');
+    const f=!k?q=>searchText(q).includes(v)
+      :k==='is'?q=>Object.hasOwn(BSTATES,v)&&!!BSTATES[v](q)
+      :k==='flag'?q=>v==='any'?!!flagOf(q.id):v==='none'||v==='0'?!flagOf(q.id):flagOf(q.id)===flagNumber(v)
+      :k==='id'?q=>q.id.toLowerCase()===v
+      :k==='tag'?q=>tagsOf(q.id).includes(v)
+      :k==='subject'?q=>Object.keys(SUBJ).some(c=>c.toLowerCase()===v)?(subjOf(q)||'').toLowerCase()===v:(SUBJ[subjOf(q)]||'').toLowerCase().startsWith(v)
+      :k==='cat'?q=>(catOf(q)||'').toLowerCase()===v
+      :k==='topic'?q=>q.topic.toLowerCase().includes(v)
+      :q=>compare(v,(k==='wrong'?ans(q.id)?.wrong:ans(q.id)?.ivl)||0);
+    return not?q=>!f(q):f;
+  });
+  return q=>tests.every(f=>f(q));
+}
+// In Browse: arrows move, Space selects, Enter previews, @ suspends.
+function browseKeys(e){
+  const B=ui.br;if(!B||ui.edit||typingIn(e.target)||(e.target.tagName==='BUTTON'&&(e.key==='Enter'||e.key===' ')))return;
+  const ids=B.shown||[],id=ids[B.cur];
+  if(e.key==='Escape'){B.info=null;ui.edit=null}
+  else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();B.cur=Math.max(0,Math.min(ids.length-1,B.cur+(e.key==='ArrowDown'?1:-1)));if(B.info)B.info=ids[B.cur]}
+  else if(!id)return;
+  else if(e.key===' '){e.preventDefault();B.sel[id]=!B.sel[id]}
+  else if(e.key==='Enter'){e.preventDefault();B.info=B.info===id?null:id}
+  else if(e.key==='@'){S.susp[id]?unsuspend(id):(S.susp[id]=true);save()}
+  else return;
+  render();($('.preview')||$('tr.cur'))?.scrollIntoView({block:'nearest'});
+}
+
 /* ---------- views ---------- */
 function render(){
   if(!ui.quiz&&ui.full)keepFull(); // left part way: keep it so Today can offer the next section
   clearInterval(tick);snapQuiz();
   const old=$('.passage'),was=old&&[old.textContent,old.scrollTop];
-  $('#app').replaceChildren(header(),...(ui.quiz?[quizView()]:[nav(),tabView()]),footer());
+  $('#app').replaceChildren(header(),...(ui.quiz?[ui.quiz.paused?pausedView():quizView()]:[nav(),tabView()]),footer());
   const now=was&&$('.passage');if(now&&now.textContent===was[0])now.scrollTop=was[1];
+  paintMarks();
+  if(window.mcatApp?.badge&&loaded&&!ui.quiz)mcatApp.badge(dueIds().length);
 }
 const countdown=()=>{const days=daysLeft();return days==null?'Set your exam date to see the countdown.':days>0?days+' days to your exam':days===0?'Exam day. Good luck.':'Exam date has passed.'};
 function redrawAroundDate(){const top=$('.top');top.querySelector('.sub').textContent=countdown();if(ui.quiz)return;while(top.nextSibling)top.nextSibling.remove();top.after(nav(),tabView(),footer())}
@@ -2390,7 +2558,6 @@ function statsView(){
   const ivl=['1 day','2-3 days','4-7 days','1-2 weeks','2-4 weeks','Over 4 weeks'],pc=(a,b)=>b?Math.round(100*a/b)+'%':'-';
   const row=(l,v,t)=>h('div',{class:'stat'},h('span',{},l),h('div',{class:'bar'},h('i',{style:'width:'+(t?Math.round(100*v/t):0)+'%'})),h('span',{},v));
   const det=statsDetail(),tl=S.time[today]||0,hd=H.length?new Date(H[0][0]*1000).toLocaleDateString():null;
-  const csv=()=>'time,question,right,seconds,confidence,interval_before,new\n'+H.map(e=>[new Date(e[0]*1000).toISOString(),e[1],e[2],(e[3]/10).toFixed(1),e[4],e[5],e[6]].join(',')).join('\n');
   return h('div',{class:'card'},
     h('div',{class:'row'},[['30','30 days'],['90','90 days'],['365','1 year'],['all','All time']].map(([k,l])=>h('button',{class:'chip','aria-pressed':R===k,onclick:()=>{ui.sr=k;render()}},l))),
     h('h2',{},'Today'),
@@ -2412,7 +2579,7 @@ function statsView(){
     h('h2',{},'Time of day'),chart(hr,v=>v+'','Answers by hour, midnight first'),h('p',{class:'muted'},'Midnight on the left, 11 pm on the right.'),
     h('h2',{},'History'),
     h('p',{class:'muted'},H.length?H.length+' answers are saved, going back to '+hd+'. The newest '+HIST_MAX+' are kept. Retention and time of day use these; daily counts go back further.':'Detailed history starts with your next answer.'),
-    h('button',{onclick:()=>copyOut(csv(),'History copied as CSV.')},'Copy history as CSV'),
+    h('button',{onclick:()=>copyOut(historyCSV(),'History copied as CSV.')},'Copy history as CSV'),
     h('p',{class:'msg',id:'msg',role:'status'},ui.msg),
     det&&[h('h2',{},'Topics, concepts and mistakes'),det]);
 }
@@ -2598,57 +2765,89 @@ function customStudy(){
     h('div',{class:'row'},h('span',{class:'muted'},'Missed earlier today, ten minutes or more ago:'),h('button',{disabled:!R.length,onclick:()=>startQuiz(R,'Missed, try again',false,{relearn:true,cram:true})},'Try again now ('+R.length+')')));
 }
 /* ---------- Browse: Anki-style card browser with bulk actions ---------- */
+const BSTATES={all:()=>true,new:q=>!ans(q.id),due:q=>ans(q.id)&&ans(q.id).due<=day()&&!S.susp[q.id]&&!buried(q.id),missed:q=>ans(q.id)?.last==='w',suspended:q=>S.susp[q.id],buried:q=>buried(q.id),flagged:q=>S.flags[q.id],leech:q=>S.tags[q.id]?.includes('leech')||leech(ans(q.id)),tagged:q=>tagsOf(q.id).length>0,reported:q=>tagsOf(q.id).includes(REPORT),mine:q=>isMine(q)};
+const BSORT={due:(a,b)=>(ans(a.id)?ans(a.id).due:1e9)-(ans(b.id)?ans(b.id).due:1e9),interval:(a,b)=>(ans(b.id)?.ivl||0)-(ans(a.id)?.ivl||0),ease:(a,b)=>(ans(a.id)?.ease||9)-(ans(b.id)?.ease||9),misses:(a,b)=>(ans(b.id)?.wrong||0)-(ans(a.id)?.wrong||0),subject:(a,b)=>String(subjOf(a)).localeCompare(String(subjOf(b)))||a.topic.localeCompare(b.topic),topic:(a,b)=>a.topic.localeCompare(b.topic),flag:(a,b)=>(flagOf(a.id)||9)-(flagOf(b.id)||9),bank:()=>0};
 const stateOf=q=>{const a=ans(q.id);return S.susp[q.id]?'Suspended':buried(q.id)?'Buried':!a?'New':a.due<=day()?'Due':a.last==='w'?'Learning':mastery(a)};
-const BSTATES={all:()=>true,new:q=>!ans(q.id),due:q=>ans(q.id)&&ans(q.id).due<=day(),missed:q=>ans(q.id)?.last==='w',suspended:q=>S.susp[q.id],buried:q=>buried(q.id),flagged:q=>S.flags[q.id],leech:q=>S.tags[q.id]?.includes('leech')||leech(ans(q.id)),tagged:q=>tagsOf(q.id).length>0};
-const BSORT={due:(a,b)=>(ans(a.id)?ans(a.id).due:1e9)-(ans(b.id)?ans(b.id).due:1e9),interval:(a,b)=>(ans(b.id)?.ivl||0)-(ans(a.id)?.ivl||0),ease:(a,b)=>(ans(a.id)?.ease||9)-(ans(b.id)?.ease||9),misses:(a,b)=>(ans(b.id)?.wrong||0)-(ans(a.id)?.wrong||0),subject:(a,b)=>String(subjOf(a)).localeCompare(subjOf(b)),bank:()=>0};
-function bulk(ids,op,arg){
-  if(op==='forget'||op==='unsuspend'||op==='untag')keep('safety','before '+op+' of '+ids.length+' questions');
-  for(const id of ids){
-    if(op==='suspend')S.susp[id]=true;else if(op==='unsuspend')unsuspend(id);
-    else if(op==='bury')S.bury[id]=day()+1;else if(op==='unbury')delete S.bury[id];
-    else if(op==='forget'){delete S.answers[id]} // back to New; the review history stays in the log
-    else if(op==='due'&&ans(id)){ans(id).due=day()+arg;ans(id).t=Date.now()}
-    else if(op==='flag')S.flags[id]?delete S.flags[id]:(S.flags[id]=true);
-    else if(op==='tag')addTag(id,arg);else if(op==='untag')delTag(id,arg);
-  }
-  save();
-}
+// Everything about one question: what it asks, why each answer is right or wrong, your note and your history.
 function cardInfo(q){
-  const a=ans(q.id),H=S.hist.filter(e=>e[1]===q.id).slice(-30).reverse();
-  return h('div',{class:'item','data-info':q.id},h('p',{},q.q.slice(0,200)),
+  const a=ans(q.id),H=S.hist.filter(e=>e[1]===q.id).slice(-30).reverse(),close=()=>{ui.br.info=null;ui.edit=null;render()};
+  return h('div',{class:'preview','data-info':q.id},
+    h('div',{class:'row'},flagPicker(q.id),
+      h('button',{class:'chip',onclick:()=>{S.susp[q.id]?unsuspend(q.id):(S.susp[q.id]=true);save();render()}},S.susp[q.id]?'Unsuspend this':'Suspend this'),
+      reportButton(q),S.custom.some(c=>c.id===q.id)&&!q.ext&&h('button',{class:'chip',onclick:()=>{ui.edit=q.id;render()}},'Edit'),h('button',{class:'chip',onclick:close},'Close')),
+    h('span',{class:'tag'},SUBJ[subjOf(q)]+' · '+q.topic+(catOf(q)?' · '+catOf(q):'')),
+    ui.edit===q.id?editForm(q):[passageView(q),h('p',{class:'stem'},q.q),
+      q.card?h('p',{class:'why'},q.back):[q.choices.map((c,i)=>h('p',{class:i===q.answer?'':'muted'},h('b',{},(i===q.answer?'✓ ':'✗ ')+c),q.ex?' — '+q.ex[i]:'')),h('p',{class:'why'},q.why)]],
+    h('label',{class:'muted',for:'bnote'},'Your note'),h('textarea',{id:'bnote',rows:2,oninput:e=>{S.notes[q.id]=e.target.value;save()}},S.notes[q.id]||''),
     h('p',{class:'muted'},a?'Due in '+(a.due-day())+' day(s) · interval '+a.ivl+'d · ease '+(a.ease||2.5).toFixed(2)+' · '+a.right+' right, '+a.wrong+' wrong · '+stateOf(q):'Not seen yet · '+stateOf(q)),
-    H.length?H.map(e=>h('p',{class:'muted'},new Date(e[0]*1000).toLocaleDateString()+' · '+(e[2]?'right':'wrong')+' · '+(e[3]/10).toFixed(1)+' s'+(e[4]?' · '+{g:'guess',u:'unsure',s:'sure'}[e[4]]:'')+' · interval before '+e[5]+'d')):h('p',{class:'muted'},'No reviews logged.'),
-    h('button',{onclick:()=>{ui.br.info=null;render()}},'Close'));
+    h('p',{class:'muted'},'ID: '+q.id),
+    H.length?H.map(e=>h('p',{class:'muted'},new Date(e[0]*1000).toLocaleDateString()+' · '+(e[2]?'right':'wrong')+' · '+(e[3]/10).toFixed(1)+' s'+(e[4]?' · '+{g:'guess',u:'unsure',s:'sure'}[e[4]]:'')+' · interval before '+e[5]+'d')):h('p',{class:'muted'},'No history yet.'));
+}
+let searchWait;
+function runSearch(el){
+  const B=ui.br,v=el.value.trim();if(!B||!el.isConnected||ui.tab!=='browse'||ui.quiz||v===B.kw)return;
+  const at=el.selectionStart,raw=el.value;B.kw=v;B.page=0;B.sel={};B.cur=0;B.last=null;render();
+  const n=$('#bk');n.value=raw;n.focus();n.setSelectionRange(at,at);
 }
 function browseView(){
   const B=ui.br||(ui.br={kw:'',st:'all',tag:'',sort:'due',page:0,sel:{},tg:'',days:3,info:null});
-  const rows=bank().filter(q=>BSTATES[B.st](q)&&(!B.tag||tagsOf(q.id).includes(B.tag))&&(!B.subj||subjOf(q)===B.subj)&&(!B.kw||(q.q+' '+q.topic+' '+tagsOf(q.id).join(' ')).toLowerCase().includes(B.kw.toLowerCase()))).sort(BSORT[B.sort]);
-  const per=50,pages=Math.max(1,Math.ceil(rows.length/per));if(B.page>=pages)B.page=pages-1;const show=rows.slice(B.page*per,B.page*per+per),chosen=Object.keys(B.sel).filter(id=>B.sel[id]);
+  B.cur??=0;B.flag??='';
+  const match=searchFilter(B.kw);
+  const rows=bank().filter(q=>BSTATES[B.st](q)&&(!B.tag||tagsOf(q.id).includes(B.tag))&&(!B.subj||subjOf(q)===B.subj)&&(!B.flag||(B.flag==='any'?flagOf(q.id)>0:flagOf(q.id)===+B.flag))&&match(q)).sort(BSORT[B.sort]);
+  if(B.rev)rows.reverse();
+  const per=50,pages=Math.max(1,Math.ceil(rows.length/per));if(B.page>=pages)B.page=pages-1;const show=rows.slice(B.page*per,B.page*per+per),chosen=Object.keys(B.sel).filter(id=>B.sel[id]&&byId(id));
+  B.shown=show.map(q=>q.id);B.all=rows.map(q=>q.id);if(B.cur>=show.length)B.cur=Math.max(0,show.length-1);
   const act=(label,op,arg)=>h('button',{disabled:!chosen.length,onclick:()=>{bulk(chosen,op,arg);ui.msg=label+': '+chosen.length+' question(s).';B.sel={};render()}},label);
   const opt=(v,l,c)=>h('option',{value:v,selected:c===v},l);
-  const hd=(k,l)=>h('th',{},h('button',{'aria-label':'Sort by '+l,onclick:()=>{B.sort=k;render()}},l+(B.sort===k?' ▾':'')));
+  const reset=()=>{B.page=0;B.sel={};B.cur=0;B.last=null;render()};
+  const hd=(k,l)=>h('th',{},h('button',{'aria-label':'Sort by '+l,onclick:()=>{if(B.sort===k)B.rev=!B.rev;else{B.sort=k;B.rev=false}render()}},l+(B.sort===k?(B.rev?' ▴':' ▾'):'')));
+  const mine=chosen.filter(id=>isMine(byId(id)));
   return h('div',{class:'card'},
+    h('input',{id:'bk','aria-label':'Search',placeholder:'Search. Try  is:due subject:bio  or  "cell cycle" -is:new',value:B.kw,style:'width:100%',
+      oninput:e=>{clearTimeout(searchWait);const el=e.target;searchWait=setTimeout(()=>runSearch(el),150)},
+      onkeydown:e=>{if(e.key==='Enter'){clearTimeout(searchWait);runSearch(e.target)}else if(e.key==='ArrowDown'){e.preventDefault();e.target.blur();B.cur=0;render()}}}),
+    badFilters(B.kw).length>0&&h('p',{class:'msg',role:'status'},'Unknown filter: '+badFilters(B.kw).join(', ')),
+    h('details',{},h('summary',{class:'muted'},'Search tips'),h('p',{class:'muted'},'Words must all match. Put a phrase in quotes and a - in front to leave something out. is:new, due, missed, suspended, flagged, leech, reported, mine · flag:red, orange, green, blue, any, none · subject:bio · topic:enzymes · cat:1A · tag:hard · wrong:>2 · ivl:<7 · id:r6bio227')),
     h('div',{class:'row'},
-      h('label',{class:'muted',for:'bs'},'Show ',h('select',{id:'bs',onchange:e=>{B.st=e.target.value;B.page=0;B.sel={};render()}},Object.keys(BSTATES).map(k=>opt(k,k[0].toUpperCase()+k.slice(1),B.st)))),
-      h('label',{class:'muted',for:'bsubj'},'Subject ',h('select',{id:'bsubj',onchange:e=>{B.subj=e.target.value;B.page=0;B.sel={};render()}},opt('','Any subject',B.subj||''),Object.entries(SUBJ).map(([k,l])=>opt(k,l,B.subj||'')))),
-      allTags().length>0&&h('label',{class:'muted',for:'btag'},'Tag ',h('select',{id:'btag',onchange:e=>{B.tag=e.target.value;B.page=0;B.sel={};render()}},opt('','Any tag',B.tag),allTags().map(t=>opt(t,t,B.tag)))),
-      h('input',{id:'bk','aria-label':'Search',placeholder:'Search text or tag, Enter',value:B.kw,onchange:e=>{B.kw=e.target.value.trim();B.page=0;B.sel={};render()}})),
-    h('p',{class:'muted'},rows.length+' questions · page '+(B.page+1)+' of '+pages+' · '+chosen.length+' selected'),
-    h('div',{class:'row'},h('button',{onclick:()=>{for(const q of show)B.sel[q.id]=true;render()}},'Select this page'),h('button',{onclick:()=>{B.sel={};render()}},'Clear'),
-      act('Suspend','suspend'),act('Unsuspend','unsuspend'),act('Bury until tomorrow','bury'),act('Unbury','unbury'),act('Flag / unflag','flag'),act('Forget (back to new)','forget')),
+      h('label',{class:'muted',for:'bs'},'Show ',h('select',{id:'bs',onchange:e=>{B.st=e.target.value;reset()}},Object.keys(BSTATES).map(k=>opt(k,k[0].toUpperCase()+k.slice(1),B.st)))),
+      h('label',{class:'muted',for:'bsubj'},'Subject ',h('select',{id:'bsubj',onchange:e=>{B.subj=e.target.value;reset()}},opt('','Any subject',B.subj||''),Object.entries(SUBJ).map(([k,l])=>opt(k,l,B.subj||'')))),
+      h('label',{class:'muted',for:'bflag'},'Flag ',h('select',{id:'bflag',onchange:e=>{B.flag=e.target.value;reset()}},opt('','Any or none',B.flag),opt('any','Any colour',B.flag),[1,2,3,4].map(n=>opt(String(n),FLAGS[n][0].toUpperCase()+FLAGS[n].slice(1),B.flag)))),
+      allTags().length>0&&h('label',{class:'muted',for:'btag'},'Tag ',h('select',{id:'btag',onchange:e=>{B.tag=e.target.value;reset()}},opt('','Any tag',B.tag),allTags().map(t=>opt(t,t,B.tag))))),
+    h('p',{class:'muted','data-count':rows.length},rows.length+' questions · page '+(B.page+1)+' of '+pages+' · '+chosen.length+' selected'),
+    h('div',{class:'row'},h('button',{onclick:()=>{for(const q of show)B.sel[q.id]=true;render()}},'Select this page'),h('button',{disabled:!rows.length,onclick:()=>{for(const q of rows)B.sel[q.id]=true;render()}},'Select all '+rows.length),h('button',{onclick:()=>{B.sel={};render()}},'Clear'),
+      h('button',{class:'primary',disabled:!rows.length,onclick:()=>startQuiz(chosen.length?chosen:rows.map(q=>q.id),'From Browse')},chosen.length?'Study '+chosen.length+' selected':'Study these '+rows.length)),
+    h('div',{class:'row'},act('Suspend','suspend'),act('Unsuspend','unsuspend'),act('Bury until tomorrow','bury'),act('Unbury','unbury'),act('Clear flag','unflag'),
+      h('button',{disabled:!chosen.length,onclick:()=>{if(ui.confirmForget!==chosen.join()){ui.confirmForget=chosen.join();return render()}ui.confirmForget=null;bulk(chosen,'forget');ui.msg='Forgot '+chosen.length+': back to new. A safety copy was kept.';B.sel={};render()}},chosen.length&&ui.confirmForget===chosen.join()?'Click again to forget '+chosen.length:'Forget (back to new)'),
+      mine.length>0&&h('button',{onclick:()=>{if(ui.confirmDel!==mine.join()){ui.confirmDel=mine.join();return render()}ui.confirmDel=null;removeOwn(mine,'before deleting '+mine.length+' questions');B.sel={};B.info=null;ui.msg='Deleted '+mine.length+' of your own question(s).';render()}},ui.confirmDel===mine.join()?'Click again to delete '+mine.length:'Delete my '+mine.length)),
+    h('div',{class:'row'},h('span',{class:'muted'},'Flag selected'),[1,2,3,4].map(n=>h('button',{class:'flag bulk f'+n,'aria-label':'Flag selected '+FLAGS[n],disabled:!chosen.length,onclick:()=>{if(chosen.some(id=>flagOf(id)&&flagOf(id)!==n))keep('safety','before recolouring flags');for(const id of chosen)S.flags[id]=n===1?true:n;save();ui.msg='Flagged '+chosen.length+' '+FLAGS[n]+'.';render()}},'⚑'))),
     h('div',{class:'row'},h('label',{class:'muted',for:'bdue'},'Set due in ',h('select',{id:'bdue',onchange:e=>{B.days=+e.target.value}},[1,2,3,7,14,30].map(n=>h('option',{value:n,selected:B.days===n},n+' day(s)')))),
-      h('button',{disabled:!chosen.length,onclick:()=>{bulk(chosen,'due',B.days);ui.msg='Rescheduled '+chosen.length+' question(s).';B.sel={};render()}},'Set due date'),
+      h('button',{disabled:!chosen.length,onclick:()=>{const n=chosen.filter(ans).length;bulk(chosen,'due',B.days);ui.msg='Rescheduled '+n+' question(s).'+(chosen.length>n?' '+(chosen.length-n)+' are new and have no date yet.':'');B.sel={};render()}},'Set due date'),
       h('input',{id:'btg','aria-label':'Tag name',placeholder:'tag name',size:12,value:B.tg,oninput:e=>{B.tg=e.target.value}}),
       h('button',{disabled:!chosen.length,onclick:()=>{if(!B.tg.trim())return;bulk(chosen,'tag',B.tg);ui.msg='Tagged '+chosen.length+' question(s).';B.sel={};render()}},'Add tag'),
       h('button',{disabled:!chosen.length,onclick:()=>{bulk(chosen,'untag',B.tg);ui.msg='Removed tag.';B.sel={};render()}},'Remove tag')),
     ui.msg&&h('p',{class:'msg',role:'status'},ui.msg),
     B.info&&byId(B.info)&&cardInfo(byId(B.info)),
-    h('div',{class:'scroll'},h('table',{},h('thead',{},h('tr',{},h('th',{}),hd('bank','Question'),hd('subject','Subject'),h('th',{},'State'),hd('due','Due'),hd('interval','Ivl'),hd('ease','Ease'),hd('misses','Miss'),h('th',{},'Tags'),h('th',{}))),
-      h('tbody',{},show.map(q=>{const a=ans(q.id);return h('tr',{},
-        h('td',{},h('input',{type:'checkbox','aria-label':'Select '+q.id,checked:!!B.sel[q.id],onchange:e=>{B.sel[q.id]=e.target.checked;render()}})),
-        h('td',{},q.q.slice(0,80)+(q.q.length>80?'…':'')),h('td',{},subjOf(q)||''),h('td',{},stateOf(q)),h('td',{},a?(a.due-day())+'d':'–'),h('td',{},a?a.ivl+'d':'–'),h('td',{},a?(a.ease||2.5).toFixed(1):'–'),h('td',{},a?a.wrong:'–'),
-        h('td',{},tagsOf(q.id).join(', ')),h('td',{},h('button',{'aria-label':'Info '+q.id,onclick:()=>{B.info=q.id;render()}},'Info')))})))),
-    h('div',{class:'row'},h('button',{disabled:B.page===0,onclick:()=>{B.page--;render()}},'← Previous'),h('button',{disabled:B.page+1>=pages,onclick:()=>{B.page++;render()}},'Next →')));
+    h('div',{class:'scroll'},h('table',{},h('thead',{},h('tr',{},h('th',{}),hd('flag','⚑'),hd('bank','Question'),hd('subject','Subject'),hd('topic','Topic'),h('th',{},'State'),hd('due','Due'),hd('interval','Ivl'),hd('ease','Ease'),hd('misses','Miss'),h('th',{},'Tags'),h('th',{}))),
+      h('tbody',{},show.map((q,i)=>{const a=ans(q.id),f=flagOf(q.id),open=()=>{B.cur=i;B.info=q.id;ui.edit=null;render();$('.preview')?.scrollIntoView({block:'nearest'})};return h('tr',{class:i===B.cur?'cur':''},
+        h('td',{},h('input',{type:'checkbox','aria-label':'Select '+q.id,checked:!!B.sel[q.id],onclick:e=>{const on=e.target.checked; // Shift-click fills the range
+          if(e.shiftKey&&B.last!=null){for(let k=Math.min(B.last,i);k<=Math.max(B.last,i);k++)if(show[k])B.sel[show[k].id]=on}else B.sel[q.id]=on;B.last=i;render()}})),
+        h('td',{},h('button',{class:'flag f'+f,'aria-label':'Change flag '+q.id,title:f?FLAGS[f]+' flag':'No flag',onclick:()=>{f===4?delete S.flags[q.id]:(S.flags[q.id]=f?f+1:true);save();render()}},f?'⚑':'⚐')),
+        h('td',{},h('button',{class:'link',onclick:open},q.q.slice(0,80)+(q.q.length>80?'…':''))),h('td',{},subjOf(q)||''),h('td',{},q.topic),h('td',{},stateOf(q)),h('td',{},a?(a.due-day())+'d':'–'),h('td',{},a?a.ivl+'d':'–'),h('td',{},a?(a.ease||2.5).toFixed(1):'–'),h('td',{},a?a.wrong:'–'),
+        h('td',{},tagsOf(q.id).join(', ')),h('td',{},h('button',{'aria-label':'Info '+q.id,onclick:open},'Info')))})))),
+    h('div',{class:'row'},h('button',{disabled:B.page===0,onclick:()=>{B.page--;B.cur=0;B.last=null;render()}},'← Previous'),h('button',{disabled:B.page+1>=pages,onclick:()=>{B.page++;B.cur=0;B.last=null;render()}},'Next →')));
+}
+function bulk(ids,op,arg){
+  if(op==='forget'||op==='unsuspend'||op==='untag'||op==='unflag'||op==='flag')keep('safety','before '+op+' of '+ids.length+' questions');
+  for(const id of ids){
+    if(op==='suspend')S.susp[id]=true;else if(op==='unsuspend')unsuspend(id);
+    else if(op==='bury')S.bury[id]=day()+1;else if(op==='unbury')delete S.bury[id];
+    else if(op==='forget'){delete S.answers[id]} // back to New; the review history stays in the log
+    else if(op==='due'&&ans(id)){ans(id).due=day()+arg;ans(id).t=Date.now()}
+    else if(op==='unflag')delete S.flags[id];
+    else if(op==='flag')S.flags[id]?delete S.flags[id]:(S.flags[id]=true);
+    else if(op==='tag')addTag(id,arg);else if(op==='untag')delTag(id,arg);
+  }
+  save();
 }
 function practiceView(){
   const P=ui.pf,all=bank(),cats=[...new Set(all.map(catOf).filter(Boolean))].sort((a,b)=>parseInt(a)-parseInt(b)||a.localeCompare(b)),topics=[...new Set(all.filter(q=>(P.sec==='ALL'||q.section===P.sec)&&(!P.subj||subjOf(q)===P.subj)).map(q=>q.topic))].sort();
@@ -2682,7 +2881,6 @@ function practiceView(){
     h('div',{class:'row'},h('button',{class:'primary',onclick:startFull},'Full-length exam (all 4 sections, about 6 hours)')),
     h('div',{class:'row'},Object.keys(SIM).map(k=>{const n=Math.min(SIM[k][0],simPool(k).length);return h('button',{onclick:()=>startSim(k)},SEC[k]+' ('+n+' q, '+Math.max(1,Math.round(SIM[k][1]*n/SIM[k][0]))+' min)')})));
 }
-
 // Quick reference. The real exam gives you only a periodic table, so practice without it before test day.
 const SHEET=[['Mechanics','v = v₀ + at · x = v₀t + ½at² · v² = v₀² + 2ax · F = ma · f = μN · W = Fd cosθ · KE = ½mv² · U = mgh · P = W/t · p = mv · Δp = FΔt · a = v²/r · τ = rF sinθ · U = ½kx² · T = 2π√(m/k) · T = 2π√(L/g)'],
 ['Fluids and heat','P = P₀ + ρgh · A₁v₁ = A₂v₂ · P + ½ρv² + ρgh = constant · F_b = ρVg · Q = mcΔT · Q = mL · ΔU = Q − W · efficiency = 1 − T_c/T_h · PV = nRT · KE avg = (3/2)k_BT'],
@@ -2704,7 +2902,7 @@ function savedView(){
     Object.entries(SUBJ).map(([k,label])=>{const g=ids.filter(id=>subjOf(byId(id))===k);
       return g.length>0?[h('div',{class:'row'},h('h2',{},label+' ('+g.length+')'),h('button',{'aria-label':'Practice saved '+label,onclick:()=>startQuiz(shuffle(g),'Saved: '+label)},'Practice')),
         g.map(id=>{const q=byId(id);return h('div',{class:'item'},
-          h('div',{},h('span',{class:'tag'},q.topic),h('p',{},q.q.length>140?q.q.slice(0,140)+'…':q.q),S.notes[id]&&h('p',{class:'muted'},'Note: '+S.notes[id])),
+          h('div',{},h('span',{class:'flag f'+flagOf(id)},'⚑ '),h('span',{class:'tag'},q.topic),h('p',{},q.q.length>140?q.q.slice(0,140)+'…':q.q),S.notes[id]&&h('p',{class:'muted'},'Note: '+S.notes[id])),
           h('div',{class:'row'},h('button',{onclick:()=>startQuiz([id],'Saved')},'Open'),h('button',{onclick:()=>toggleFlag(id)},'Remove')))})]:null}));
 }
 
@@ -2866,18 +3064,18 @@ function bankView(){
     h('p',{class:'muted'},'Choose a CSV, TSV or JSON file. A table needs a header row with: question, A, B, C, D, answer (a letter), and optionally explanation, section, topic, category (like 1A), passage and bank. Each file becomes a named bank you can remove later. Your own questions only, please.'),
     h('div',{class:'row'},
       h('input',{id:'bn','aria-label':'Bank name',placeholder:'Bank name (optional)',value:ui.bn||'',oninput:e=>ui.bn=e.target.value}),
-      h('input',{id:'bf',type:'file',multiple:true,accept:'.csv,.tsv,.json,.txt','aria-label':'Choose files to import',onchange:async e=>{const fs=[...e.target.files];e.target.value='';const m=[];for(const f of fs)m.push(await importFile(f,fs.length===1?ui.bn:''));ui.msg=m.join('\n');render()}}),
+      h('input',{id:'bf',type:'file',multiple:true,accept:'.csv,.tsv,.json,.txt','aria-label':'Choose files to import',onchange:async e=>{const fs=[...e.target.files];e.target.value='';await addingQuestions(async()=>{const m=[];for(const f of fs)m.push(await importFile(f,fs.length===1?ui.bn:''));return m.join('\n')})}}),
       h('button',{onclick:()=>copyOut(CSV_TEMPLATE,'CSV template copied. Paste it into a spreadsheet.')},'Copy CSV template')),
     h('h2',{},'Your banks'),banksList(),
     h('h2',{},'Add questions or restore a backup'),
     h('p',{class:'muted'},'Paste JSON: [{"section":"BB","topic":"…","q":"…","choices":["…","…","…","…"],"answer":0,"why":"…","passage":"(optional)"}] or flashcards as [{"front":"…","back":"…","section":"BB","topic":"…"}]. You can also paste tab-separated lines: front, back, then an optional section and topic. Sections: BB, CP, PS, CARS.'),
     h('textarea',{id:'imp',rows:5,'aria-label':'JSON to import',oninput:e=>ui.imp=e.target.value},ui.imp||''),
-    h('div',{class:'row'},h('button',{onclick:()=>{ui.msg=importText($('#imp').value,ui.bn);if(/^(Added [1-9]|Backup restored)/.test(ui.msg))ui.imp='';render()}},'Add'),
+    h('div',{class:'row'},h('button',{onclick:()=>addingQuestions(()=>{const m=importText($('#imp').value,ui.bn,true);if(/^(Added [1-9]|Backup restored)/.test(m))ui.imp='';return m})},'Add'),
       h('button',{onclick:()=>{const t=exportMissed();t?copyOut(t,'Missed questions copied. In Anki use File > Import and paste into a .txt file; fields are separated by tabs.'):(ui.msg='No missed questions yet.',paintMsg())}},'Copy missed as Anki cards'),
       h('button',{onclick:()=>copyOut(JSON.stringify(S),'Backup copied. Paste it into the box above to restore it later.')},'Copy backup'),
       h('button',{onclick:downloadBackup},'Download backup file')),
     backupRows(),
-    h('p',{class:'msg',id:'msg',role:'status'},ui.msg),
+    h('p',{class:'msg',id:'msg',role:'status'},ui.msg),undoAdd(),
     h('button',{onclick:()=>{if(!ui.confirmReset){ui.confirmReset=true;render();return}keep('safety','before reset');S={...blank(),custom:S.custom,exam:S.exam,opt:S.opt,epoch:Date.now()};pendingQ=pendingF=null;ui.full=null;ui.confirmReset=false;save(true);render()}},ui.confirmReset?'Click again to erase all progress':'Reset progress'));
 }
 const exportMissed=()=>bank().filter(q=>ans(q.id)?.last==='w').map(q=>[q.q,q.card?q.back:q.choices[q.answer]+' — '+q.why].map(t=>esc(t).replace(/\s*\n\s*/g,'<br>').replace(/\t/g,' ')).join('\t')).join('\n');
@@ -2941,29 +3139,61 @@ function tableQs(t){
   const hd=rows[0].map(x=>x.trim().toLowerCase().replace(/[^a-z0-9]/g,'')),ix=(...n)=>hd.findIndex(h=>n.includes(h));
   const iq=ix('q','question','stem','questiontext');if(iq<0)return [];
   const lt='abcdef',ich=[...lt].map((l,i)=>ix(l,'choice'+l,'choice'+(i+1),'option'+l,'option'+(i+1),'answer'+l)),ial=ix('answer','correct','key','correctanswer','ans'),
-    iw=ix('why','explanation','rationale','solution'),is=ix('section','sec'),isj=ix('subject'),it=ix('topic','subtopic','concept'),ic=ix('cat','category','contentcategory'),ip=ix('passage','stimulus'),ipk=ix('bank','pack','source'),ich1=ix('choices','options');
+    iw=ix('why','explanation','rationale','solution'),is=ix('section','sec'),isj=ix('subject'),it=ix('topic','subtopic','concept'),ic=ix('cat','category','contentcategory'),ip=ix('passage','stimulus'),ipk=ix('bank','pack','source'),ich1=ix('choices','options'),iid=ix('id','questionid');
   const g=(r,i)=>i>=0&&r[i]!=null?r[i].trim():'';
   return rows.slice(1).map(r=>{
     const raw=ich1>=0?g(r,ich1).split(/\s*\|\s*/):ich.map(i=>g(r,i)),choices=raw.filter(x=>x),al=g(r,ial);
     // A letter or number points at a column, so count only the filled columns before it.
     const col=/^[A-Fa-f]$/.test(al)?lt.indexOf(al.toLowerCase()):/^[1-6]$/.test(al)?+al-1:-1,ans=col<0?choices.findIndex(c=>c.toLowerCase()===al.toLowerCase()):raw[col]?raw.slice(0,col).filter(x=>x).length:-1;
     const cat=g(r,ic).toUpperCase();
-    return {q:g(r,iq),choices,answer:ans,why:g(r,iw),section:g(r,is)||(subjKey(g(r,isj))?'':g(r,isj))||(CATS[cat]?catSec(cat):undefined),subject:g(r,isj)||undefined,topic:g(r,it)||undefined,cat:CATS[cat]?cat:undefined,passage:g(r,ip),pack:g(r,ipk)||undefined}});
+    return {id:g(r,iid)||undefined,q:g(r,iq),choices,answer:ans,why:g(r,iw),section:g(r,is)||(subjKey(g(r,isj))?'':g(r,isj))||(CATS[cat]?catSec(cat):undefined),subject:g(r,isj)||undefined,topic:g(r,it)||undefined,cat:CATS[cat]?cat:undefined,passage:g(r,ip),pack:g(r,ipk)||undefined}});
 }
 const badWhy=r=>!r||typeof r!=='object'?'not an object':typeof r.front==='string'||r.ext===true?'a flashcard needs a front and a back':typeof r.q!=='string'||!r.q.trim()?'no question text':!Array.isArray(r.choices)||r.choices.length<2||r.choices.length>6?'needs 2 to 6 choices':!Number.isInteger(r.answer)||r.answer<0||r.answer>=r.choices.length?'the correct answer is missing or does not match a choice':'invalid';
-function importText(t,pack){
-  t=String(t).replace(/^﻿/,'').trim();
+// Every question keeps its id for life, and progress is filed under it. Importing from Bank updates a question
+// that was changed: found by its id, or by the same wording with at most one choice different.
+const exactKey=q=>JSON.stringify([q.q,q.passage||'',q.choices,q.back,q.stem,q.exam]);
+const mostChoices=(a,b)=>a.choices.length>1&&a.choices.length===b.choices.length&&b.choices.filter(c=>!a.choices.includes(c)).length<=1;
+const content=q=>JSON.stringify([q.q,q.passage||'',q.choices,q.answer,q.why||'',q.back||'',q.stem||'',q.exam||'',q.ex||null,q.topic,q.section,q.subj||null,q.cat||null,q.lvl||null]);
+const APP_ID=/^c[0-9a-z]{11,}$/; // ids this app makes; anything else was typed by hand and can repeat between banks
+const goodId=v=>typeof v==='string'&&/^[A-Za-z0-9][\w.:-]{0,63}$/.test(v)&&!(v in {});
+function importText(t,pack,update){
+  t=String(t).replace(/^\uFEFF/,'').trim();
   let v;try{v=JSON.parse(t)}catch{v=tableQs(t);if(!v.length)v=tsvCards(t);if(!v.length)return 'That is neither valid JSON nor a table with a header row (question, A, B, C, D, answer) nor tab-separated flashcards. Check the brackets and quotes.'}
   if(v&&v.report&&v.data)v=v.data;
   if(v&&!Array.isArray(v)&&v.answers&&typeof v.answers==='object')return restore(v);
   const arr=Array.isArray(v)?v:v&&v.questions;
   if(!Array.isArray(arr))return 'Expected a JSON array of questions or a backup.';
-  const same=q=>JSON.stringify([q.q,q.passage||'',q.choices,q.back,q.stem,q.exam]),have=new Set(bank().map(same));let add=0,dup=0,bad=[];
-  arr.forEach((r,i)=>{if(pack&&r&&typeof r==='object'&&!r.pack)r={...r,pack};
-    const q=r&&(typeof r.front==='string'||r.ext===true)?cleanCard(r):clean(r);
+  const items=arr.map(raw=>{const r=pack&&raw&&typeof raw==='object'&&!raw.pack?{...raw,pack}:raw;
+    return{r,raw,q:r&&(typeof r.front==='string'||r.ext===true)?cleanCard(r):clean(r),rid:goodId(raw?.id)?raw.id:null}});
+  const have=new Set(bank().map(exactKey)),ids=new Set(bank().map(q=>q.id)),before=[...S.custom],byRef=new Map(),exact=new Map(),stems=new Map(),taken=new Set();
+  for(const m of before){byRef.set(m.id,m);if(m.ref)byRef.set(m.ref,m);if(!exact.has(exactKey(m)))exact.set(exactKey(m),m);stems.set(m.q,[...stems.get(m.q)||[],m])}
+  const inFile=new Set(items.map(x=>x.q&&exactKey(x.q)));
+  let add=0,dup=0,upd=0,bad=[];
+  items.forEach(({r,raw,q,rid},i)=>{
     if(!q){bad.push('item '+(i+1)+': '+badWhy(r));return}
-    if(have.has(same(q))){dup++;return}have.add(same(q));S.custom.push(q);add++});
-  save();return 'Added '+add+'; skipped '+(dup+bad.length)+' invalid or duplicate.'+(dup?' '+dup+' already in your bank.':'')+(bad.length?' '+bad.length+' invalid. First: '+bad[0]+'.':'');
+    if(rid&&!isMine({id:rid})){have.has(exactKey(q))?dup++:bad.push('item '+(i+1)+': that id belongs to a built-in question');return}
+    let old=update&&rid&&byRef.get(rid);
+    if(old&&!APP_ID.test(rid)&&!(old.q===q.q||(q.card?old.back===q.back:mostChoices(old,q))))old=null;
+    if(update&&!old)old=exact.get(exactKey(q))||(!q.card&&(stems.get(q.q)||[]).find(x=>!x.card&&!taken.has(x.id)&&!inFile.has(exactKey(x))&&(x.passage||'')===q.passage&&mostChoices(x,q)));
+    if(old){
+      if(taken.has(old.id)){dup++;return}taken.add(old.id);
+      if(rid&&rid!==old.id)old.ref=rid;
+      // what the file leaves out stays as it was
+      for(const k of['subj','cat','lvl','fc','key','cause','stem','exam'])q[k]??=old[k];
+      if(!raw.topic&&!raw.cat)q.topic=old.topic;
+      if(!raw.section&&!raw.subj&&!raw.subject&&!raw.cat){q.section=old.section;q.subj=old.subj}
+      if(raw.passage===undefined)q.passage=old.passage;
+      if(raw.ai===undefined)q.ai=old.ai;
+      if(!q.why&&old.choices?.[old.answer]===q.choices?.[q.answer])q.why=old.why;
+      if(!q.ex&&q.answer===old.answer&&JSON.stringify(q.choices)===JSON.stringify(old.choices))q.ex=old.ex;
+      q.id=old.id;q.pack=old.pack;
+      if(content(q)===content(old)){dup++;return}
+      if(!upd)keep('safety','before updating questions from a file');
+      upd++;(ui.changed??=[]).push({...old});const ref=old.ref;for(const k in old)delete old[k];Object.assign(old,q);if(ref)old.ref=ref;return}
+    if(have.has(exactKey(q))){dup++;return}
+    if(rid&&!ids.has(rid))q.id=rid;
+    ids.add(q.id);have.add(exactKey(q));S.custom.push(q);add++});
+  save();return 'Added '+add+'; skipped '+(dup+bad.length)+' invalid or duplicate.'+(upd?' Updated '+upd+' existing question(s); their history is kept.':'')+(dup?' '+dup+' already in your bank.':'')+(bad.length?' '+bad.length+' invalid. First: '+bad[0]+'.':'');
 }
 const CSV_TEMPLATE='section,topic,category,passage,question,A,B,C,D,answer,explanation\nBB,Enzyme kinetics,1A,,Which change raises Km without changing Vmax?,Competitive inhibitor,Noncompetitive inhibitor,Higher temperature,More enzyme,A,A competitive inhibitor raises apparent Km only.\n';
 function importFile(f,name){
@@ -2971,7 +3201,10 @@ function importFile(f,name){
     if(f.size>2e8)return res(f.name+': over 200 MB, which is too large to read.');
     const r=new FileReader();
     r.onerror=()=>res(f.name+': could not read that file.');
-    r.onload=()=>res(f.name+': '+importText(String(r.result),(name||f.name.replace(/\.[^.]*$/,'')).trim().slice(0,60)));
+    r.onload=()=>{const t=String(r.result);
+      // a backup replaces all progress, so choosing one among question files asks first
+      if(/^\uFEFF?\s*\{[\s\S]*"answers"\s*:/.test(t)&&!confirm(f.name+' is a backup of your progress. Replace your current progress with it? A copy of the current progress is kept.'))return res(f.name+': nothing was changed.');
+      res(f.name+': '+importText(t,(name||f.name.replace(/\.[^.]*$/,'')).trim().slice(0,60),true))};
     r.readAsText(f);
   });
 }
@@ -2980,7 +3213,7 @@ function banksList(){
   const kb=Math.round(JSON.stringify(S).length/1024);
   return [Object.keys(g).length?Object.entries(g).map(([n,ids])=>h('div',{class:'item'},h('div',{},h('b',{},n),h('p',{class:'muted'},ids.length+' items')),
       h('button',{'aria-label':'Remove bank '+n,onclick:()=>{if(ui.delPack!==n){ui.delPack=n;render();return}
-        const set=new Set(ids);keep('safety','before removing a bank');S.custom=S.custom.filter(q=>!set.has(q.id));for(const id of ids)for(const m of[S.answers,S.flags,S.notes,S.susp,S.bury,S.tags])delete m[id];ui.delPack=null;save();ui.msg='Removed '+n+'.';render()}},ui.delPack===n?'Click again to remove it and its progress':'Remove'))):h('p',{class:'muted'},'No banks added yet.'),
+        removeOwn(ids,'before removing a bank');ui.delPack=null;ui.msg='Removed '+n+'.';render()}},ui.delPack===n?'Click again to remove it and its progress':'Remove'))):h('p',{class:'muted'},'No banks added yet.'),
     h('p',{class:'muted'},'Saved data: about '+(kb>1024?(kb/1024).toFixed(1)+' MB':kb+' KB')+'. Past about 5 MB it is kept in the browser\'s larger store; download a backup file now and then.')];
 }
 async function generate(){
@@ -3000,7 +3233,7 @@ function cramAfter(q,o,ok,Q){
     h('p',{class:'why'},q.why||'No explanation was added for this question.'),
     q.ex&&h('div',{class:'exs'},h('p',{class:'muted'},'Why each choice is right or wrong'),o.map((idx,pos)=>h('p',{class:'muted',style:idx===q.answer?'font-weight:600':''},h('b',{},'ABCDEF'[pos]+(idx===q.answer?' ✓ ':' ✗ ')),q.ex[idx]))),
     h('p',{class:'muted'},'Cram mode: this answer was not added to your review schedule.'),
-    h('div',{class:'row'},h('button',{onclick:()=>toggleFlag(q.id)},S.flags[q.id]?'Saved for later ✓':'Save for later'),h('button',{class:'primary',onclick:next},Q.i+1<Q.ids.length?'Next question':'Finish')));
+    h('div',{class:'row'},h('button',{onclick:()=>toggleFlag(q.id)},S.flags[q.id]?'Saved for later ✓':'Save for later'),reportButton(q),h('button',{class:'primary',onclick:next},Q.i+1<Q.ids.length?'Next question':'Finish')));
 }
 function quizView(){
   const Q=ui.quiz;
@@ -3013,9 +3246,10 @@ function quizView(){
   const sk=Q.struck[Q.i]||(Q.struck[Q.i]={}),strike=idx=>{sk[idx]=!sk[idx];render()};
   return h('div',{class:'card'},
     h('div',{class:'qhead'},h('span',{},quizPlace(Q)),
-      h('span',{},Q.i>0&&!Q.timed&&h('button',{onclick:()=>go(-1)},'← Back'),' ',h('span',{id:'timer',class:'timer'},Q.timed?fmt(Math.max(0,Math.ceil((Q.deadline-Date.now())/1000)))+' left':fmt(Q.done?secs:Math.floor((Date.now()-Q.t0)/1000))),' ',endButton(Q))),
+      h('span',{},Q.i>0&&!Q.timed&&h('button',{onclick:()=>go(-1)},'← Back'),' ',h('span',{id:'timer',class:'timer'},Q.timed?fmt(Math.max(0,Math.ceil((Q.deadline-Date.now())/1000)))+' left':fmt(Q.done?secs:Math.floor((Date.now()-Q.t0)/1000))),' ',pauseButton(Q),' ',endButton(Q))),
     h('span',{class:'tag'},SUBJ[subjOf(q)]+' · '+q.topic+(q.lvl?' · '+LVL[q.lvl]:'')+(q.ai?' · AI-written, verify':'')),
-    passageView(q),
+    quizTools(Q,q),
+    passageView(q),markBar(Q,q),
     h('p',{class:'stem'},q.q),
     h('div',{class:'choices',role:'radiogroup','aria-label':'Answer choices'},o.map((idx,pos)=>
       h('div',{class:'crow'},
@@ -3043,7 +3277,7 @@ function quizView(){
       aiBlock(q,ok,Q),
       h('label',{class:'muted',for:'note'},'Your note'),
       h('textarea',{id:'note',rows:2,oninput:e=>{S.notes[q.id]=e.target.value;save()}},S.notes[q.id]||''),
-      h('div',{class:'row'},h('button',{onclick:()=>toggleFlag(q.id)},S.flags[q.id]?'Saved for later ✓':'Save for later'),
+      h('div',{class:'row'},h('button',{onclick:()=>toggleFlag(q.id)},S.flags[q.id]?'Saved for later ✓':'Save for later'),reportButton(q),
         Q.undo?.id===q.id&&Q.res.length===Q.i+1&&h('button',{onclick:undo},'Undo answer'),
         nd<365&&h('button',{onclick:()=>{ans(q.id).due=day()+365;save();render()}},'Stop reviewing'),
         h('button',{onclick:()=>{S.susp[q.id]?unsuspend(q.id):(S.susp[q.id]=true);save();render()}},S.susp[q.id]?'Unsuspend':'Suspend'),
@@ -3099,6 +3333,10 @@ function aiBlock(q,ok,Q){
 }
 function editForm(q){
   const f=(id,l,v,rows)=>[h('label',{class:'muted',for:id},l),h('textarea',{id,rows},v)];
+  if(q.card)return h('div',{class:'after'},f('eq','Front',q.q,3),f('ew','Back',q.back,4),h('p',{id:'emsg',class:'msg',role:'status'}),
+    h('div',{class:'row'},h('button',{class:'primary',onclick:()=>{const front=$('#eq').value.trim(),back=$('#ew').value.trim();
+      if(!front||!back){$('#emsg').textContent='Both sides need text.';return}Object.assign(q,{q:front,back});save();ui.edit=null;render()}},'Save changes'),
+      h('button',{onclick:()=>{ui.edit=null;render()}},'Cancel')));
   return h('div',{class:'after'},
     f('eq','Question',q.q,3),q.choices.map((c,i)=>f('ec'+i,'Choice '+'ABCDEF'[i],c,1)),
     h('label',{class:'muted',for:'ea'},'Correct choice'),
@@ -3117,7 +3355,7 @@ function editForm(q){
 function cardAnswer(r){
   r={a:1,h:3,g:4,e:5}[r]||r;
   const Q=ui.quiz,q=byId(Q.ids[Q.i]),ok=r>1,first=Q.re[q.id]==null;Q.ms=Date.now()-Q.t0;
-  countAnswer(q);
+  Q.hid=null;countAnswer(q);
   if(first&&!Q.cram)grade(q,ok,Q.ms,undefined,r);else save();
   if(Q.relearn){const a=ans(q.id);if(a){if(ok)delete a.rl;else a.rl=Date.now()+10*6e4;save()}}
   Q.res.push({id:q.id,ok,re:!first,picked:1,ms:Q.ms});
@@ -3131,6 +3369,7 @@ function cardView(Q,q){
     h('div',{class:'qhead'},h('span',{},quizPlace(Q)),
       h('span',{},Q.i>0&&!Q.timed&&h('button',{onclick:()=>go(-1)},'← Back'),' ',endButton(Q))),
     h('span',{class:'tag'},SEC[q.section]+' · '+q.topic+' · '+(q.ext?'External question':'Flashcard')),
+    quizTools(Q,q),
     h('p',{class:'stem'},q.q),
     q.ext&&!shown&&h('p',{class:'muted'},'Redo it where you found it, then show the answer and rate how it went.'),
     shown&&h('div',{class:'after'},h('p',{class:'why'},q.back),Q.done&&h('p',{class:'muted'},'You will see this again in '+nd+(nd===1?' day.':' days.'))),
@@ -3142,10 +3381,10 @@ function cardView(Q,q){
 function summary(){
   const Q=ui.quiz,F=Q.res.filter(x=>!x.re),r=F.filter(x=>x.ok).length,back=Q.res.filter(x=>x.re&&x.ok).length;
   return h('div',{class:'card'},
-    h('h2',{},Q.title+' complete'),h('div',{class:'tiles'},tile(r+' / '+(Q.timed?Q.ids.length:F.length),'Correct first time'),tile(fmt(Math.round(Q.res.reduce((t,x)=>t+x.ms,0)/Math.max(1,Q.res.length)/1000)),'Average time (target '+fmt(TARGET_S)+')'),Q.res.some(x=>x.re)&&tile(back,'Recovered after a miss'),Q.sim&&tile(Math.round(100*r/Q.ids.length)+'%','Score ('+(Q.ids.length-Q.res.filter(x=>x.un).length)+' answered, '+Q.mins+' min allowed)')),
+    h('h2',{},Q.title+' complete'),hidBar(Q),h('div',{class:'tiles'},tile(r+' / '+(Q.timed?Q.ids.length:F.length),'Correct first time'),tile(fmt(Math.round(Q.res.reduce((t,x)=>t+x.ms,0)/Math.max(1,Q.res.length)/1000)),'Average time (target '+fmt(TARGET_S)+')'),Q.res.some(x=>x.re)&&tile(back,'Recovered after a miss'),Q.sim&&tile(Math.round(100*r/Q.ids.length)+'%','Score ('+(Q.ids.length-Q.res.filter(x=>x.un).length)+' answered, '+Q.mins+' min allowed)')),
     (m=>m.length>1?[h('h2',{},'By subject'),m.map(([k,o])=>h('div',{class:'stat'},h('span',{},SUBJ[k]),meter(o.r,o.n),h('span',{},o.r+' / '+o.n)))]:null)(Object.entries((Q.timed?[...new Set(Q.ids)].map(id=>F.find(x=>x.id===id)||{id,ok:false}):F).reduce((m,x)=>{const q=byId(x.id);if(q){const o=m[subjOf(q)]||(m[subjOf(q)]={r:0,n:0});o.n++;o.r+=x.ok?1:0}return m},{}))),
     Q.timed?Q.res.map(x=>{const q=byId(x.id);return h('div',{class:'item'},h('div',{},h('span',{class:'verdict '+(x.ok?'good':'bad')},x.ok?'Correct':x.un?'Unanswered':'Incorrect'),h('p',{},q.q),h('p',{class:'muted'},'You chose: '+(x.picked!=null?q.choices[x.picked]:'nothing')),h('p',{class:'muted'},'Answer: '+q.choices[q.answer]),h('p',{class:'why'},q.why),
-      h('details',{},h('summary',{},'Passage and every choice'),passageView(q),q.choices.map((c,i)=>h('p',{class:'muted'},h('b',{},(i===q.answer?'✓ ':'✗ ')+c),q.ex?' — '+q.ex[i]:'')))))}):F.filter(x=>!x.ok).length?[h('h2',{},Q.cram?'Missed':'Missed (they return tomorrow)'),F.filter(x=>!x.ok).map(x=>{const q=byId(x.id);return h('div',{class:'item'},h('div',{},h('p',{},q.q),h('p',{class:'muted'},'Answer: '+(q.card?q.back:q.choices[q.answer])),q.why&&h('p',{class:'why'},q.why)))})]:h('p',{},'No misses.'),
+      h('details',{},h('summary',{},'Passage and every choice'),passageView(q),q.choices.map((c,i)=>h('p',{class:'muted'},h('b',{},(i===q.answer?'✓ ':'✗ ')+c),q.ex?' — '+q.ex[i]:'')),reportButton(q))))}):F.filter(x=>!x.ok).length?[h('h2',{},Q.cram?'Missed':'Missed (they return tomorrow)'),F.filter(x=>!x.ok).map(x=>{const q=byId(x.id);return h('div',{class:'item'},h('div',{},h('p',{},q.q),h('p',{class:'muted'},'Answer: '+(q.card?q.back:q.choices[q.answer])),q.why&&h('p',{class:'why'},q.why)))})]:h('p',{},'No misses.'),
     Q.sim&&fullBlock(),
     (m=>m.length>0&&h('button',{onclick:()=>startQuiz(m,'Retry missed',false,Q.cram?{cram:true}:undefined)},'Retry missed ('+m.length+')'))([...new Set(F.filter(x=>!x.ok).map(x=>x.id))].filter(byId)),
     h('button',{class:'primary',onclick:()=>{ui.quiz=null;ui.tab='today';render()}},'Back to Today'));

@@ -35,7 +35,7 @@ await p.click('button[aria-label="Info '+await ev(()=>SAMPLE[10].id)+'"]');R.inf
 await p.click('button:has-text("Close")');
 await p.click('input[aria-label="Select '+await ev(()=>SAMPLE[10].id)+'"]');await p.selectOption('#bdue','7');await p.click('button:has-text("Set due date")');
 R.due=await ev(()=>ans(SAMPLE[10].id).due-day());chk('set due date',R.due===7);
-await p.click('input[aria-label="Select '+await ev(()=>SAMPLE[10].id)+'"]');await p.click('button:has-text("Forget")');
+await p.click('input[aria-label="Select '+await ev(()=>SAMPLE[10].id)+'"]');await p.click('button:has-text("Forget")');await p.click('button:has-text("Click again to forget")');
 chk('forget makes it new',await ev(()=>!ans(SAMPLE[10].id)&&S.hist.some(e=>e[1]===SAMPLE[10].id)));
 // 7. custom study sets
 R.cs=await ev(()=>{const ids=SAMPLE.filter(q=>!q.card).slice(20,26).map(q=>q.id);ids.forEach((id,i)=>{S.answers[id]={ivl:5,ease:2.5,right:1,wrong:0,ms:0,due:day()+(i<3?2:20),last:'r'}});
