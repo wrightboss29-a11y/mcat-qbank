@@ -2396,9 +2396,9 @@ const redoIds=()=>live().filter(x=>ans(x.id)?.last==='w').sort((a,b)=>ans(b.id).
 // New-question order: random, by AAMC category, or the order the bank lists them.
 const newOrder=a=>{const o=OPT().order;return o==='bank'?[...a]:o==='category'?[...a].sort((x,y)=>(catOf(x)||'~').localeCompare(catOf(y)||'~',undefined,{numeric:true})):shuffle(a)};
 function todayQueue(){
-  const L=S.log[day()]||{done:0,new:0},today=day(),fresh_=new Set(),seen=new Set(); // each question reviewed today counts once, however often it was repeated
-  for(let i=S.hist.length-1;i>=0&&tsDay(S.hist[i][0]*1000)>=today;i--){seen.add(S.hist[i][1]);if(S.hist[i][6])fresh_.add(S.hist[i][1])}
-  const room=Math.max(0,OPT().maxRev-[...seen].filter(id=>!fresh_.has(id)).length);
+  const L=S.log[day()]||{done:0,new:0},today=day(),seen=new Set();let again=0; // a question answered again today does not use up the limit
+  for(let i=S.hist.length-1;i>=0&&tsDay(S.hist[i][0]*1000)>=today;i--)seen.has(S.hist[i][1])?again++:seen.add(S.hist[i][1]);
+  const room=Math.max(0,OPT().maxRev-Math.max(0,(L.done||0)-(L.new||0)-again)); // reviews already done today count
   if(finalWeek()){const d=dueIds().slice(0,room),k=new Set(d);return shuffle([...d,...redoIds().filter(id=>!k.has(id)).slice(0,15)])}
   const n=Math.max(0,perDay()-(L.new||0)),unseen=newOrder(live().filter(q=>!ans(q.id))),foc=unseen.filter(q=>S.focus.includes(catOf(q))),rest=unseen.filter(q=>!S.focus.includes(catOf(q)));
   const fresh=[...foc.slice(0,Math.ceil(n*.6)),...rest].concat(foc.slice(Math.ceil(n*.6))).slice(0,n).map(q=>q.id); // weak-area focus: about 60% of new questions come from the chosen categories
@@ -2791,7 +2791,7 @@ function dayTable(){
       [...Array(14)].map((_,i)=>day()-i).map(d=>{const L=S.log[d]||{};return h('tr',{},[label(d),doneToday(d),L.fc||0,L.done&&doneToday(d)?Math.round(100*(L.ok||0)/L.done)+'%':'-',Math.round((S.time[d]||0)/60)].map(t=>h('td',{},t+'')))}))));
 }
 /* ---------- charts ---------- */
-const niceMax=v=>{const p=10**Math.floor(Math.log10(Math.max(1,v)));return v<=4?4:[1,2,4,5,10].map(m=>m*p).find(m=>m>=v)};
+const niceMax=v=>{const p=10**Math.floor(Math.log10(Math.max(1,v)));return v<=4?4:[1,2,4,5,10].map(m=>m*p).find(m=>m>=v)||10};
 // One bubble for every chart. It only repeats what the chart's own table says.
 function showTip(el,text){let t=$('#tip');if(!text){if(t)t.hidden=true;return}
   if(!t){t=h('div',{id:'tip','aria-hidden':'true'});document.body.append(t)}
@@ -2828,14 +2828,14 @@ function statsView(){
   showTip();
   const R=ui.sr||'30',sj=ui.ssj||'',tab=ui.sv||'overview',today=day(),mine=e=>{if(!sj)return true;const q=byId(e[1]);return !!q&&subjOf(q)===sj},H=S.hist.filter(mine),HD=H.map(e=>tsDay(e[0]*1000));
   // D: per study day, n every answer, r right, w missed, nw new, t seconds. With a subject chosen only the answer history can say, so repeats are not in it.
-  const D={},at=d=>D[d]||(D[d]={n:0,r:0,w:0,nw:0,t:0});
+  const num=x=>Number.isFinite(x)?x:0,D={},at=d=>D[d]||(D[d]={n:0,r:0,w:0,nw:0,t:0});
   if(sj)H.forEach((e,i)=>{const o=at(HD[i]);o.n++;e[2]?o.r++:o.w++;if(e[6])o.nw++;o.t+=e[3]/10});
-  else{for(const[d,v]of Object.entries(S.log)){const o=at(d);o.n=doneToday(d);o.r=v.ok||0;o.w=Math.max(0,(v.done||0)-o.r);o.nw=v.new||0}for(const d in S.time)at(d).t=S.time[d]}
+  else{for(const[d,v]of Object.entries(S.log)){const o=at(d);o.n=num(doneToday(d));o.r=num(v.ok);o.w=Math.max(0,num(v.done)-o.r);o.nw=num(v.new)}for(const d in S.time)at(d).t=num(S.time[d])}
   const seenDays=Object.keys(D).map(Number).filter(Number.isFinite),firstDay=Math.min(today,...seenDays),span=R==='all'?today-firstDay+1:+R,start=today-span+1;
   const sum=(k,a=start,b=today)=>{let t=0;for(const d of seenDays)if(d>=a&&d<=b)t+=D[d][k];return t},acc=(a,b)=>pct(sum('r',a,b),sum('r',a,b)+sum('w',a,b));
   const active=(a,b)=>seenDays.filter(d=>d>=a&&d<=b&&(D[d].n||(!sj&&D[d].t))).length,before=R!=='all'&&firstDay<start?[start-span,start-1]:null;
   const now=H.filter((e,i)=>HD[i]>=start),past=before?H.filter((e,i)=>HD[i]>=before[0]&&HD[i]<=before[1]):[];
-  const by=(list,f)=>{const m=new Map();for(const e of list){const k=f(e);if(k==null)continue;const o=m.get(k)||{r:0,n:0,t:0};o.n++;o.r+=e[2];o.t+=e[3]/10;m.set(k,o)}return m};
+  const by=(list,f)=>{const m=new Map();for(const e of list){const k=f(e);if(k==null)continue;const o=m.get(k)||{r:0,n:0,t:0};o.n++;o.r+=e[2]?1:0;o.t+=e[3]/10;m.set(k,o)}return m};
   const change=(x,y,unit='')=>{if(x==null||y==null)return null;const d=x-y;return d?h('em',{class:d>0?'up':'down'},(d>0?'▲ ':'▼ ')+Math.abs(d)+unit):h('em',{},'no change')};
   const big=(v,l,c)=>h('div',{class:'tile'},h('b',{},v),h('span',{},l),c);
   const line=(label,o,old,go)=>{const p=pct(o.r,o.n),q=old&&old.n>=5?pct(old.r,old.n):null;
