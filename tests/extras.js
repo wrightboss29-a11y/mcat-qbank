@@ -45,10 +45,10 @@ chk('the id wins over new wording',await ev(()=>{const id=S.custom[0].id,out=JSO
   return out[0].id===id&&m.includes('Updated 1')&&S.custom.length===1&&byId(id).q==='Reworded stem?'&&!!S.answers[id]&&importText(myQuestions(),'x',true).startsWith('Added 0; skipped 1')}));
 chk('a different question with the same stem is added, not merged',await ev(()=>{importText('[{"q":"Reworded stem?","choices":["w","x","y","z"],"answer":1}]','p',true);return S.custom.length===2}));
 chk('a hand-typed id shared by two banks does not overwrite',await ev(()=>{S.custom=[];importText('[{"id":"1","q":"First bank q1?","choices":["a","b"],"answer":0}]','a',true);importText('[{"id":"1","q":"Second bank q1?","choices":["c","d"],"answer":0}]','b',true);
-  return S.custom.length===2&&byId('a:1').q==='First bank q1?'}));
-chk('forms and AI never update',await ev(()=>{const n=S.custom.length;importText('[{"q":"First bank q1?","choices":["a","b"],"answer":1}]');return byId('a:1').answer===0&&S.custom.length===n}));
+  return S.custom.length===2&&S.custom[0].q==='First bank q1?'&&S.custom[0].id.startsWith('a:1.')}));
+chk('forms and AI never update',await ev(()=>{const n=S.custom.length;importText('[{"q":"First bank q1?","choices":["a","b"],"answer":1}]');return S.custom[0].answer===0&&S.custom.length===n}));
 chk('undo puts a changed question back',await ev(async()=>{await addingQuestions(()=>importText('[{"id":"1","q":"First bank q1?","choices":["a","B!"],"answer":0}]','a',true));ui.tab='bank';render();
-  const changed=byId('a:1').choices[1]==='B!';[...document.querySelectorAll('button')].find(x=>x.textContent.startsWith('Undo: restore')).click();return changed&&byId('a:1').choices[1]==='b'}));
+  const changed=S.custom[0].choices[1]==='B!';[...document.querySelectorAll('button')].find(x=>x.textContent.startsWith('Undo: restore')).click();return changed&&S.custom[0].choices[1]==='b'}));
 chk('undo keeps a question you have since used',await ev(async()=>{S.custom=[];await addingQuestions(()=>importText('[{"q":"Used?","choices":["a","b"],"answer":0}]'));S.notes[S.custom[0].id]='n';ui.tab='bank';render();
   return ![...document.querySelectorAll('button')].some(x=>x.textContent.startsWith('Undo: remove'))}));
 chk('no undo after a restore',await ev(async()=>{const backup=JSON.stringify({...blank(),custom:[{id:'zz1',q:'R?',choices:['a','b'],answer:0,topic:'t',section:'BB'}],answers:{zz1:{ivl:1,right:1,wrong:0,due:0}}});
@@ -56,8 +56,8 @@ chk('no undo after a restore',await ev(async()=>{const backup=JSON.stringify({..
 // banks never mix, whatever their row numbers and choices
 chk('two numbered banks with the same choices stay apart',await ev(()=>{S.custom=[];S.answers={};const row=(q,a)=>'id,question,A,B,C,D,answer\n1,'+q+',Increases,Decreases,Stays the same,Cannot be known,'+a+'\n';
   importText(row('What happens to pressure as a gas is heated in a rigid box?','A'),'Physics',true);grade(S.custom[0],true,900,'s');importText(row('What happens to heart rate after a beta blocker?','B'),'Physiology',true);
-  const two=S.custom.length===2&&S.custom.map(q=>q.id).join()==='physics:1,physiology:1'&&!S.answers['physiology:1'];
-  importText(row('What happens to pressure as a gas is warmed in a rigid box?','A'),'Physics',true);return two&&S.custom.length===2&&byId('physics:1').q.includes('warmed')&&!!S.answers['physics:1']}));
+  const two=S.custom.length===2&&S.custom[0].id.startsWith('physics:1.')&&S.custom[1].id.startsWith('physiology:1.')&&!S.answers[S.custom[1].id];
+  importText(row('What happens to pressure as a gas is warmed in a rigid box?','A'),'Physics',true);return two&&S.custom.length===2&&S.custom[0].q.includes('warmed')&&!!S.answers[S.custom[0].id]}));
 chk('the same stem in another bank with another answer is a new question',await ev(()=>{S.custom=[];const f=(l,a)=>JSON.stringify([{q:'Which statement is correct?',choices:['ATP','NADH','CO2',l],answer:a}]);importText(f('Water',1),'A',true);importText(f('Light',3),'B',true);return S.custom.length===2}));
 chk('flashcards with the same back stay apart',await ev(()=>{S.custom=[];importText('[{"id":"1","front":"Is ATP needed?","back":"Yes"}]','A',true);importText('[{"id":"1","front":"Is oxygen needed?","back":"Yes"}]','B',true);return S.custom.length===2}));
 chk('a 1.6.0 save with a bare id still updates',await ev(()=>{S.custom=[{id:'7',pack:'Old',q:'Old stem here?',choices:['a','b','c','d'],answer:0,topic:'T',section:'BB',passage:'P text',ex:['ra','rb','rc','rd'],why:'w'}];S.answers={7:{ivl:3,ease:2.5,right:1,wrong:0,ms:0,due:1}};

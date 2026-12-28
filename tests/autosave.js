@@ -49,7 +49,7 @@ await p.evaluate(()=>{ui.quiz=null;ui.full=null;render();localStorage.setItem('m
 await p.reload();await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);R.missing=await p.evaluate(()=>[pendingQ===null,document.body.innerText.includes('unfinished')]);
 await p.evaluate(()=>{startQuiz(bank().filter(q=>!q.card).slice(0,3).map(q=>q.id),'Practice');ui.quiz=null;render()});await p.reload();await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
 await p.evaluate(()=>{startQuiz(bank().filter(q=>!q.card).slice(0,3).map(q=>q.id),'Practice')});await p.reload();await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
-R.stale=await p.evaluate(()=>[pendingQ&&pendingQ.Q.ids.length]);await p.evaluate(()=>{pendingQ=null;localStorage.removeItem('mcatqb_quiz')});
+R.stale=await p.evaluate(()=>[pendingQ&&pendingQ.Q.ids.length]);await p.evaluate(()=>dropQ());
 // 9. corrupt storage is kept aside, the app still loads, and the message is shown
 const p2=await ctx.newPage();p2.on('pageerror',e=>errs.push(String(e)));
 await p2.addInitScript(()=>{if(!sessionStorage.getItem('seeded')){sessionStorage.setItem('seeded','1');localStorage.setItem('mcatqb','{"answers":{bad')}});

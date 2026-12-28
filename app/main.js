@@ -8,14 +8,20 @@ const parse=t=>{try{const o=JSON.parse(t);return o&&typeof o==='object'?o:null}c
 const size=o=>o?Object.keys(o.answers||{}).length+Object.keys(o.notes||{}).length+(o.custom||[]).length+(o.exams||[]).length:0;
 const read=f=>{try{return fs.readFileSync(f,'utf8')}catch{return null}};
 // Atomic and flushed to disk, so a crash or power cut cannot leave half a file.
-function put(f,text){fs.mkdirSync(path.dirname(f),{recursive:true});const t=f+'.tmp',fd=fs.openSync(t,'w');try{fs.writeFileSync(fd,text);fs.fsyncSync(fd)}finally{fs.closeSync(fd)}fs.renameSync(t,f)}
+function put(f,text){fs.mkdirSync(path.dirname(f),{recursive:true});const t=f+'.tmp',fd=fs.openSync(t,'w');try{fs.writeFileSync(fd,text);fs.fsyncSync(fd)}catch(e){fs.closeSync(fd);try{fs.unlinkSync(t)}catch{}throw e}fs.closeSync(fd);fs.renameSync(t,f)}
 const prune=(dir,re,n)=>fs.readdirSync(dir).filter(x=>re.test(x)).sort().slice(0,-n).forEach(x=>fs.unlinkSync(path.join(dir,x)));
+// The later of two saves by what is inside them. File names follow the computer's clock, which can be wrong.
+const later=(a,b)=>(a.epoch||0)-(b.epoch||0)||(a.ts||0)-(b.ts||0);
 // One file a day per folder, 30 kept. Only files with our own name pattern are ever removed.
 function writeInto(dir,pre,json){
   const o=parse(json),day=new Date().toISOString().slice(0,10),f=path.join(dir,pre+day+'.json'),old=read(f);
   const e=path.join(dir,pre+day+'-earlier.json'),was=read(e);
   if(old&&size(parse(old))>size(o)&&!(was&&size(parse(was))>=size(parse(old))))put(e,old); // keep the fullest copy of the day too
-  put(f,json);prune(dir,new RegExp('^'+pre+'\\d{4}-\\d\\d-\\d\\d\\.json$'),30);prune(dir,new RegExp('^'+pre+'\\d{4}-\\d\\d-\\d\\d-earlier\\.json$'),30);
+  put(f,json);
+  // 30 days are kept. Before an old one goes, the fullest copy ever seen is set aside, and today's is never the one to go.
+  const days=fs.readdirSync(dir).filter(x=>x.startsWith(pre)&&/^\d{4}-\d\d-\d\d\.json$/.test(x.slice(pre.length))&&path.join(dir,x)!==f).sort(),best=path.join(dir,pre+'fullest.json');
+  for(const x of days.slice(0,Math.max(0,days.length-29))){const p=path.join(dir,x),t=read(p);if(size(parse(t))>Math.max(size(o),size(parse(read(best)))))put(best,t);fs.unlinkSync(p)}
+  prune(dir,new RegExp('^'+pre+'\\d{4}-\\d\\d-\\d\\d-earlier\\.json$'),30);
 }
 // The extra folder the user picked, for example in iCloud Drive.
 const folderFile=()=>path.join(app.getPath('userData'),'backup-folder.json');
@@ -37,15 +43,20 @@ ipcMain.handle('snapshot',(e,j)=>fromPage(e,j)?writeSafety(j):false);
 ipcMain.handle('backup',(e,j)=>fromApp(e)&&typeof j==='string'&&j.length<2e8?writeBackup(j):false);
 // Second copy of the progress, written by this process so a force-quit or crash cannot lose the last seconds (the page's own storage is flushed lazily).
 const progFile=()=>path.join(app.getPath('userData'),'progress.json');
+let savedOk=true; // whether the last write reached the disk
 ipcMain.handle('persist',(e,o)=>{if(!o||!fromPage(e,o.s))return false;
-  try{const f=progFile(),old=parse(read(f)),was=old&&parse(old.s),now=parse(o.s);if(!now)return false;
+  try{savedOk=false;const f=progFile(),old=parse(read(f)),was=old&&parse(old.s),now=parse(o.s);if(!now)return false;
     if(old&&was){put(f+'.prev',JSON.stringify(old));if(size(was)&&!size(now))writeSafety(old.s)}
-    put(f,JSON.stringify({s:o.s,q:typeof o.q==='string'?o.q:null,f:typeof o.f==='string'?o.f:null}));return true}catch{return false}});
+    put(f,JSON.stringify({s:o.s,q:typeof o.q==='string'?o.q:null,f:typeof o.f==='string'?o.f:null}));return savedOk=true}catch{return false}});
 // The progress file, else the one before it, else the newest backup.
 ipcMain.handle('load-state',e=>{if(!fromApp(e))return null;
   for(const f of[progFile(),progFile()+'.prev']){const o=parse(read(f));if(o&&parse(o.s))return o}
-  try{for(const x of fs.readdirSync(bdir()).filter(x=>/^mcatqb-\d{4}-\d\d-\d\d\.json$/.test(x)).sort().reverse()){const t=read(path.join(bdir(),x));if(size(parse(t)))return{s:t,q:null,f:null}}}catch{}
-  return null});
+  // Neither can be read: keep what is there for repair, and use the latest backup.
+  const hurt=[progFile(),progFile()+'.prev'].filter(f=>read(f)!=null);
+  hurt.forEach((f,i)=>{try{fs.mkdirSync(bdir(),{recursive:true});fs.copyFileSync(f,path.join(bdir(),'damaged-'+Date.now()+'-'+i+'.json'))}catch{}});
+  let top=null,text=null;
+  try{for(const x of fs.readdirSync(bdir()).filter(x=>/^(mcatqb-\d{4}-\d\d-\d\d(-earlier)?|safety-\d+)\.json$/.test(x))){const t=read(path.join(bdir(),x)),o=parse(t);if(size(o)&&(!top||later(o,top)>0)){top=o;text=t}}}catch{}
+  return text?{s:text,q:null,f:null}:hurt.length?{damaged:true}:null});
 // Window size and position are remembered between launches.
 const stateFile=()=>path.join(app.getPath('userData'),'window.json');
 const readBounds=()=>{try{const b=JSON.parse(fs.readFileSync(stateFile(),'utf8'));return ['width','height'].every(k=>Number.isInteger(b[k])&&b[k]>=380)?b:{}}catch{return {}}};
@@ -128,6 +139,8 @@ function open(){
     try{fs.writeFileSync(stateFile(),JSON.stringify(w.getNormalBounds()))}catch{}
     if(closing)return;e.preventDefault();closing=true;
     try{const j=await Promise.race([w.webContents.executeJavaScript('window.__flush?window.__flush():null'),new Promise(r=>setTimeout(r,3000))]);if(typeof j==='string')writeBackup(j)}catch{}
+    if(!savedOk){const r=await dialog.showMessageBox(w,{type:'warning',buttons:['Go back','Close and lose them'],defaultId:0,cancelId:0,message:'Your last answers are not saved.',detail:'The disk may be full. Go back, free some space, and close again. You can also use File, Export everything to save to another disk.'});
+      if(r.response===0){closing=false;return}}
     w.destroy();
   });
   w.on('closed',()=>{win=null;closing=false});

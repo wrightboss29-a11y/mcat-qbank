@@ -67,7 +67,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .stat{display:grid;grid-template-columns:minmax(110px,38%) 1fr 90px;gap:10px;align-items:center;font-size:14px}
 .stat span:last-child{text-align:right;font-variant-numeric:tabular-nums;color:var(--muted)}
 .heatwrap{overflow-x:auto;padding-bottom:4px}.heat{display:grid;grid-auto-flow:column;grid-template-rows:repeat(7,12px);gap:3px;width:max-content}.heat i{width:12px;height:12px;border-radius:2px;background:var(--line)}
-.lead{font-size:17px}.stats h2{margin-top:10px;font-size:16px}.tile em{display:block;font-style:normal;font-size:13px;color:var(--muted);margin-top:4px}em.up{color:var(--good)}em.down{color:var(--bad)}.stat small{display:block;font-size:12px;color:var(--muted)}.stat small em{font-style:normal}.stat.two{grid-template-columns:minmax(140px,44%) 1fr 48px}.stats .bar i{background:var(--c0)}
+#nosave{position:sticky;top:0;z-index:8;background:var(--bad);color:var(--surface);padding:12px 16px;font-weight:600;text-align:center}.lead{font-size:17px}.stats h2{margin-top:10px;font-size:16px}.tile em{display:block;font-style:normal;font-size:13px;color:var(--muted);margin-top:4px}em.up{color:var(--good)}em.down{color:var(--bad)}.stat small{display:block;font-size:12px;color:var(--muted)}.stat small em{font-style:normal}.stat.two{grid-template-columns:minmax(140px,44%) 1fr 48px}.stats .bar i{background:var(--c0)}
 .seg{display:flex;border:1px solid var(--line);border-radius:12px;padding:4px;gap:4px;background:var(--bg)}.seg button{flex:1 1 auto;min-width:0;border:0;background:none;padding:8px 2px;color:var(--muted)}@media (max-width:400px){.seg{padding:3px;gap:0}.seg button{font-size:14px}}.seg button[aria-pressed="true"]{background:var(--surface);color:var(--accent);font-weight:600;box-shadow:var(--shadow)}
 .plot{margin:0;min-width:0}.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:13px;color:var(--muted);margin-bottom:8px}.legend span{display:inline-flex;align-items:center;gap:6px}.legend i{width:10px;height:10px;border-radius:3px}
 .s0,.m3{background:var(--c0)}.s1{background:var(--c1)}.s2,.m0{background:var(--c2)}.m1{background:color-mix(in srgb,var(--c0) 38%,var(--surface))}.m2{background:color-mix(in srgb,var(--c0) 68%,var(--surface))}
@@ -2023,7 +2023,7 @@ const QKEY='mcatqb_quiz',FKEY='mcatqb_full',BAK='mcatqb_bak',SYNC='mcatqb_synced
 let mirrorTs=null,lastSnap,loaded=false; // nothing is written until the stored progress has been read, or a quick close could overwrite it with a blank state
 let qStr=null,fStr=null,pT,mT,pendingQ=null,pendingF=null,lastBak=0,lastSave=0,sig='',syncedTs=0,baks=[],pushing=false,again=false,cloud=null,cloudMeta=null;
 // What counts as the user's work; used so an empty or older copy never replaces a fuller one.
-const count=s=>s?Object.keys(s.answers||{}).length+(s.custom||[]).length+(s.hist||[]).length+Object.keys(s.notes||{}).length+Object.keys(s.flags||{}).length+(s.exams||[]).length:0;
+const count=s=>s?(s.cars||[]).length+Object.keys(s.tags||{}).length+Object.keys(s.susp||{}).length+Object.keys(s.setT||{}).length+Object.keys(s.answers||{}).length+(s.custom||[]).length+(s.hist||[]).length+Object.keys(s.notes||{}).length+Object.keys(s.flags||{}).length+(s.exams||[]).length:0;
 // What a person can check against their memory after an update or a restore.
 const inventory=s=>[[Object.keys(s.answers).length,'studied question'],[s.hist.length,'history entry','history entries'],[Object.keys(s.notes).length,'note'],[s.custom.length,'question of your own','questions of your own'],[Object.keys(s.flags).length,'flag'],[s.exams.length,'exam score']].filter(([n])=>n).map(([n,one,many])=>n.toLocaleString()+' '+(n===1?one:many||one+'s')).join(', ');
 // A reset or restore raises the epoch, so it wins over older progress elsewhere; otherwise the later change wins.
@@ -2051,7 +2051,8 @@ function merge(a,b){
   for(const id in o.tags)if(n.tags[id])m.tags[id]=[...new Set([...n.tags[id],...o.tags[id]])].slice(0,20);
   const seen=new Set(n.hist.map(e=>e[0]+'|'+e[1]));m.hist=[...n.hist,...o.hist.filter(e=>!seen.has(e[0]+'|'+e[1]))].sort((x,y)=>x[0]-y[0]).slice(-HIST_MAX);
   const by=(k,key)=>{const have=new Set(n[k].map(key));m[k]=[...n[k],...o[k].filter(x=>!have.has(key(x)))]};
-  by('custom',q=>q.id);by('exams',e=>e.id||e.date+e.name);by('cars',x=>JSON.stringify(x));
+  by('custom',q=>q.id);{const om=new Map(o.custom.map(q=>[q.id,q]));m.custom=m.custom.map(q=>{const x=om.get(q.id);return x&&(x.et||0)>(q.et||0)?x:q})} // the later edit of a question wins
+  by('exams',e=>e.id||e.date+e.name);by('cars',x=>JSON.stringify(x));
   return m;
 }
 // Small promise wrapper over IndexedDB. Every call fails soft: it is a second copy, never the only one.
@@ -2094,13 +2095,14 @@ function writeLocal(j){
   catch{ // storage full: drop the extra copies (other copies exist) and try once more
     try{localStorage.removeItem(BAK);localStorage.removeItem('mcatqb_corrupt');localStorage.removeItem('mcatqb_safety');localStorage.setItem('mcatqb',j);lsOk=true;lastSave=Date.now()}catch{lsOk=false}}
 }
-// Past the storage limit, windows no longer hear about each other's changes, so merge the other one's before writing.
+// Windows near the storage limit do not always hear about each other's changes, so one that is newer than ours is merged in before writing.
+// latest2 is a copy that tabs still running 1.6 or older never touch.
+let latest;
 function mirror(j){
-  let merged_=false;
+  mT=0;let merged_=false;
   return idbRun('readwrite',s=>{
-    const put=()=>{try{s.put(S.ts,'latestTs');s.put(j,'latest');mirrorTs=S.ts}catch{s.transaction.abort()}}; // a throw inside a callback would escape the promise
-    if(lsOk)return put();
-    const g=s.get('latestTs');g.onsuccess=()=>{if(g.result==null||g.result===mirrorTs)return put();
+    const put=()=>{try{s.put(S.ts,'latestTs');s.put(j,'latest');s.put(j,'latest2');mirrorTs=S.ts}catch{s.transaction.abort()}}; // a throw inside a callback would escape the promise
+    const g=s.get('latestTs');g.onsuccess=()=>{if(g.result==null||g.result===mirrorTs||(lsOk&&!(g.result>S.ts)))return put();
       const o=s.get('latest');o.onsuccess=()=>{try{const n=load(JSON.parse(o.result));S=merge(S,n);S.ts=Math.max(Date.now(),(n.ts||0)+1,(S.ts||0)+1);sig=sigOf();j=JSON.stringify(S);merged_=true}catch{}put()}};
   }).then(()=>{mirrorOk=true;if(merged_)swapped()},()=>{mirrorOk=false}).then(paintSync);
 }
@@ -2114,9 +2116,10 @@ function save(now){
   // the whole state, reusing the pass above: that pass is most of the cost of a save
   const j=g.slice(0,-1)+','+JSON.stringify({v:S.v,ts:S.ts,time:S.time}).slice(1);writeLocal(j);
   // The mirror is the only copy once the ~5 MB browser store is full, so it cannot wait then: a reload would lose the change.
-  clearTimeout(mT);if(now||!lsOk)mirror(j);else mT=setTimeout(mirror,500,j);
-  if(window.mcatApp){clearTimeout(pT);pT=setTimeout(pushMain,800)}
-  if(cloud){clearTimeout(dbT);if(now)push();else dbT=setTimeout(push,3000)}
+  // A timer that is already waiting is left alone: restarting it would put off saving for as long as you keep typing.
+  latest=j;if(now||!lsOk){clearTimeout(mT);mirror(j)}else mT||=setTimeout(()=>mirror(latest),500);
+  if(window.mcatApp)pT||=setTimeout(pushMain,800);
+  if(cloud){if(now){clearTimeout(dbT);push()}else dbT||=setTimeout(push,3000)}
   paintSync();
 }
 /* The account copy: documents are capped at 256 KB, so the state is compressed, split, and switched over by writing a small manifest last. */
@@ -2127,7 +2130,7 @@ const gz=async s=>b64(new Uint8Array(await new Response(new Blob([s]).stream().p
 const gunzip=s=>new Response(new Blob([unb64(s)]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
 const within=p=>Promise.race([p,timeout(15000)]);
 const snapData=s=>{const ex=s&&(typeof s.exists==='function'?s.exists():s.exists);return ex===false?null:s&&(typeof s.data==='function'?s.data():s.data)||null};
-async function readParts(g){let t='';for(let i=0;i<g.parts;i++){const d=snapData(await within(cloud.doc('state-'+g.gen+'-'+i).get()));if(!d||typeof d.d!=='string')throw new Error('missing part');t+=d.d}
+async function readParts(g){let t='';for(let i=0;i<g.parts;i++){const d=snapData(await within(cloud.doc('state-'+g.gen+'-'+i).get()).catch(()=>{throw 'offline'}));if(!d||typeof d.d!=='string')throw new Error('missing part');t+=d.d}
   return JSON.parse(g.enc==='gz'?await gunzip(t):t)}
 // Returns null if the account is empty, {ts} if unchanged since the last sync, or {ts,v}. Throws if it cannot be read, so nothing is overwritten.
 async function readRemote(){
@@ -2138,7 +2141,8 @@ async function readRemote(){
   if(m.ts===syncedTs)return {ts:m.ts};
   const descends=Array.isArray(m.seen)&&m.seen.includes(syncedTs); // false if the writer never saw our last copy
   try{return {...got(m.ts,await readParts(m)),descends}}
-  catch(e){m.unread=true;if(m.prev){const r=got(m.ts,await readParts(m.prev));keep('rescue','account copy was damaged',JSON.stringify(r.v));return {...r,hurt:true}}throw e}
+  catch(e){if(e==='offline')throw e; // no answer is not damage: try again later, and write nothing now
+    m.unread=true;if(m.prev){const r=got(m.ts,await readParts(m.prev));keep('rescue','account copy was damaged',JSON.stringify(r.v));return {...r,hurt:true}}throw e}
 }
 async function writeRemote(){
   const ts=S.ts,j=JSON.stringify(S),zip=typeof CompressionStream==='function',body=zip?await gz(j):j,gen=ts.toString(36)+Math.random().toString(36).slice(2,6),parts=Math.max(1,Math.ceil(body.length/CHUNK));
@@ -2154,22 +2158,26 @@ function reconcile(r){
   if(!r||!r.v||r.ts===syncedTs)return;
   const same=JSON.stringify(r.v)===JSON.stringify(S),unchanged=!r.hurt&&((S.ts===syncedTs&&r.descends)||(!count(S)&&(S.epoch||0)<=(r.v.epoch||0)));
   if(!same){
-    if(unchanged){if(count(r.v)<count(S))keep('safety','before taking changes from your other device');S=r.v}
+    const jump=(r.v.epoch||0)>(S.epoch||0)&&count(S);
+    if(unchanged){if(jump||count(r.v)<count(S))keep('safety','before taking changes from your other device');const t=S.time;S=r.v;if(!jump)for(const d in t)S.time[d]=Math.max(t[d],S.time[d]||0)}
     else{keep('safety','before merging with your other device');S=merge(S,r.v);S.ts=Math.max(Date.now(),r.ts+1,(S.ts||0)+1)}
+    if(jump)ui.msg='Progress was reset or restored on your other device, and this one now matches it. A copy of what was here is under Automatic copies in the Bank tab.';
   }
   if(same||unchanged){S.ts=r.ts;syncedTs=r.ts;try{localStorage.setItem(SYNC,String(r.ts))}catch{}}
   sig=sigOf();writeLocal(JSON.stringify(S));if(!same)swapped();
 }
 // After other data replaces ours: drop a session that names a missing question, and redraw.
-function swapped(){if(ui.quiz&&!ui.quiz.ids.every(byId))ui.quiz=null;if(!ui.quiz&&!typing())render()}
+function swapped(){if(ui.quiz&&!ui.quiz.ids.every(byId))ui.quiz=null;if(!ui.quiz&&!typing()&&!ui.edit)render()}
 async function push(){
-  if(!cloud)return;if(pushing){again=true;return}pushing=true;
+  dbT=0;if(!cloud)return;if(pushing){again=true;return}pushing=true;
   try{do{again=false;reconcile(await readRemote());if(S.ts&&S.ts!==syncedTs)await writeRemote()}while(again);sync='account'}
   catch{sync='device'}
   pushing=false;paintSync();
 }
+// Before anything that replaces progress: take in what the other device did, but never wait long for it.
+const seeOther=()=>cloud?Promise.race([push(),timeout(8000)]).catch(()=>{}):Promise.resolve();
 const clock=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
-const syncText=()=>(sync==='account'?'Progress is saved to your account.':lsOk?'Progress is saved on this device only.':mirrorOk?"The browser's main storage is full, so progress is saved to its backup store. Download a backup file from the Bank tab to be safe.":'Progress is not being saved. Download a backup from the Bank tab before you leave.')+((lsOk||mirrorOk)&&lastSave?' Last saved '+clock(lastSave)+'.':'');
+const syncText=()=>!macOk?'NOT saved to the disk. Free some space and keep the app open.':(sync==='account'?'Progress is saved to your account.':lsOk?'Progress is saved on this device only.':mirrorOk?"The browser's main storage is full, so progress is saved to its backup store. Download a backup file from the Bank tab to be safe.":'Progress is not being saved. Download a backup from the Bank tab before you leave.')+((lsOk||mirrorOk)&&lastSave?' Last saved '+clock(lastSave)+'.':'');
 /* ---------- autosave: flush when the window hides or closes, and a snapshot of an unfinished session so it can be resumed ---------- */
 function snapQuiz(){
   if(!loaded)return;
@@ -2179,22 +2187,28 @@ function snapQuiz(){
     if(Q&&Q.i<Q.ids.length){pendingQ=null;qStr=JSON.stringify({v:1,left:Q.deadline?Math.max(0,Q.deadline-(Q.paused||Date.now())):0,Q})}else if(!pendingQ)qStr=null;
     if(ui.full)fStr=JSON.stringify(ui.full);else if(!pendingF)fStr=null;
     const at=Date.now(),now=qStr+'|'+fStr;if(now!==lastSnap){lastSnap=now;changed=true;idbSet('session',{q:qStr,f:fStr,at})}
-    for(const[k,v]of[[QKEY,qStr],[FKEY,fStr]])v?localStorage.setItem(k,v):localStorage.removeItem(k);
+    // written twice: a tab still running an older version removes the first pair
+    for(const[k,v]of[[QKEY,qStr],[FKEY,fStr],[QKEY+'2',qStr],[FKEY+'2',fStr]])v?localStorage.setItem(k,v):localStorage.removeItem(k);
     localStorage.setItem('mcatqb_sat',at)}catch{} // only reached if the snapshot fit
-  if(window.mcatApp&&changed){clearTimeout(pT);pT=setTimeout(pushMain,800)}
+  if(window.mcatApp&&changed)pT||=setTimeout(pushMain,800);
 }
 // The Mac app keeps its own copy, written by the main process, because the browser engine writes to disk lazily.
-function pushMain(){if(!loaded)return;try{mcatApp.persist({s:JSON.stringify(S),q:qStr,f:fStr})}catch{}}
+let macOk=true;
+function pushMain(){pT=0;if(!loaded)return;
+  const done=ok=>{if(ok!==macOk){macOk=ok;paintSync()}if(!ok)pT||=setTimeout(pushMain,5000)}; // keep trying, and say so meanwhile
+  try{mcatApp.persist({s:JSON.stringify(S),q:qStr,f:fStr}).then(ok=>done(ok!==false),()=>done(false))}catch{done(false)}}
 function flush(){if(!loaded)return null;save(true);snapQuiz();dailyBackup(true);if(window.mcatApp)pushMain();return JSON.stringify(S)}
 window.__flush=flush;
 addEventListener('pagehide',flush);
-addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
+addEventListener('visibilitychange',()=>{if(document.hidden)flush();else push()}); // coming back: see what the other device did before writing over it
 // Another window wrote newer progress: take it, so this window cannot overwrite it later.
-addEventListener('storage',e=>{if(e.key!=='mcatqb'||!e.newValue)return;try{const n=load(JSON.parse(e.newValue));if(newer(n,S)){if(count(n)<count(S))keep('safety','before taking changes from another window');S=n;sig=sigOf();mineTs.add(n.ts);swapped()}
+addEventListener('storage',e=>{if(e.key!=='mcatqb'||!e.newValue)return;try{const n=load(JSON.parse(e.newValue));
+  if((n.epoch||0)===(S.epoch||0)){const t={...n.time};for(const d in S.time)t[d]=Math.max(t[d]||0,S.time[d]);S.time=n.time=t} // study time alone does not make a save newer
+  if(newer(n,S)){if(count(n)<count(S))keep('safety','before taking changes from another window');S=n;sig=sigOf();mineTs.add(n.ts);swapped()}
   else if(n.ts!==S.ts&&!mineTs.has(n.ts)&&(n.epoch||0)===(S.epoch||0)){S=merge(S,n);save();swapped()}}catch{}}); // written at the same moment as ours, or handed over late: keep both
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();flush();ui.msg='Saved.';paintMsg()}});
 function resumeQ(){const p=pendingQ;if(!p)return;if(!p.Q.ids.every(byId)){ui.msg='That session used questions that are no longer in your bank.';return dropQ()}pendingQ=null;ui.quiz=p.Q;if(pendingF&&p.Q.sim&&p.Q.full!==false&&p.Q.sec===FULL[pendingF.res.length]){ui.full=pendingF;pendingF=null}if(p.Q.deadline)p.Q.deadline=Date.now()+p.left;delete p.Q.paused;p.Q.t0=Date.now();render()}
-function dropQ(){pendingQ=null;try{localStorage.removeItem(QKEY)}catch{}render()}
+function dropQ(){pendingQ=null;try{localStorage.removeItem(QKEY);localStorage.removeItem(QKEY+'2')}catch{}render()}
 function nextFull(){const f=pendingF;pendingF=null;ui.full=f;startSim(FULL[f.res.length],true)}
 function dropFull(){pendingF=null;ui.full=null;render()}
 async function saveFile(name,text){
@@ -2217,7 +2231,7 @@ function backupRows(){
     const label=b.kind==='daily'?'Restore automatic backup from '+b.d+' ('+b.n+' answers)':b.kind==='safety'?'Restore safety copy: '+b.why+' ('+when+', '+b.n+' answers)':'Download rescued data ('+when+')';
     return h('div',{class:'row'},h('button',{onclick:()=>{
       if(b.kind==='rescue')return saveFile('mcat-qbank-rescued-'+b.d+'.json',b.json);
-      if(ui.confirmBak!==b.k){ui.confirmBak=b.k;render();return}ui.confirmBak=null;ui.msg=importText(b.json);render()}},ui.confirmBak===b.k?'Click again to replace current progress':label))});
+      if(ui.confirmBak!==b.k){ui.confirmBak=b.k;render();return}ui.confirmBak=null;seeOther().then(()=>{ui.msg=importText(b.json);render()})}},ui.confirmBak===b.k?'Click again to replace current progress':label))});
   return h('div',{},h('h2',{},'Automatic copies'),rows(list),older.length>0&&h('details',{open:!!ui.oldBaks,ontoggle:e=>{ui.oldBaks=e.target.open}},h('summary',{class:'muted'},'Show '+older.length+' older copies'),rows(older)));
 }
 // Looks for damage and repairs only what is safe to repair. Nothing that records your study is deleted.
@@ -2267,7 +2281,7 @@ function settingsView(){
       h('div',{class:'row'},h('button',{onclick:exportHistory},'History spreadsheet'),h('button',{onclick:()=>saveFile('mcat-qbank-days-'+iso()+'.csv','\ufeff'+daysCSV())},'Day-by-day spreadsheet'),
         h('button',{disabled:!S.custom.length,onclick:()=>saveFile('mcat-qbank-my-questions-'+iso()+'.json',myQuestions())},'My added questions')),
       folderRows(),
-      old.length?[h('p',{class:'muted'},'Copies taken before each update:'),old.slice(0,5).map(b=>h('div',{class:'row'},h('button',{onclick:()=>{if(ui.confirmBak!==b.k){ui.confirmBak=b.k;return render()}ui.confirmBak=null;ui.msg=importText(b.json);render()}},
+      old.length?[h('p',{class:'muted'},'Copies taken before each update:'),old.slice(0,5).map(b=>h('div',{class:'row'},h('button',{onclick:()=>{if(ui.confirmBak!==b.k){ui.confirmBak=b.k;return render()}ui.confirmBak=null;seeOther().then(()=>{ui.msg=importText(b.json);render()})}},
         ui.confirmBak===b.k?'Click again to replace current progress':b.why.replace('before update to ','Before version ')+' · '+b.d+' · '+b.n+' answers')))]:h('p',{class:'muted'},'A copy is taken automatically before each new version runs.')),
     h('details',{class:'card'},h('summary',{},'Picture credits ('+Object.keys(PICS).length+')'),h('p',{class:'muted'},'Pictures in explanations come from Wikimedia Commons and keep their own licences. They were only made smaller.'),h('ul',{},Object.values(PICS).map(p=>h('li',{},p.t+'. ',h('span',{class:'muted'},credit(p)))))),
     card('What is new in '+VERSION,h('ul',{},['Pictures in explanations: one of the concept and one of the bigger picture around it. Press a picture to enlarge it. They work offline.',
@@ -2279,7 +2293,9 @@ function settingsView(){
       'Deleting a question asks first, every automatic copy can be restored from the Bank tab, and Reset keeps everything you typed.',
       'Since 1.4: notes on every question, 1,615 questions, permanent question IDs, flag colours, Browse search, exports and Mac menus.'].map(t=>h('li',{},t)))));
 }
-function paintSync(){const e=$('#sync');if(e)e.textContent=syncText()}
+function paintSync(){const e=$('#sync');if(e)e.textContent=syncText();
+  let w=$('#nosave');if(macOk){w?.remove();return}
+  if(!w){w=h('div',{id:'nosave',role:'alert'},'Your work is NOT being saved to this Mac’s disk. The disk may be full. Free some space and leave the app open; it keeps trying and this message goes away when it works.');document.body.prepend(w)}}
 const timeout=ms=>new Promise((_,r)=>setTimeout(r,ms));
 // True when loading a stored copy had to leave something out, so the original is worth keeping.
 const lossy=(raw,n)=>!raw||typeof raw!=='object'||Array.isArray(raw)||['answers','notes','flags','tags','log'].some(k=>raw[k]!=null&&(typeof raw[k]!=='object'||Object.keys(raw[k]).length>Object.keys(n[k]).length))
@@ -2296,13 +2312,13 @@ async function init(){
   await Promise.race([loadBaks(),timeout(3000)]).catch(()=>{});
   try{syncedTs=Number(localStorage.getItem(SYNC))||0}catch{}
   // Take the newest readable copy among this window's storage, the mirror, and the Mac app's file.
-  let local=null,mirror=null,file=null,m=null;
-  // After a reload on a busy computer the browser can hand over its storage late, so an empty one is asked again before it is believed.
-  try{for(let i=0;i<6&&!localStorage.getItem('mcatqb');i++)await timeout(100).catch(()=>{});local=readState(localStorage.getItem('mcatqb'),'saved progress')}catch{}
+  let local=null,mirror=null,mirror2=null,file=null,m=null;
+  try{local=readState(localStorage.getItem('mcatqb'),'saved progress')}catch{}
   try{mirror=readState(await Promise.race([idbGet('latest'),timeout(3000)]),'mirror copy')}catch{}
-  if(window.mcatApp)try{m=await Promise.race([mcatApp.load(),timeout(3000)]);if(m)file=readState(m.s,'app progress file')}catch{}
+  try{mirror2=readState(await Promise.race([idbGet('latest2'),timeout(3000)]),'second mirror copy')}catch{}
+  if(window.mcatApp)try{m=await Promise.race([mcatApp.load(),timeout(12000)]);if(m)file=readState(m.s,'app progress file')}catch{}
   // An intact copy always beats a damaged one, however new the damaged one claims to be; what survives in the damaged one is merged in.
-  const found=[local,mirror,file].filter(Boolean),newest=a=>a.reduce((x,c)=>!x||newer(c.s,x)?c.s:x,null);
+  const found=[local,mirror,mirror2,file].filter(Boolean),newest=a=>a.reduce((x,c)=>!x||newer(c.s,x)?c.s:x,null);
   let best=newest(found.filter(c=>!c.hurt))||newest(found);
   for(const c of found)if(c.hurt&&best&&c.s!==best&&(c.s.epoch||0)===(best.epoch||0))best=merge(best,{...c.s,ts:0,noteT:{}}); // a note a damaged copy could not read is not a deletion
   if(best){S=best;sig=sigOf()}
@@ -2311,13 +2327,14 @@ async function init(){
   mirrorTs=await Promise.race([idbGet('latestTs'),timeout(3000)]).catch(()=>null)??null;
   if(best&&(!local||best!==local.s)){writeLocal(JSON.stringify(S));if(file&&!newer(best,file.s))try{for(const[k,v]of[[QKEY,m.q],[FKEY,m.f]])v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch{}}
   if(ui.damaged)ui.msg=best&&count(best)?'Some saved data was damaged. Your progress was recovered from a second copy, and the damaged data was kept (Bank tab).':'Your saved progress could not be read. A copy of the damaged data was kept. Restore an automatic backup in the Bank tab.';
+  else if(m?.damaged&&!best)ui.msg='The saved progress on this Mac could not be read. The damaged files were kept in the backup folder (File, Show backup folder). If you have an exported backup or an extra backup folder, restore it from the Bank tab before you go on.';
   if(!sig)sig=sigOf();
   if(localStorage.getItem('mcatqb_version')!==VERSION){
     if(count(S)){keep('safety','before update to '+VERSION);if(!ui.damaged)ui.msg='Updated to version '+VERSION+'. Everything came across: '+inventory(S)+'. A copy from before the update is in Settings.'}
     try{localStorage.setItem('mcatqb_version',VERSION)}catch{}
   }
   dailyBackup();
-  qStr=localStorage.getItem(QKEY);fStr=localStorage.getItem(FKEY);
+  qStr=localStorage.getItem(QKEY)||localStorage.getItem(QKEY+'2');fStr=localStorage.getItem(FKEY)||localStorage.getItem(FKEY+'2');
   const sn=await Promise.race([idbGet('session'),timeout(3000)]).catch(()=>null);
   if(sn&&sn.at>(Number(localStorage.getItem('mcatqb_sat'))||0)){qStr=sn.q;fStr=sn.f} // newer than the copy that fit
   try{const q=JSON.parse(qStr||'null');
@@ -2384,7 +2401,7 @@ function grade(q,ok,ms,conf,feel){ // conf: g guess, u unsure, s sure (undefined
   if(conf){const c=a.conf||(a.conf={});(c[conf]||(c[conf]=[0,0]))[ok?0:1]++;if(!ok&&conf==='s')a.over=(a.over||0)+1}
   a.rep=again||(early&&ok&&conf!=='g'&&gone<prev)?1:0;if(!again){a.base=a.ivl;a.baseEase=a.ease} // n and e0 let a later rating recompute without compounding
   a.rate=null;a.reason=null;
-  a.due=again?wasDue:day()+gap(a.ivl);a.ld=day();a.t=Date.now();
+  a.due=again?wasDue:day()+gap(a.ivl);a.ld=day();a.t=Math.max(Date.now(),(a.t||0)+1);
   ok?a.right++:a.wrong++; a.ms+=Math.min(ms,3e5); a.last=ok?'r':'w';
   if(ok)delete a.rl;else a.rl=Date.now()+10*6e4; // a miss is offered again after about ten minutes, as well as tomorrow
   if(!ok&&a.wrong-(a.lb||0)>=OPT().leechAt&&a.wrong>=a.right){S.susp[q.id]=true;addTag(q.id,'leech');a.leeched=true} // Anki's leech rule: stop wasting time on a card that will not stick
@@ -2582,7 +2599,7 @@ const nextDays=(a,feel)=>{const g=gap(nextIvl(a,feel));return a.rep||a.last==='w
 function resched(q){
   const a=ans(q.id),feel=feelNow(a);
   a.ivl=nextIvl(a,feel);if(!a.rep&&a.last!=='w')a.ease=Math.max(1.3,Math.min(3,(a.e0||a.baseEase||a.ease||2.5)+FEEL[feel][2]));
-  a.due=a.rep||a.last==='w'?Math.min(a.due,day()+gap(a.ivl)):day()+gap(a.ivl);a.t=Date.now();save();renderWhenIdle();
+  a.due=a.rep||a.last==='w'?Math.min(a.due,day()+gap(a.ivl)):day()+gap(a.ivl);a.t=Math.max(Date.now(),(a.t||0)+1);save();renderWhenIdle();
 }
 const rate=(q,r)=>{const a=ans(q.id);a.rate={h:3,g:4,e:5}[r]||r;a.feel=a.rate;resched(q)};
 const reason=(q,r)=>{ans(q.id).reason=r;resched(q)};
@@ -2632,7 +2649,7 @@ const historyCSV=()=>csvOf([['date','time','result','seconds','feeling 1-5','fir
 const daysCSV=()=>csvOf([['study day','answers','flashcards','graded','graded right','new questions','minutes'],
   ...[...new Set([...Object.keys(S.log),...Object.keys(S.time)])].map(Number).filter(Number.isFinite).sort((a,b)=>a-b).map(d=>{const L=S.log[d]||{};return [new Date(d*864e5).toISOString().slice(0,10),doneToday(d),L.fc||0,L.done||0,L.ok||0,L.new||0,Math.round((S.time[d]||0)/60)]})]);
 // The questions and cards you added, in the form the import box reads back.
-const myQuestions=()=>JSON.stringify(S.custom.map(({ref,was,...c})=>!c.card?c:{id:c.id,...(c.ext?{ext:true,src:c.q.slice(5,c.q.length-c.topic.length-3),key:c.key,back:c.back.split('\n').slice(1).join('\n'),stem:c.stem,exam:c.exam,cause:c.cause}:{front:c.q,back:c.back}),section:c.section,subj:c.subj,cat:c.cat,topic:c.topic,pack:c.pack,fc:c.fc}),null,1);
+const myQuestions=()=>JSON.stringify(S.custom.map(({ref,was,et,...c})=>!c.card?c:{id:c.id,...(c.ext?{ext:true,src:c.q.slice(5,c.q.length-c.topic.length-3),key:c.key,back:c.back.split('\n').slice(1).join('\n'),stem:c.stem,exam:c.exam,cause:c.cause}:{front:c.q,back:c.back}),section:c.section,subj:c.subj,cat:c.cat,topic:c.topic,pack:c.pack,fc:c.fc}),null,1);
 const exportHistory=()=>saveFile('mcat-qbank-history-'+iso()+'.csv','\ufeff'+historyCSV());
 // Removes added questions together with their progress, after a safety copy.
 function removeOwn(ids,why){const set=new Set(ids);keep('safety',why);S.custom=S.custom.filter(q=>!set.has(q.id));for(const id of ids)for(const m of[S.answers,S.flags,S.notes,S.susp,S.bury,S.tags])delete m[id];save()}
@@ -2646,7 +2663,7 @@ function undoAdd(){
   const add=(ui.added||[]).filter(untouched),old=(ui.changed||[]).filter(c=>byId(c.was.id)&&content(byId(c.was.id))===c.now);if(!add.length&&!old.length)return false;
   return h('button',{onclick:()=>{
     keep('safety','before undoing an import');if(add.length)removeOwn(add,'before undoing an import');
-    for(const{was}of old){const q=byId(was.id);for(const k in q)delete q[k];Object.assign(q,was)}
+    for(const{was}of old){const q=byId(was.id);for(const k in q)delete q[k];Object.assign(q,was,{et:Date.now()})}
     save();ui.added=ui.changed=null;ui.msg='Import undone. Anything you have studied, marked or edited since was left alone.';render()}},
     'Undo: '+[add.length&&'remove the '+add.length+' just added',old.length&&'restore the '+old.length+' changed'].filter(Boolean).join(', '));
 }
@@ -3178,7 +3195,7 @@ function bulk(ids,op,arg){
     if(op==='suspend')S.susp[id]=true;else if(op==='unsuspend')unsuspend(id);
     else if(op==='bury')S.bury[id]=day()+1;else if(op==='unbury')delete S.bury[id];
     else if(op==='forget'){delete S.answers[id]} // back to New; the review history stays in the log
-    else if(op==='due'&&ans(id)){ans(id).due=day()+arg;ans(id).t=Date.now()}
+    else if(op==='due'&&ans(id)){ans(id).due=day()+arg;ans(id).t=Math.max(Date.now(),(ans(id).t||0)+1)}
     else if(op==='unflag')delete S.flags[id];
     else if(op==='flag')S.flags[id]?delete S.flags[id]:(S.flags[id]=true);
     else if(op==='tag')addTag(id,arg);else if(op==='untag')delTag(id,arg);
@@ -3430,8 +3447,8 @@ function bankView(){
       h('button',{onclick:downloadBackup},'Download backup file')),
     backupRows(),
     h('p',{class:'msg',id:'msg',role:'status'},ui.msg),undoAdd(),
-    ui.askRestore&&h('div',{class:'row'},h('button',{class:'primary',onclick:()=>{const{t}=ui.askRestore;ui.askRestore=null;ui.msg=importText(t);if(ui.imp===t)ui.imp='';render()}},'Replace my progress with '+(ui.askRestore.name==='The pasted text'?'the pasted backup':ui.askRestore.name)),h('button',{onclick:()=>{ui.askRestore=null;ui.msg='Nothing was changed.';render()}},'Cancel'),h('span',{class:'muted'},'A copy of your current progress is kept first.')),
-    h('button',{onclick:()=>{if(!ui.confirmReset){ui.confirmReset=true;render();return}keep('safety','before reset');S={...blank(),custom:S.custom,exam:S.exam,opt:S.opt,notes:S.notes,noteT:S.noteT,exams:S.exams,cars:S.cars,focus:S.focus,perDay:S.perDay,setT:S.setT,
+    ui.askRestore&&h('div',{class:'row'},h('button',{class:'primary',onclick:async()=>{const{t}=ui.askRestore;ui.askRestore=null;await seeOther();ui.msg=importText(t);if(ui.imp===t)ui.imp='';render()}},'Replace my progress with '+(ui.askRestore.name==='The pasted text'?'the pasted backup':ui.askRestore.name)),h('button',{onclick:()=>{ui.askRestore=null;ui.msg='Nothing was changed.';render()}},'Cancel'),h('span',{class:'muted'},'A copy of your current progress is kept first.')),
+    h('button',{onclick:async()=>{if(!ui.confirmReset){ui.confirmReset=true;render();return}await seeOther();keep('safety','before reset');S={...blank(),custom:S.custom,exam:S.exam,opt:S.opt,notes:S.notes,noteT:S.noteT,exams:S.exams,cars:S.cars,focus:S.focus,perDay:S.perDay,setT:S.setT,
       // your own tags and suspensions stay; the ones the app made from misses go with the misses
       susp:Object.fromEntries(Object.entries(S.susp).filter(([id])=>!S.tags[id]?.includes('leech'))),tags:Object.fromEntries(Object.entries(S.tags).map(([id,t])=>[id,t.filter(x=>x!=='leech')]).filter(([,t])=>t.length)),epoch:Date.now()};pendingQ=pendingF=null;ui.full=null;ui.confirmReset=false;save(true);render()}},ui.confirmReset?'Click again to erase answers, history, study time and flags (everything you typed stays)':'Reset progress'));
 }
@@ -3513,7 +3530,8 @@ const mostChoices=(a,b)=>a.choices.length>1&&a.choices.length===b.choices.length
 const content=q=>JSON.stringify([q.q,q.passage||'',q.choices,q.answer,q.why||'',q.back||'',q.stem||'',q.exam||'',q.ex||null,q.topic,q.section,q.subj||null,q.cat||null,q.lvl||null]);
 const APP_ID=/^c[0-9a-z]{11,}$/; // ids this app makes; anything else was typed by hand and can repeat between banks
 const goodId=v=>typeof v==='string'&&/^[\p{L}\p{N}][\p{L}\p{N}_.:-]{0,139}$/u.test(v)&&!(v in {});
-// A typed id is only unique inside its own bank, so it is filed as bank:id. Without a bank name it is not used as an id.
+// A typed id is only unique inside its own bank, so it is filed as bank:id, with a mark made from the question so that
+// two different files with the same name never share one. The file's own id is kept in ref. Without a bank name it is not used.
 const fileId=(id,pack)=>{if(APP_ID.test(id))return id;const p=String(pack||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'')+':';return id.startsWith(p)?id:p+id};
 // What a file says about a question, as a short number, so an edit made in the app can be told from a change in the file.
 const fileSays=q=>{let n=5381;for(const c of JSON.stringify([q.q,q.choices,q.answer,q.why||'',q.back||'']))n=(n*33^c.codePointAt(0))>>>0;return n};
@@ -3555,9 +3573,9 @@ function importText(t,pack,update){
       q.id=old.id;q.pack=old.pack;
       if(content(q)===content(old)){dup++;return}
       if(!upd)keep('safety','before updating questions from a file');
-      upd++;(ui.changed??=[]).push({was:{...old},now:content(q)});const ref=old.ref;for(const k in old)delete old[k];Object.assign(old,q);if(ref)old.ref=ref;return}
+      upd++;(ui.changed??=[]).push({was:{...old},now:content(q)});const ref=old.ref;for(const k in old)delete old[k];Object.assign(old,q,{et:Date.now()});if(ref)old.ref=ref;return}
     if(have.has(exactKey(q))){dup++;return}
-    if(rid&&(!typed||q.pack)&&!ids.has(own))q.id=own;else if(typed&&update)q.ref=rid;
+    if(typed){q.ref=rid;if(q.pack)q.id=own===rid?own:own+'.'+fileSays(q).toString(36);if(ids.has(q.id))q.id=newId()}else if(rid&&!ids.has(rid))q.id=rid;
     ids.add(q.id);have.add(exactKey(q));S.custom.push(q);add++});
   save();return 'Added '+add+'; skipped '+(dup+bad.length)+' invalid or duplicate.'+(upd?' Updated '+upd+' existing question(s); their history is kept.':'')+(kept?' Your own edits to '+kept+' question(s) were kept.':'')+(lost?' '+lost+' of the updated ones had edits of yours, which the file replaced. Undo below brings them back.':'')+(dup?' '+dup+' already in your bank.':'')+(bad.length?' '+bad.length+' invalid. First: '+bad[0]+'.':'');
 }
@@ -3701,11 +3719,17 @@ function aiBlock(q,ok,Q){
     h('button',{disabled:m.busy,onclick:()=>aiCheck(q,ok)},m.busy?'Checking…':'Check my explanation'),
     m.text&&h('p',{class:'why'},m.text));
 }
+// The question on the form can have been replaced by a sync meanwhile, so the change goes to the one in the bank now.
+function editOwn(q,change){
+  const now=byId(q.id);if(!now){$('#emsg').textContent='This question was removed in another window or device. Copy your text before you leave.';return false}
+  if(change.answer!=null&&change.answer!==now.answer)delete now.ex; // reasons written for the old key would contradict the new one
+  now.was??=fileSays(now);Object.assign(now,change,{et:Math.max(Date.now(),(now.et||0)+1)});return true;
+}
 function editForm(q){
   const f=(id,l,v,rows)=>[h('label',{class:'muted',for:id},l),h('textarea',{id,rows},v)];
   if(q.card)return h('div',{class:'after'},f('eq','Front',q.q,3),f('ew','Back',q.back,4),h('p',{id:'emsg',class:'msg',role:'status'}),
     h('div',{class:'row'},h('button',{class:'primary',onclick:()=>{const front=$('#eq').value.trim(),back=$('#ew').value.trim();
-      if(!front||!back){$('#emsg').textContent='Both sides need text.';return}q.was??=fileSays(q);Object.assign(q,{q:front,back});save();ui.edit=null;render()}},'Save changes'),
+      if(!front||!back){$('#emsg').textContent='Both sides need text.';return}if(!editOwn(q,{q:front,back}))return;save();ui.edit=null;render()}},'Save changes'),
       h('button',{onclick:()=>{ui.edit=null;render()}},'Cancel')));
   return h('div',{class:'after'},
     f('eq','Question',q.q,3),q.choices.map((c,i)=>f('ec'+i,'Choice '+'ABCDEF'[i],c,1)),
@@ -3718,8 +3742,7 @@ function editForm(q){
       h('button',{class:'primary',onclick:()=>{
         const t=id=>$('#'+id).value.trim(),cs=q.choices.map((_,i)=>t('ec'+i));
         if(!t('eq')||cs.some(c=>!c)){$('#emsg').textContent='The question and every choice need text.';return}
-        if(+$('#ea').value!==q.answer)delete q.ex; // reasons written for the old key would contradict the new one
-        q.was??=fileSays(q);Object.assign(q,{q:t('eq'),choices:cs,answer:+$('#ea').value,why:t('ew')});save();ui.edit=null;render()}},'Save changes'),
+        if(!editOwn(q,{q:t('eq'),choices:cs,answer:+$('#ea').value,why:t('ew')}))return;save();ui.edit=null;render()}},'Save changes'),
       h('button',{onclick:()=>{ui.edit=null;render()}},'Cancel')));
 }
 function cardAnswer(r){
