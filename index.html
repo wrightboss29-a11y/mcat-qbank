@@ -3341,6 +3341,7 @@ function snapQuiz(){
 const CARSKEY='mcatqb_cars';
 function snapCars(){try{const c=ui.cars;c.run||c.t.length?localStorage.setItem(CARSKEY,JSON.stringify({...c,at:Date.now()})):localStorage.removeItem(CARSKEY)}catch{}}
 function loadCars(){try{const c=JSON.parse(localStorage.getItem(CARSKEY)||'null');if(c&&Array.isArray(c.t)&&c.t.every(Number.isFinite)&&Number.isFinite(c.at)){const{at,...x}=c;ui.cars={run:!!x.run,t:x.t,t0:(x.t0||at)+Date.now()-at,sc:x.sc&&typeof x.sc==='object'?x.sc:{}}}}catch{}}
+addEventListener('storage',e=>{if(e.key!==CARSKEY)return;const c=ui.cars;ui.cars={run:false,t:[],t0:0,sc:{}};loadCars();ui.cars=Object.assign(c,ui.cars);if(ui.tab==='plan'&&!ui.quiz&&!typing())render()}); // one timing for all windows
 // The Mac app keeps its own copy, written by the main process, because the browser engine writes to disk lazily.
 let macOk=true;
 function pushMain(){pT=0;if(!loaded)return;
@@ -3358,7 +3359,8 @@ addEventListener('storage',e=>{if(e.key===SYNC&&mineTs.has(+e.newValue))syncedTs
   if((n.epoch||0)===(S.epoch||0)){const t={...n.time};for(const d in S.time)t[d]=Math.max(t[d]||0,S.time[d]);S.time=n.time=t} // study time alone does not make a save newer
   if(newer(n,S)){if(count(n)<count(S))keep('safety','before taking changes from another window');S=n;sig=sigOf();mineTs.add(n.ts);swapped()}
   else if(n.ts!==S.ts&&!mineTs.has(n.ts)&&(n.epoch||0)===(S.epoch||0)){S=merge(S,n);save();swapped()}}catch{}}); // written at the same moment as ours, or handed over late: keep both
-addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();flush();ui.msg='Saved.';$('#msg')?paintMsg():/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||render()}});
+addEventListener('keydown',e=>{if(e.repeat&&e.key==='Enter'&&e.target.tagName==='BUTTON')e.preventDefault()},true); // a held key is one press, so it can never confirm what it just asked
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();flush();ui.msg='Saved.';ui.edit||$('#msg')?paintMsg():typing()||render()}});
 function resumeQ(){const p=pendingQ;if(!p)return;if(!p.Q.ids.every(byId)){const gone='That session used questions that are no longer in your bank.';dropQ();ui.msg=gone;return render()}pendingQ=null;ui.msg='';ui.quiz=p.Q;if(pendingF&&p.Q.sim&&p.Q.full!==false&&p.Q.sec===FULL[pendingF.res.length]){ui.full=pendingF;pendingF=null}if(p.Q.deadline)p.Q.deadline=Date.now()+p.left;delete p.Q.paused;p.Q.t0=Date.now();render()}
 function dropQ(){pendingQ=null;ui.msg='';try{localStorage.removeItem(QKEY);localStorage.removeItem(QKEY+'2')}catch{}render()}
 function nextFull(){const f=pendingF;pendingF=null;ui.full=f;startSim(FULL[f.res.length],true)}
@@ -3940,12 +3942,13 @@ function render(){
   clearInterval(tick);snapQuiz();if(loaded)snapCars();drawnDay=day();
   // a "click again" that was not followed through does not wait for you on another screen
   const place=ui.quiz?'quiz '+ui.quiz.i:ui.tab;if(place!==lastPlace){if(lastPlace!=null)disarm();lastPlace=place}
-  clearTimeout(armT);if(ui.confirmDel||ui.confirmForget||ui.delPack||ui.confirmBak||ui.confirmReset)armT=setTimeout(()=>{disarm();if(!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName))render()},10000); // a forgotten first press must not make the next one final
+  clearTimeout(armT);if(ui.confirmDel||ui.confirmForget||ui.delPack||ui.confirmBak||ui.confirmReset)armT=setTimeout(()=>{disarm();if(!ui.edit&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName))render()},10000); // a forgotten first press must not make the next one final
   const old=$('.passage'),was=old&&[old.textContent,old.scrollTop];
   const f=document.activeElement,named=e=>e.id||e.getAttribute('aria-label')||e.textContent,kept=!ui.quiz&&f&&$('#app').contains(f)&&f.matches('button:focus-visible,input[type=checkbox]:focus-visible,select:focus-visible,summary:focus-visible')&&[f.tagName,named(f)];
   $('#app').replaceChildren(header(),...(ui.quiz?[ui.quiz.paused?pausedView():quizView()]:[nav(),tabView()]),footer());
   const now=was&&$('.passage');if(now&&now.textContent===was[0])now.scrollTop=was[1];
-  if(kept&&kept[1])[...$('#app').querySelectorAll(kept[0])].find(e=>named(e)===kept[1])?.focus({preventScroll:true});
+  if(kept&&kept[1]){const m=[...$('#app').querySelectorAll(kept[0])].filter(e=>named(e)===kept[1]);if(m.length===1)m[0].focus({preventScroll:true})} // never land on another item's button
+
   paintMarks();
   if(window.mcatApp?.badge&&loaded&&!ui.quiz)mcatApp.badge(dueIds().length);
 }
@@ -4222,7 +4225,7 @@ function carsBlock(){
       h('div',{class:'row'},h('button',{class:'primary',onclick:()=>{
         const c=[0,1,2].map(i=>+sc['c'+i]),n=[0,1,2].map(i=>+(sc['n'+i]??6));
         if(c.some((v,i)=>!Number.isInteger(v)||!Number.isInteger(n[i])||v<0||n[i]<1||v>n[i])){$('#cmsg').textContent='Each score needs whole numbers, with correct no larger than total.';return}
-        S.cars.push({d:iso(),t:C.t,c,n});S.cars=S.cars.slice(-5000);ui.cars={run:false,t:[],t0:0,sc:{}};save();render()}},'Save session'),askTwice('dropcars','Discard','Click again to discard these times',()=>{ui.cars={run:false,t:[],t0:0,sc:{}};render()})))
+        S.cars.push({d:iso(),t:C.t,c,n});S.cars=S.cars.slice(-5000);ui.cars={run:false,t:[],t0:0,sc:{}};snapCars();save();render()}},'Save session'),askTwice('dropcars','Discard','Click again to discard these times',()=>{ui.cars={run:false,t:[],t0:0,sc:{}};render()})))
     :C.run?h('div',{class:'row'},h('b',{},'Passage '+(cur+1)+' of 3'),h('span',{id:'ctimer',class:'timer'},fmt(Math.floor((Date.now()-C.t0)/1000))),
       h('button',{class:'primary',onclick:()=>{C.t.push(Math.floor((Date.now()-C.t0)/1000));C.t0=Date.now();if(C.t.length>=3)C.run=false;render()}},cur<2?'Passage done':'Finish'),
       h('button',{onclick:()=>{ui.cars={run:false,t:[],t0:0,sc:{}};render()}},'Cancel'))
