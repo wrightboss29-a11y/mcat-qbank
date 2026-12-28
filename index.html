@@ -3345,6 +3345,8 @@ addEventListener('pagehide',flush);
 addEventListener('visibilitychange',()=>{if(document.hidden)flush();else push()}); // coming back: see what the other device did before writing over it
 // Another window wrote newer progress: take it, so this window cannot overwrite it later.
 addEventListener('storage',e=>{if(e.key===SYNC&&mineTs.has(+e.newValue))syncedTs=+e.newValue; // another window synced a version we hold
+  // The session waiting to be resumed here moved on, or was finished, in another window: follow it.
+  if(!ui.quiz&&loaded&&(e.key===QKEY+'2'&&pendingQ||e.key===FKEY+'2'&&pendingF)){try{const v=JSON.parse(e.newValue||'null');if(e.key===QKEY+'2'){pendingQ=v;qStr=e.newValue}else{pendingF=v;fStr=e.newValue}lastSnap=qStr+'|'+fStr;if(!typing()&&!ui.edit)render()}catch{}return}
   if(e.key!=='mcatqb'||!e.newValue)return;try{const n=load(JSON.parse(e.newValue));
   if((n.epoch||0)===(S.epoch||0)){const t={...n.time};for(const d in S.time)t[d]=Math.max(t[d]||0,S.time[d]);S.time=n.time=t} // study time alone does not make a save newer
   if(newer(n,S)){if(count(n)<count(S))keep('safety','before taking changes from another window');S=n;sig=sigOf();mineTs.add(n.ts);swapped()}
