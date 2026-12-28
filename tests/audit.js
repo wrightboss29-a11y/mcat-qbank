@@ -13,7 +13,7 @@ chk('resumed first section is still an exam',await ev(()=>{resumeQ();return !!ui
 await ev(()=>{ui.quiz=null;pendingF=null;ui.full=null;render()});
 chk('review screen time is not charged to the question',await ev(()=>{startSim('CP');const Q=ui.quiz,id=Q.ids[0];Q.t0-=60000;Q.spent[id]=60000;Q.review=true;Q.t0-=30000;simFinish();const ms=Q.res.find(r=>r.id===id).ms;ui.quiz=null;return ms===60000}));
 chk('same-day ratings do not compound',await ev(()=>{const q=SAMPLE[5];delete S.answers[q.id];const seen=[];for(let i=0;i<4;i++){grade(q,true,1000,'s');ui.quiz=null;rate(q,'e');seen.push(ans(q.id).ivl)}return seen.slice(1).every(v=>v===seen[1])&&seen[3]<=seen[0]}));
-chk('reviews per day is a daily limit',await ev(()=>{S.answers={};S.opt={maxRev:30};S.perDay=5;SAMPLE.slice(0,80).forEach(q=>S.answers[q.id]={ivl:3,ease:2.5,right:1,wrong:0,ms:0,due:day()-1,last:'r'});S.log={[day()]:{done:30,ok:30,new:0}};return todayQueue().every(id=>!ans(id))}));
+chk('reviews per day is a daily limit',await ev(()=>{S.answers={};S.opt={maxRev:30};S.perDay=5;SAMPLE.slice(0,80).forEach(q=>S.answers[q.id]={ivl:3,ease:2.5,right:1,wrong:0,ms:0,due:day()-1,last:'r'});S.hist=[];S.log={[day()]:{done:30,ok:30,new:0}};return todayQueue().every(id=>!ans(id))}));
 chk('suspended is not due',await ev(()=>{S.log={};SAMPLE.slice(0,80).forEach(q=>S.susp[q.id]=true);ui.tab='stats';ui.sv='reviews';render();const t=[...document.querySelectorAll('.tile')].find(t=>t.textContent.includes('Due now')).textContent;S.susp={};return t.startsWith('0')}));
 await ev(()=>{ui.tab='bank';render()});await p.fill('#imp','half typed');await p.focus('#imp');
 await ev(()=>renderWhenIdle());await p.keyboard.type(' more');
