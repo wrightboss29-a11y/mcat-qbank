@@ -10,9 +10,10 @@ All questions are original; none are copied from UWorld, AAMC, Kaplan, Blueprint
 - Memory upgrades: **desired retention** (80–95%) rescales every interval; optional interval fuzz; a miss is offered again after about ten minutes ("try missed again" banner) as well as tomorrow; leeches auto-suspend.
 - Anki-style tools: suspend, bury, tags (with filters), a card **Browse** tab with sorting, bulk actions, forget, set due date and per-card history, **custom study** (review ahead, forgotten recently, cram without touching the schedule), interval preview on rating buttons, day-rollover hour, daily review limit, new-question order.
 - **Permanent question IDs.** History is filed under each question's ID. Import an edited question again (same ID, or the same wording with at most one choice changed) and it updates that question and keeps its history.
+- A **Notes** page: every note with its question and answer.
 - Four flag colours, suspend from any question, and a Browse search in Anki's style (`is:due subject:bio "cell cycle" -is:new`).
 - Export everything, or history and daily totals as spreadsheets.
-- About 1,100 original questions; roughly 220 sit in passage sets with tables and experiments, in the style of the current exam.
+- About 1,600 original questions; roughly 250 sit in passage sets with tables and experiments, in the style of the current exam.
 - Section simulations (59 questions / 95 min, CARS 53 / 90 min) with flag-and-review, plus a **full-length exam** that runs all four sections in order and gives a rough score estimate (not the AAMC scale).
 - An equation and constant sheet in Practice (the real exam does not provide one).
 - Stats with history, retention, time tracking and per-subject, per-section and per-category breakdowns.

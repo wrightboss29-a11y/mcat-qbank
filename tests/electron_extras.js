@@ -19,4 +19,9 @@ chk('folder remembered',info&&info.folder===out&&!info.error);
 chk('copy written',copies.length===1&&Object.keys(JSON.parse(fs.readFileSync(path.join(out,copies[0]),'utf8')).answers).length===3);
 chk('other files untouched',fs.readFileSync(path.join(out,'my-notes.txt'),'utf8')==='keep');
 chk('stop copying',(await w.evaluate(()=>mcatApp.folder('stop'))).folder===null&&fs.existsSync(path.join(out,copies[0])));
+// a wrong file chosen in File > Import backup leaves the session in progress alone
+await w.evaluate(()=>startQuiz([SAMPLE[0].id,SAMPLE[1].id],'keep'));
+await e.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].webContents.send('import-backup','{"not":"a backup"}'));
+await new Promise(r=>setTimeout(r,800));
+chk('session survives a wrong import',await w.evaluate(()=>ui.quiz&&ui.quiz.title==='keep'&&ui.msg.startsWith('Expected')));
 await e.close();console.log(JSON.stringify({ok:!fail.length,fail}));process.exit(fail.length?1:0)})();
