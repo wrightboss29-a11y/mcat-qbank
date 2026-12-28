@@ -1,7 +1,7 @@
 // The Subjects tab, subject grouping, and the topic merge (which must not move progress or subjects).
 const {chromium}=require('playwright'),path=require('path');
 (async()=>{const b=await chromium.launch(),p=await b.newPage(),errs=[],fail=[];p.on('pageerror',e=>errs.push(String(e)));const chk=(n,c)=>{if(!c)fail.push(n)};
-const url='file://'+path.join(__dirname,'..','index.html'),ev=f=>p.evaluate(f),ready=()=>p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
+const url=require('./lib/serve'),ev=f=>p.evaluate(f),ready=()=>p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
 await p.goto(url);await ready();
 chk('no leftover duplicate names',await ev(()=>SAMPLE.every(q=>!MERGE[q.section]?.[q.topic])));
 await p.click('role=tab[name="Subjects"]');

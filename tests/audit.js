@@ -1,7 +1,7 @@
 // Regressions from the full audit: exam date, full-length exam, daily limit, same-day ratings, simulation time, typing during AI replies.
 const {chromium}=require('playwright'),path=require('path');
 (async()=>{const b=await chromium.launch(),p=await b.newPage(),errs=[],fail=[];p.on('pageerror',e=>errs.push(String(e)));const chk=(n,c)=>{if(!c)fail.push(n)};
-const url='file://'+path.join(__dirname,'..','index.html'),ev=(f,a)=>p.evaluate(f,a),ready=()=>p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
+const url=require('./lib/serve'),ev=(f,a)=>p.evaluate(f,a),ready=()=>p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
 await p.goto(url);await ready();
 await p.focus('#exam');await p.keyboard.type('01292027');
 chk('typed exam date is kept whole',await ev(()=>S.exam==='2027-01-29'&&document.activeElement.id==='exam'&&/days to your exam/.test(document.querySelector('.top .sub').textContent)));

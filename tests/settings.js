@@ -1,7 +1,7 @@
 // Settings (report, check and repair, restore), the 1-5 rating, and same-day scheduling.
 const {chromium}=require('playwright'),path=require('path');
 (async()=>{const b=await chromium.launch(),p=await b.newPage(),errs=[],fail=[];p.on('pageerror',e=>{if(!/planted/.test(e.message))errs.push(String(e))});const chk=(n,c)=>{if(!c)fail.push(n)};
-const url='file://'+path.join(__dirname,'..','index.html'),ev=f=>p.evaluate(f),ready=()=>p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
+const url=require('./lib/serve'),ev=f=>p.evaluate(f),ready=()=>p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
 await p.goto(url);await ready();
 await ev(()=>{S.notes[SAMPLE[0].id]='private words';grade(SAMPLE[0],true,1000,'s');setTimeout(()=>{throw new Error('planted failure')},0)});await p.waitForTimeout(100);
 await p.click('role=tab[name="Settings"]');

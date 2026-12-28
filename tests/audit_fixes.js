@@ -1,5 +1,5 @@
 // Problems found by the 1.6 audit: device sync, settings, daily limits, deletes, CSV answers and late AI replies.
-const {chromium}=require('playwright'),path=require('path'),URL_='file://'+path.join(__dirname,'..','index.html');
+const {chromium}=require('playwright'),path=require('path'),URL_=require('./lib/serve');
 (async()=>{const b=await chromium.launch(),errs=[],fail=[];const chk=(n,c)=>{if(!c)fail.push(n)};
 const ready=p=>p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
 const p=await b.newPage();p.on('pageerror',e=>errs.push(String(e)));await p.goto(URL_);await ready(p);const ev=(f,a)=>p.evaluate(f,a);

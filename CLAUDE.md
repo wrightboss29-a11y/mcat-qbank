@@ -30,4 +30,4 @@ Wright keeps using the app while it changes, so every release must open the data
 - Do not delete or reuse a question id, because history is filed under it. Add new ids to `tests/fixtures/question-ids.txt`.
 - If a release changes what is saved, first add a save made by the previous release to `tests/fixtures/`. `tests/upgrade.js` opens them all.
 - For a release, bump `VERSION` in `index.html` and `version` in `app/package.json` together (`tests/identity.js` checks). The app copies the data before a new version first touches it.
-- Give each new feature its own test in `tests/`.
+- Give each new feature its own test in `tests/`. A test that reloads the page opens it with `require('./lib/serve')`, not `file://`.

@@ -1,7 +1,7 @@
 // Your data must survive every new version. These are real saves made by older releases (tests/fixtures).
 // When a release changes what is saved, add a save from the release before it.
 const {chromium}=require('playwright'),path=require('path'),fs=require('fs');
-const fx=path.join(__dirname,'fixtures'),url='file://'+path.join(__dirname,'..','index.html');
+const fx=path.join(__dirname,'fixtures'),url=require('./lib/serve');
 (async()=>{const fail=[],errs=[];
 for(const f of fs.readdirSync(fx).filter(f=>/^save-.*\.json$/.test(f))){
   const store=JSON.parse(fs.readFileSync(path.join(fx,f))),old=JSON.parse(store.mcatqb);

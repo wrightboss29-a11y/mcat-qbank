@@ -1,5 +1,5 @@
 // Nothing you made goes away without a second press or a copy, and imports never undo your own edits.
-const {chromium}=require('playwright'),path=require('path'),U='file://'+path.join(__dirname,'..','index.html');
+const {chromium}=require('playwright'),path=require('path'),U=require('./lib/serve');
 (async()=>{const b=await chromium.launch(),c=await b.newContext(),p=await c.newPage(),errs=[],fail=[];p.on('pageerror',e=>errs.push(String(e)));const chk=(n,c)=>{if(!c)fail.push(n)};
 const ready=q=>q.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);await p.goto(U);await ready(p);const ev=(f,a)=>p.evaluate(f,a);
 chk('bulk due date keeps a copy that brings the schedule back',await ev(()=>{const ids=SAMPLE.slice(0,30).map(q=>q.id);ids.forEach((id,i)=>S.answers[id]={ivl:i+1,ease:2.5,right:1,wrong:0,ms:0,due:day()+i,last:'r'});const was=JSON.stringify(S.answers);bulk(ids,'due',1);const changed=JSON.stringify(S.answers)!==was;importText(baks.find(x=>/before due/.test(x.why)).json);return changed&&JSON.stringify(S.answers)===was}));
