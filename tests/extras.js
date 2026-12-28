@@ -45,14 +45,27 @@ chk('the id wins over new wording',await ev(()=>{const id=S.custom[0].id,out=JSO
   return out[0].id===id&&m.includes('Updated 1')&&S.custom.length===1&&byId(id).q==='Reworded stem?'&&!!S.answers[id]&&importText(myQuestions(),'x',true).startsWith('Added 0; skipped 1')}));
 chk('a different question with the same stem is added, not merged',await ev(()=>{importText('[{"q":"Reworded stem?","choices":["w","x","y","z"],"answer":1}]','p',true);return S.custom.length===2}));
 chk('a hand-typed id shared by two banks does not overwrite',await ev(()=>{S.custom=[];importText('[{"id":"1","q":"First bank q1?","choices":["a","b"],"answer":0}]','a',true);importText('[{"id":"1","q":"Second bank q1?","choices":["c","d"],"answer":0}]','b',true);
-  return S.custom.length===2&&byId('1').q==='First bank q1?'}));
-chk('forms and AI never update',await ev(()=>{const n=S.custom.length;importText('[{"q":"First bank q1?","choices":["a","b"],"answer":1}]');return byId('1').answer===0&&S.custom.length===n}));
+  return S.custom.length===2&&byId('a:1').q==='First bank q1?'}));
+chk('forms and AI never update',await ev(()=>{const n=S.custom.length;importText('[{"q":"First bank q1?","choices":["a","b"],"answer":1}]');return byId('a:1').answer===0&&S.custom.length===n}));
 chk('undo puts a changed question back',await ev(async()=>{await addingQuestions(()=>importText('[{"id":"1","q":"First bank q1?","choices":["a","B!"],"answer":0}]','a',true));ui.tab='bank';render();
-  const changed=byId('1').choices[1]==='B!';[...document.querySelectorAll('button')].find(x=>x.textContent.startsWith('Undo: restore')).click();return changed&&byId('1').choices[1]==='b'}));
+  const changed=byId('a:1').choices[1]==='B!';[...document.querySelectorAll('button')].find(x=>x.textContent.startsWith('Undo: restore')).click();return changed&&byId('a:1').choices[1]==='b'}));
 chk('undo keeps a question you have since used',await ev(async()=>{S.custom=[];await addingQuestions(()=>importText('[{"q":"Used?","choices":["a","b"],"answer":0}]'));S.notes[S.custom[0].id]='n';ui.tab='bank';render();
   return ![...document.querySelectorAll('button')].some(x=>x.textContent.startsWith('Undo: remove'))}));
 chk('no undo after a restore',await ev(async()=>{const backup=JSON.stringify({...blank(),custom:[{id:'zz1',q:'R?',choices:['a','b'],answer:0,topic:'t',section:'BB'}],answers:{zz1:{ivl:1,right:1,wrong:0,due:0}}});
   await addingQuestions(()=>importText(backup));return S.custom.length===1&&!ui.added}));
+// banks never mix, whatever their row numbers and choices
+chk('two numbered banks with the same choices stay apart',await ev(()=>{S.custom=[];S.answers={};const row=(q,a)=>'id,question,A,B,C,D,answer\n1,'+q+',Increases,Decreases,Stays the same,Cannot be known,'+a+'\n';
+  importText(row('What happens to pressure as a gas is heated in a rigid box?','A'),'Physics',true);grade(S.custom[0],true,900,'s');importText(row('What happens to heart rate after a beta blocker?','B'),'Physiology',true);
+  const two=S.custom.length===2&&S.custom.map(q=>q.id).join()==='physics:1,physiology:1'&&!S.answers['physiology:1'];
+  importText(row('What happens to pressure as a gas is warmed in a rigid box?','A'),'Physics',true);return two&&S.custom.length===2&&byId('physics:1').q.includes('warmed')&&!!S.answers['physics:1']}));
+chk('the same stem in another bank with another answer is a new question',await ev(()=>{S.custom=[];const f=(l,a)=>JSON.stringify([{q:'Which statement is correct?',choices:['ATP','NADH','CO2',l],answer:a}]);importText(f('Water',1),'A',true);importText(f('Light',3),'B',true);return S.custom.length===2}));
+chk('flashcards with the same back stay apart',await ev(()=>{S.custom=[];importText('[{"id":"1","front":"Is ATP needed?","back":"Yes"}]','A',true);importText('[{"id":"1","front":"Is oxygen needed?","back":"Yes"}]','B',true);return S.custom.length===2}));
+chk('a 1.6.0 save with a bare id still updates',await ev(()=>{S.custom=[{id:'7',pack:'Old',q:'Old stem here?',choices:['a','b','c','d'],answer:0,topic:'T',section:'BB',passage:'P text',ex:['ra','rb','rc','rd'],why:'w'}];S.answers={7:{ivl:3,ease:2.5,right:1,wrong:0,ms:0,due:1}};
+  importText('id,question,A,B,C,D,answer\n7,Old stem here?,a,b,C fixed,d,A\n','Old',true);const q=S.custom[0];return S.custom.length===1&&q.id==='7'&&q.choices[2]==='C fixed'&&q.passage==='P text'&&q.ex.join()==='ra,rb,,rd'}));
+chk('undo leaves a later hand edit',await ev(async()=>{S.custom=[];importText('[{"id":"1","q":"Edit me?","choices":["a","b"],"answer":0}]','a',true);await addingQuestions(()=>importText('[{"id":"1","q":"Edit me?","choices":["a","B!"],"answer":0}]','a',true));S.custom[0].why='mine';ui.tab='bank';render();
+  return ![...document.querySelectorAll('button')].some(x=>x.textContent.startsWith('Undo: restore'))}));
+await ev(()=>{S.custom=[];ui.tab='bank';render()});await p.setInputFiles('#bf',{name:'back.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({answers:{[await ev(()=>SAMPLE[2].id)]:{ivl:3,ease:2.5,right:4,wrong:0,ms:0,due:1}}}))});
+await p.waitForFunction(()=>ui.askRestore);chk('a backup file asks first',await ev(()=>!S.answers[SAMPLE[2].id]?.right||S.answers[SAMPLE[2].id].right!==4));await p.click('button:has-text("Replace my progress with back.json")');chk('and restores on the second click',await ev(()=>S.answers[SAMPLE[2].id]?.right===4));
 // suspend and its undo never double-count
 chk('suspend undo disappears once you answer',await ev(()=>{S.susp={};ui.quiz=null;startQuiz([SAMPLE[20].id,SAMPLE[21].id,SAMPLE[22].id],'x');suspendHere();const Q=ui.quiz;Q.picked=byId(Q.ids[0]).answer;Q.conf='s';submit();return !document.querySelector('[data-hid]')&&Q.hid===null}));
 chk('@ after answering keeps the repeat',await ev(()=>{S.susp={};ui.quiz=null;startQuiz([SAMPLE[23].id,SAMPLE[24].id],'x');const Q=ui.quiz,q=byId(Q.ids[0]);Q.picked=(q.answer+1)%q.choices.length;Q.conf='s';submit();const n=Q.ids.length;suspendHere();const on=S.susp[q.id];suspendHere();return on===true&&!S.susp[q.id]&&Q.ids.length===n}));
@@ -65,6 +78,9 @@ await p.click('#bk');await p.keyboard.type('enzyme',{delay:20});await p.waitForT
 chk('search as you type keeps the cursor',await ev(()=>ui.br.kw==='enzyme'&&document.activeElement.id==='bk'&&ui.br.all.length<bank().length));
 await ev(()=>{ui.br.kw='';ui.br.sel={};render()});await p.click('tbody tr:nth-child(1) input');await p.click('tbody tr:nth-child(6) input',{modifiers:['Shift']});
 chk('shift-click selects a range',await ev(()=>Object.values(ui.br.sel).filter(Boolean).length===6));
+await ev(()=>{ui.br.sel={};ui.br.cur=0;render()});await p.focus('tbody tr:nth-child(5) input');await p.keyboard.press('Space');chk('space ticks the focused row',await ev(()=>Object.keys(ui.br.sel).filter(k=>ui.br.sel[k]).join()===ui.br.shown[4]));
+await p.focus('.card details summary');await p.keyboard.press('Enter');chk('search tips open by keyboard',await ev(()=>document.querySelector('.card details').open));
+chk('an open edit does not hide the verdict',await ev(()=>{S.custom=[{id:'cedit0000000',q:'E?',choices:['a','b'],answer:0,topic:'t',section:'BB',subj:'BIO',why:'w'}];ui.edit='cedit0000000';startQuiz(['cedit0000000'],'x');ui.quiz.picked=0;ui.quiz.conf='s';submit();const ok=!!document.querySelector('.verdict');ui.quiz=null;S.custom=[];ui.tab='browse';render();return ok}));
 await p.click('tbody tr:nth-child(40) button.link');chk('preview is on screen',await ev(()=>{const r=document.querySelector('.preview').getBoundingClientRect();return r.top<innerHeight&&r.bottom>0}));
 for(const w of [320,380,1280]){await p.setViewportSize({width:w,height:800});for(const t of ['browse','settings','bank']){const o=await ev(t=>{ui.quiz=null;ui.br=null;ui.tab=t;render();return document.documentElement.scrollWidth-innerWidth},t);if(o>1)fail.push('overflow '+w+' '+t+' '+o)}}
 console.log(JSON.stringify({fail,errs}));await b.close();process.exit(fail.length||errs.length?1:0)})();

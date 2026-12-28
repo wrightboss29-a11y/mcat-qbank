@@ -1,0 +1,44 @@
+// Problems found by the 1.6 audit: device sync, settings, daily limits, deletes, CSV answers and late AI replies.
+const {chromium}=require('playwright'),path=require('path'),URL_='file://'+path.join(__dirname,'..','index.html');
+(async()=>{const b=await chromium.launch(),errs=[],fail=[];const chk=(n,c)=>{if(!c)fail.push(n)};
+const ready=p=>p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
+const p=await b.newPage();p.on('pageerror',e=>errs.push(String(e)));await p.goto(URL_);await ready(p);const ev=(f,a)=>p.evaluate(f,a);
+chk('a setting changed on one device survives the other',await ev(()=>{const s=(ts,o)=>({...blank(),ts,...o});
+  const a=s(5,{exam:'2027-01-29',opt:{ret:.95},perDay:20,setT:{exam:5,ret:5,perDay:5}}),b=s(9,{exam:'',opt:{fuzz:true}}),m=merge(a,b),old=merge(s(5,{exam:'2027-01-15'}),s(9,{}));
+  const off=merge(s(9,{opt:{fuzz:true}}),s(5,{opt:{fuzz:false},setT:{fuzz:7}}));
+  return m.exam==='2027-01-29'&&m.opt.ret===.95&&m.perDay===20&&m.opt.fuzz===true&&old.exam==='2027-01-15'&&off.opt.fuzz===false&&!('perDay' in off)}));
+chk('settings are stamped',await ev(()=>{setting('exam','2027-01-15');setting('maxRev',50);const l=load(JSON.parse(localStorage.getItem('mcatqb')));return l.setT.exam>0&&l.setT.maxRev>0&&l.opt.maxRev===50}));
+chk('a repeat does not use up the review limit',await ev(()=>{S={...blank(),opt:{maxRev:30}};const Q=SAMPLE.filter(q=>!q.card).slice(0,30);for(const q of Q)S.answers[q.id]={ivl:5,ease:2.5,right:3,wrong:0,ms:0,due:day(),last:'r',ld:day()-5};
+  Q.slice(0,15).forEach((q,i)=>grade(q,i>=10,900,'u'));Q.slice(0,10).forEach(q=>grade(q,true,900,'u'));return todayQueue().filter(id=>S.answers[id]).length===15}));
+chk('the limit is named when it stops the day',await ev(()=>{S.opt.maxRev=15;S.perDay=5;S.log[day()].new=5;ui.tab='today';render();const t=document.querySelector('#app').innerText;return t.includes('Review limit reached for today. 15 still due')&&!t.includes('Nothing due')}));
+chk('the progress bar counts what is left',await ev(()=>{S.opt.maxRev=30;S.log[day()].new=0;render();const [,d,g]=document.querySelector('#app').innerText.match(/Today: (\d+) of (\d+)/);return +g-+d===todayQueue().length&&+g>+d}));
+chk('a new study day redraws Today',await ev(async()=>{drawnDay=day()-1;const el=document.querySelector('.card');for(let i=0;i<60&&el.isConnected;i++)await new Promise(r=>setTimeout(r,100));return !el.isConnected&&drawnDay===day()}));
+chk('suspended questions stay out',await ev(()=>{S={...blank()};const id=SAMPLE[0].id;S.answers[id]={ivl:1,ease:2,right:0,wrong:4,ms:0,due:day(),last:'w',over:2};S.susp[id]=true;ui.tab='today';render();const drill=document.querySelector('#app').innerText.includes('Drill confident');
+  ui.tab='browse';ui.br=null;render();const go=[...document.querySelectorAll('button')].find(x=>x.textContent.startsWith('Study these'));const n=go.textContent;go.click();const inQ=ui.quiz.ids.includes(id);ui.quiz=null;ui.br.st='suspended';render();
+  return !drill&&!inQ&&n==='Study these '+(bank().length-1)&&[...document.querySelectorAll('button')].some(x=>x.textContent==='Study these 1')}));
+chk('rating buttons show the real day',await ev(()=>{S={...blank()};const d=new Date(Date.now()+18*864e5);S.exam=d.toISOString().slice(0,10);const q=SAMPLE[1];S.answers[q.id]={ivl:30,ease:2.5,right:5,wrong:0,ms:0,due:day(),last:'r',ld:day()-30};startQuiz([q.id],'x');ui.quiz.picked=q.answer;ui.quiz.conf='s';ui.quiz.feel=4;submit();
+  const t=[...document.querySelectorAll('.chip')].find(x=>x.textContent.startsWith('4 Sure')).textContent;return t.endsWith('· '+(ans(q.id).due-day())+'d')}));
+chk('no negative days in cram',await ev(()=>{ui.quiz=null;S={...blank()};const q=SAMPLE[1];S.answers[q.id]={ivl:3,ease:2.5,right:1,wrong:0,ms:0,due:day()-4,last:'r'};startQuiz([q.id],'x',false,{cram:true});ui.quiz.picked=0;ui.quiz.conf='s';submit();const ok=!document.querySelector('#app').innerText.includes('again in -');ui.quiz=null;return ok}));
+chk('a number answer that is also a choice is refused',await ev(()=>{S.custom=[];const m=importText('question,A,B,C,D,answer\nLog base 2 of 16?,2,4,8,16,4\nLog base 2 of 8?,2,3,8,16,B\nWhich is first?,w,x,y,z,1\n','n',true);return S.custom.length===2&&S.custom[0].answer===1&&S.custom[1].answer===0&&m.includes('write a letter')}));
+await p.evaluate(()=>{ui.tab='bank';render()});await p.setInputFiles('#bf',{name:'latin.csv',mimeType:'text/csv',buffer:Buffer.from('question,A,B,answer\nIs 5 \xb5m small?,yes,no,A\n','latin1')});await p.waitForFunction(()=>ui.msg.includes('latin.csv'));
+chk('unreadable symbols are refused',await ev(()=>S.custom.length===2&&ui.msg.includes('CSV UTF-8')));
+chk('delete asks first',await ev(()=>{const q=S.custom[0];startQuiz([q.id],'x');ui.quiz.picked=1;ui.quiz.conf='s';submit();const btn=()=>[...document.querySelectorAll('button')].find(x=>/^(Delete question|Click again to delete)/.test(x.textContent));btn().click();const still=!!byId(q.id);btn().click();ui.quiz=null;return still&&!byId(q.id)}));
+chk('a late AI verdict changes nothing',await ev(async()=>{S={...blank()};const q=SAMPLE[3];let done;const real=chat;chat=()=>new Promise(r=>done=r);S.answers[q.id]={ivl:5,ease:2.5,right:2,wrong:0,ms:0,due:day(),last:'r',ld:day()-5};startQuiz([q.id],'x');ui.quiz.picked=q.answer;ui.quiz.conf='s';submit();ui.mine[q.id]='because';const w=aiCheck(q,true);undo();done('{"verdict":"solid","feedback":"ok"}');await w;chat=real;const ok=ans(q.id).due===day()&&!ans(q.id).reason;ui.quiz=null;return ok}));
+chk('every backup can be reached',await ev(()=>{baks=[];S.answers={x:{right:1,wrong:0}};keep('safety','before reset');for(let i=0;i<6;i++)keep('safety','before check and repair');ui.tab='bank';render();return [...document.querySelectorAll('details button')].some(x=>x.textContent.includes('before reset'))}));
+chk('reset keeps what you typed and set',await ev(()=>{const a=SAMPLE[0].id,b=SAMPLE[1].id;S={...blank(),tags:{[a]:['hard','leech'],[b]:['mine']},susp:{[a]:true,[b]:true},cars:[{d:'2026-12-01',t:[1],c:[1],n:[1]}]};ui.confirmReset=true;render();[...document.querySelectorAll('button')].find(x=>x.textContent.startsWith('Click again to erase')).click();
+  return S.tags[a].join()==='hard'&&S.tags[b].join()==='mine'&&!S.susp[a]&&S.susp[b]&&S.cars.length===1}));
+// an idle tab must not clear the session another tab is in the middle of
+const c=await b.newContext(),A=await c.newPage(),B=await c.newPage();await B.goto(URL_);await ready(B);await A.goto(URL_);await ready(A);
+await A.evaluate(()=>{startSim('CP');ui.quiz.picks[ui.quiz.ids[0]]=1;render()});await B.evaluate(()=>{ui.tab='stats';render();flush()});await A.close({runBeforeUnload:false});await B.close();
+const C=await c.newPage();await C.goto(URL_);await ready(C);chk('the session is offered again',await C.evaluate(()=>!!pendingQ&&pendingQ.Q.sim));
+// account sync, with a store shared by two devices
+const store=new Map();let failOnce='';const cloudInit=async p=>{await p.exposeFunction('cGet',k=>{if(failOnce&&k.startsWith(failOnce)){failOnce='';return 'FAIL'}return store.get(k)??null});await p.exposeFunction('cSet',(k,v)=>{store.set(k,v)});await p.exposeFunction('cDel',k=>{store.delete(k)});
+  await p.addInitScript(()=>{window.claude={use:async n=>n==='user'?{id:async()=>'u'}:n==='db'?{collection:()=>({doc:k=>({get:async()=>{const v=await cGet(k);if(v==='FAIL')throw new Error('net');return{exists:v!=null,data:()=>JSON.parse(v)}},set:async v=>cSet(k,JSON.stringify(v)),delete:async()=>cDel(k)})})}:null}})};
+const dev=async()=>{const x=await b.newContext(),d=await x.newPage();d.on('pageerror',e=>errs.push(String(e)));await cloudInit(d);await d.goto(URL_);await ready(d);await d.waitForFunction(()=>cloud&&!pushing);return d};
+const sync=d=>d.evaluate(async()=>{clearTimeout(dbT);await push();while(pushing)await new Promise(r=>setTimeout(r,30))}),study=(d,a,n)=>d.evaluate(([a,n])=>{SAMPLE.filter(q=>!q.card).slice(a,a+n).forEach(q=>grade(q,true,900,'s'))},[a,n]),cnt=d=>d.evaluate(()=>Object.keys(S.answers).length);
+const X=await dev();await study(X,0,30);await sync(X);const Y=await dev();await sync(Y);await study(Y,30,20);await sync(Y);
+failOnce='state-';await study(X,60,1);await sync(X);await sync(Y);await sync(X);await sync(Y);
+chk('a failed read never erases the other device: '+await cnt(X)+'/'+await cnt(Y),await cnt(X)===51&&await cnt(Y)===51);
+await X.evaluate(async()=>{localStorage.removeItem('mcatqb');loaded=false;await idbRun('readwrite',s=>s.clear())});await X.reload();await ready(X);await X.waitForFunction(()=>cloud&&!pushing);await study(X,70,1);await sync(X);
+chk('a wiped device reads the account first: '+await cnt(X),await cnt(X)===52);
+console.log(JSON.stringify({fail,errs}));await b.close();process.exit(fail.length||errs.length?1:0)})();

@@ -22,6 +22,8 @@ Saved progress exists only on the user's device, so a change that loses it canno
 - Science questions: one right answer, per-choice reasons, no "choice B" or "previous question" (order is shuffled).
 - Keep the right answer from being the longest choice, or it can be guessed by length (`tests/answer_length.js` checks). New psych or soc questions only if asked.
 
+- Pictures: real ones from Wikimedia Commons only, never drawn or generated. `PICS` holds each with author, licence and source; `PIC_OF` maps question ids to the concept picture, then a wider one (`tests/pictures.js` checks).
+
 ## Adding features without losing anyone's history
 Wright keeps using the app while it changes, so every release must open the data the last one saved.
 - Only add to what is saved. Do not rename, remove or change the meaning of a field, because old saves still use it.

@@ -2,10 +2,10 @@ const {app,BrowserWindow,Menu,shell,ipcMain,dialog}=require('electron');
 const path=require('path'),fs=require('fs');
 let win=null,closing=false;
 const fromApp=e=>e.senderFrame&&String(e.senderFrame.url).startsWith('file:');
-// Daily backup files in the app's data folder (14 kept), written atomically so a crash cannot leave half a file.
+// Daily backup files in the app's data folder (30 kept), written atomically so a crash cannot leave half a file.
 const bdir=()=>path.join(app.getPath('userData'),'backups');
 const parse=t=>{try{const o=JSON.parse(t);return o&&typeof o==='object'?o:null}catch{return null}};
-const size=o=>o?Object.keys(o.answers||{}).length+(o.custom||[]).length:0;
+const size=o=>o?Object.keys(o.answers||{}).length+Object.keys(o.notes||{}).length+(o.custom||[]).length+(o.exams||[]).length:0;
 const read=f=>{try{return fs.readFileSync(f,'utf8')}catch{return null}};
 // Atomic and flushed to disk, so a crash or power cut cannot leave half a file.
 function put(f,text){fs.mkdirSync(path.dirname(f),{recursive:true});const t=f+'.tmp',fd=fs.openSync(t,'w');try{fs.writeFileSync(fd,text);fs.fsyncSync(fd)}finally{fs.closeSync(fd)}fs.renameSync(t,f)}
@@ -19,13 +19,13 @@ function writeInto(dir,pre,json){
 }
 // The extra folder the user picked, for example in iCloud Drive.
 const folderFile=()=>path.join(app.getPath('userData'),'backup-folder.json');
-const extraFolder=()=>(parse(read(folderFile()))||{}).folder||null;
+const folderInfo=()=>parse(read(folderFile()))||{},extraFolder=()=>folderInfo().folder||null;
 let extraError='';
-// Each Mac writes its own files, so two sharing one folder never overwrite each other.
-const macName=()=>require('os').hostname().split('.')[0].replace(/[^A-Za-z0-9-]/g,'').slice(0,40)||'mac';
+// Each Mac writes its own files, so two sharing one folder never overwrite each other. Computer names repeat and change, so it is a saved random id.
+function macId(){const i=folderInfo();if(!/^[a-z0-9]{8}$/.test(i.id)){i.id=require('crypto').randomBytes(4).toString('hex');put(folderFile(),JSON.stringify(i))}return i.id}
 function copyOutside(json){
   const dir=extraFolder();if(!dir)return;
-  try{if(!fs.existsSync(dir))throw new Error('the folder is not there');writeInto(dir,'mcat-qbank-auto-'+macName()+'-',json);extraError=''}catch(e){extraError=e.message}
+  try{if(!fs.existsSync(dir))throw new Error('the folder is not there');writeInto(dir,'mcat-qbank-auto-'+macId()+'-',json);extraError=''}catch(e){extraError=e.message}
 }
 function writeBackup(json){
   try{if(!size(parse(json)))return false; // never replace a good backup with an empty one
@@ -97,7 +97,7 @@ ipcMain.handle('update-revert',e=>{if(fromApp(e))return revert()});
 ipcMain.handle('folder',async(e,action)=>{
   if(!fromApp(e)||!win)return null;
   if(action==='choose')await chooseFolder();
-  if(action==='stop')try{fs.unlinkSync(folderFile());extraError=''}catch{}
+  if(action==='stop')try{put(folderFile(),JSON.stringify({id:macId()}));extraError=''}catch{}
   return {folder:extraFolder(),error:extraError};
 });
 // The path only ever comes from this dialog, never from the page.
@@ -105,7 +105,7 @@ async function chooseFolder(){
   if(!win)return;
   const r=await dialog.showOpenDialog(win,{properties:['openDirectory','createDirectory'],message:'Choose where extra backup copies go, for example a folder in iCloud Drive'});
   if(r.canceled||!r.filePaths[0])return;
-  put(folderFile(),JSON.stringify({folder:r.filePaths[0]}));extraError='';
+  put(folderFile(),JSON.stringify({...folderInfo(),folder:r.filePaths[0]}));extraError='';
   const j=await flushNow();if(j&&size(parse(j)))copyOutside(j);command('folder');
 }
 // Reviews due, shown on the Dock icon while the app is open.

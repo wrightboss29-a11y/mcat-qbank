@@ -10,13 +10,14 @@ All questions are original; none are copied from UWorld, AAMC, Kaplan, Blueprint
 - Memory upgrades: **desired retention** (80–95%) rescales every interval; optional interval fuzz; a miss is offered again after about ten minutes ("try missed again" banner) as well as tomorrow; leeches auto-suspend.
 - Anki-style tools: suspend, bury, tags (with filters), a card **Browse** tab with sorting, bulk actions, forget, set due date and per-card history, **custom study** (review ahead, forgotten recently, cram without touching the schedule), interval preview on rating buttons, day-rollover hour, daily review limit, new-question order.
 - **Permanent question IDs.** History is filed under each question's ID. Import an edited question again (same ID, or the same wording with at most one choice changed) and it updates that question and keeps its history.
+- **Pictures** in explanations: the concept, then the bigger picture. They come from Wikimedia Commons, are stored in the page, and keep their own licences (listed with authors in Settings).
 - A **Notes** page: every note with its question and answer.
 - Four flag colours, suspend from any question, and a Browse search in Anki's style (`is:due subject:bio "cell cycle" -is:new`).
 - Export everything, or history and daily totals as spreadsheets.
 - About 1,600 original questions; roughly 250 sit in passage sets with tables and experiments, in the style of the current exam.
 - Section simulations (59 questions / 95 min, CARS 53 / 90 min) with flag-and-review, plus a **full-length exam** that runs all four sections in order and gives a rough score estimate (not the AAMC scale).
 - An equation and constant sheet in Practice (the real exam does not provide one).
-- Stats with history, retention, time tracking and per-subject, per-section and per-category breakdowns.
+- **Stats** in four parts (Overview, Accuracy, Reviews, Habits) for any range and subject: accuracy over time and against the period before, by difficulty, rating, speed and AAMC category, true retention, reviews to come, pace to the exam, and study habits. Every chart has its numbers in a table.
 - Study plan, CARS daily log, Anki cloze export, weak-area focus, final-week mode.
 - Import your own banks (CSV, TSV, JSON) and optional local AI (Ollama, LM Studio or Magnitude) that can write extra questions.
 
@@ -25,7 +26,7 @@ Progress is kept in several independent places, so no single failure loses it:
 - **Browser/app storage**, written on every change, plus a second mirror in IndexedDB. A damaged or wiped copy is recovered from the other on launch, and the damaged text is kept for download.
 - **Dated copies** (14 days) and a **safety copy before anything destructive** (reset, restore, forget, deleting questions, taking over another device's data). All restorable from the Bank tab.
 - **claude.ai account** (hosted copy): compressed and split to fit the 256 KB document limit, previous version kept. Devices that changed separately are merged, not overwritten.
-- **Mac app**: `progress.json` (and `.prev`), daily `backups/` (30 days) and safety files, written atomically. **File → Export backup** for a copy outside the app.
+- **Mac app**: `progress.json` (and `.prev`), daily `backups/` (30 days) and safety files, written atomically. **File → Export everything** for a copy outside the app.
 - Unfinished sessions can be resumed; timers pause while closed.
 
 No software can promise data survives everything: if a computer is lost or its disk fails, only a copy stored elsewhere helps. **Export a backup now and then** and keep it in iCloud, Google Drive or email. Do not change `appId` or `productName` in `app/package.json`: the Mac data folder depends on them.
@@ -49,4 +50,4 @@ Keep this project non-commercial and do not add copyrighted question text.
 ## Getting new features
 Open a Claude Code session on this repository and say what you want. When it is done, download the new Mac zip and drag the app over the old one in Applications.
 
-Your history stays: it is stored outside the app, the app copies it before a new version first runs, and the tests open saves from older versions before anything ships. For your own peace of mind, File → Export backup before updating.
+Your history stays: it is stored outside the app, the app copies it before a new version first runs, and the tests open saves from older versions before anything ships. For your own peace of mind, File → Export everything before updating.
