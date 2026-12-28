@@ -16,7 +16,7 @@ await p.evaluate(()=>{ui.quiz=null;render()});
 R.cleared=await p.evaluate(()=>localStorage.getItem('mcatqb_quiz'));
 // 2. discard removes it
 await p.evaluate(()=>{startQuiz(bank().filter(q=>!q.card).slice(0,4).map(q=>q.id),'Practice')});await p.reload();await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
-await p.click('button:has-text("Discard")');R.discard=await p.evaluate(()=>[!!ui.quiz,localStorage.getItem('mcatqb_quiz'),document.body.innerText.includes('unfinished')]);
+await p.click('button:has-text("Discard")');await p.click('button:has-text("Click again to discard")');R.discard=await p.evaluate(()=>[!!ui.quiz,localStorage.getItem('mcatqb_quiz'),document.body.innerText.includes('unfinished')]);
 // 3. a timed simulation pauses while the app is closed
 await p.click('role=tab[name^="Practice"]');await p.click('button:has-text("Psych/Soc (")');
 await p.evaluate(()=>{ui.quiz.deadline=Date.now()+600000;ui.quiz.picks[ui.quiz.ids[0]]=1;render()});

@@ -9,7 +9,7 @@ chk('report has version and errors but no notes',await ev(()=>{const r=problemRe
 await ev(()=>{S.answers[SAMPLE[0].id].ease=9;S.custom.push({id:'d',q:'x',choices:['a','b'],answer:0},{id:'d',q:'x',choices:['a','b'],answer:0})});
 await p.click('text=Check and repair my data');
 chk('repair fixes and keeps notes',await ev(()=>S.answers[SAMPLE[0].id].ease===3&&S.custom.length===1&&S.notes[SAMPLE[0].id]==='private words'&&/duplicated/.test(ui.msg)));
-chk('data-and-report file restores',await ev(()=>{const j=JSON.stringify({report:'r',data:S});delete S.notes[SAMPLE[0].id];return importText(j)==='Backup restored.'&&S.notes[SAMPLE[0].id]==='private words'}));
+chk('data-and-report file restores',await ev(()=>{const j=JSON.stringify({report:'r',data:S});delete S.notes[SAMPLE[0].id];return importText(j).startsWith('Backup restored: ')&&S.notes[SAMPLE[0].id]==='private words'}));
 // 1-5
 await ev(()=>{S.answers={};ui.quiz=null;startQuiz([SAMPLE[1].id,SAMPLE[2].id],'T')});
 const pos=await ev(()=>order(ui.quiz,SAMPLE[1]).indexOf(SAMPLE[1].answer));

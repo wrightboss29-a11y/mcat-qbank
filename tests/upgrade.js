@@ -17,7 +17,8 @@ for(const f of fs.readdirSync(fx).filter(f=>/^save-.*\.json$/.test(f))){
     chk(when+' every answered question still exists',await p.evaluate(()=>Object.keys(S.answers).every(id=>byId(id))));
     if(when==='first open'){
       chk('safety copy before the update',await p.evaluate(()=>autoBaks().some(x=>x.kind==='safety'&&/before update/.test(x.why)&&x.n>0)));
-      await p.reload();await ready()}
+      chk('says what came across: '+await p.evaluate(()=>ui.msg),await p.evaluate(()=>{const t=document.querySelector('#app').innerText;return t.includes('Everything came across: '+Object.keys(S.answers).length+' studied question')&&t.includes(S.custom.length+' questions of your own')}));
+      await p.waitForTimeout(300);await p.reload();await ready();{const m=await p.evaluate(()=>ui.msg);chk('and only once: '+m,!m)}}
   }
   await p.click('button:has-text("Resume")');
   const was=JSON.parse(store.mcatqb_quiz).Q;

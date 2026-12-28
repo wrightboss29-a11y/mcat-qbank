@@ -2024,6 +2024,8 @@ let mirrorTs=null,lastSnap,loaded=false; // nothing is written until the stored 
 let qStr=null,fStr=null,pT,mT,pendingQ=null,pendingF=null,lastBak=0,lastSave=0,sig='',syncedTs=0,baks=[],pushing=false,again=false,cloud=null,cloudMeta=null;
 // What counts as the user's work; used so an empty or older copy never replaces a fuller one.
 const count=s=>s?Object.keys(s.answers||{}).length+(s.custom||[]).length+(s.hist||[]).length+Object.keys(s.notes||{}).length+Object.keys(s.flags||{}).length+(s.exams||[]).length:0;
+// What a person can check against their memory after an update or a restore.
+const inventory=s=>[[Object.keys(s.answers).length,'studied question'],[s.hist.length,'history entry','history entries'],[Object.keys(s.notes).length,'note'],[s.custom.length,'question of your own','questions of your own'],[Object.keys(s.flags).length,'flag'],[s.exams.length,'exam score']].filter(([n])=>n).map(([n,one,many])=>n.toLocaleString()+' '+(n===1?one:many||one+'s')).join(', ');
 // A reset or restore raises the epoch, so it wins over older progress elsewhere; otherwise the later change wins.
 const newer=(a,b)=>(a.epoch||0)!==(b.epoch||0)?(a.epoch||0)>(b.epoch||0):(a.ts||0)>(b.ts||0);
 const sigOf=()=>JSON.stringify({...S,ts:undefined,time:undefined,v:undefined});
@@ -2059,7 +2061,7 @@ const idbRun=async(mode,f)=>{const db=await idb();return new Promise((ok,no)=>{c
 const idbSet=(k,v)=>idbRun('readwrite',s=>s.put(v,k)).catch(()=>{});
 const idbDel=k=>idbRun('readwrite',s=>s.delete(k)).catch(()=>{});
 const idbGet=k=>idbRun('readonly',s=>s.get(k)).catch(()=>undefined);
-const KEEP={daily:14,safety:10,rescue:5};
+const KEEP={daily:14,safety:20,rescue:5};
 // Takes a copy: 'daily' (one per day), 'safety' (before anything destructive), 'rescue' (data that could not be read fully).
 function keep(kind,why,raw){
   if(raw==null&&!count(S))return;
@@ -2104,10 +2106,11 @@ function mirror(j){
 }
 // Every change to a setting goes through here, so two devices can tell which change is newer.
 function setting(k,v){S.setT[k]=Math.max(Date.now(),(S.setT[k]||0)+1);if(k==='exam'||k==='perDay'||k==='focus')S[k]=v;else S.opt[k]=v;save()}
+const mineTs=new Set(); // every version this window wrote or took over
 let holdSave=false;
 function save(now){
   if(!loaded||holdSave)return;
-  const g=sigOf();if(g!==sig){sig=g;S.ts=Math.max(Date.now(),(S.ts||0)+1)} // only real changes move the clock, so an idle window can never look newer
+  const g=sigOf();if(g!==sig){sig=g;S.ts=Math.max(Date.now(),(S.ts||0)+1);mineTs.add(S.ts);if(mineTs.size>5000)mineTs.delete(mineTs.values().next().value)} // only real changes move the clock, so an idle window can never look newer
   // the whole state, reusing the pass above: that pass is most of the cost of a save
   const j=g.slice(0,-1)+','+JSON.stringify({v:S.v,ts:S.ts,time:S.time}).slice(1);writeLocal(j);
   // The mirror is the only copy once the ~5 MB browser store is full, so it cannot wait then: a reload would lose the change.
@@ -2187,7 +2190,8 @@ window.__flush=flush;
 addEventListener('pagehide',flush);
 addEventListener('visibilitychange',()=>{if(document.hidden)flush()});
 // Another window wrote newer progress: take it, so this window cannot overwrite it later.
-addEventListener('storage',e=>{if(e.key!=='mcatqb'||!e.newValue)return;try{const n=load(JSON.parse(e.newValue));if(newer(n,S)){if(count(n)<count(S))keep('safety','before taking changes from another window');S=n;sig=sigOf();swapped()}}catch{}});
+addEventListener('storage',e=>{if(e.key!=='mcatqb'||!e.newValue)return;try{const n=load(JSON.parse(e.newValue));if(newer(n,S)){if(count(n)<count(S))keep('safety','before taking changes from another window');S=n;sig=sigOf();mineTs.add(n.ts);swapped()}
+  else if(n.ts!==S.ts&&!mineTs.has(n.ts)&&(n.epoch||0)===(S.epoch||0)){S=merge(S,n);save();swapped()}}catch{}}); // written at the same moment as ours, or handed over late: keep both
 addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();flush();ui.msg='Saved.';paintMsg()}});
 function resumeQ(){const p=pendingQ;if(!p)return;if(!p.Q.ids.every(byId)){ui.msg='That session used questions that are no longer in your bank.';return dropQ()}pendingQ=null;ui.quiz=p.Q;if(pendingF&&p.Q.sim&&p.Q.full!==false&&p.Q.sec===FULL[pendingF.res.length]){ui.full=pendingF;pendingF=null}if(p.Q.deadline)p.Q.deadline=Date.now()+p.left;delete p.Q.paused;p.Q.t0=Date.now();render()}
 function dropQ(){pendingQ=null;try{localStorage.removeItem(QKEY)}catch{}render()}
@@ -2204,7 +2208,7 @@ function restore(v,why){
   const n=load(v);
   if(!count(n)&&count(S))return 'That backup is empty, so nothing was changed.';
   keep('safety',why||'before restoring a backup');
-  S=n;S.epoch=Date.now();ui.quiz=null;save(true);return 'Backup restored.';
+  S=n;S.epoch=Date.now();ui.quiz=null;save(true);return 'Backup restored: '+inventory(S)+'.';
 }
 function backupRows(){
   const pick=k=>baks.filter(b=>b.kind===k).slice(0,k==='daily'?3:4),list=[...pick('daily'),...pick('safety'),...pick('rescue')],older=baks.filter(b=>!list.includes(b));
@@ -2293,7 +2297,8 @@ async function init(){
   try{syncedTs=Number(localStorage.getItem(SYNC))||0}catch{}
   // Take the newest readable copy among this window's storage, the mirror, and the Mac app's file.
   let local=null,mirror=null,file=null,m=null;
-  try{local=readState(localStorage.getItem('mcatqb'),'saved progress')}catch{}
+  // After a reload on a busy computer the browser can hand over its storage late, so an empty one is asked again before it is believed.
+  try{for(let i=0;i<6&&!localStorage.getItem('mcatqb');i++)await timeout(100).catch(()=>{});local=readState(localStorage.getItem('mcatqb'),'saved progress')}catch{}
   try{mirror=readState(await Promise.race([idbGet('latest'),timeout(3000)]),'mirror copy')}catch{}
   if(window.mcatApp)try{m=await Promise.race([mcatApp.load(),timeout(3000)]);if(m)file=readState(m.s,'app progress file')}catch{}
   // An intact copy always beats a damaged one, however new the damaged one claims to be; what survives in the damaged one is merged in.
@@ -2301,13 +2306,14 @@ async function init(){
   let best=newest(found.filter(c=>!c.hurt))||newest(found);
   for(const c of found)if(c.hurt&&best&&c.s!==best&&(c.s.epoch||0)===(best.epoch||0))best=merge(best,{...c.s,ts:0,noteT:{}}); // a note a damaged copy could not read is not a deletion
   if(best){S=best;sig=sigOf()}
+  for(const c of found)mineTs.add(c.s.ts);
   if(!best||best.ts<syncedTs)syncedTs=0; // this device lost what it had synced, so the account copy must be read again
   mirrorTs=await Promise.race([idbGet('latestTs'),timeout(3000)]).catch(()=>null)??null;
   if(best&&(!local||best!==local.s)){writeLocal(JSON.stringify(S));if(file&&!newer(best,file.s))try{for(const[k,v]of[[QKEY,m.q],[FKEY,m.f]])v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch{}}
   if(ui.damaged)ui.msg=best&&count(best)?'Some saved data was damaged. Your progress was recovered from a second copy, and the damaged data was kept (Bank tab).':'Your saved progress could not be read. A copy of the damaged data was kept. Restore an automatic backup in the Bank tab.';
   if(!sig)sig=sigOf();
   if(localStorage.getItem('mcatqb_version')!==VERSION){
-    if(count(S))keep('safety','before update to '+VERSION);
+    if(count(S)){keep('safety','before update to '+VERSION);if(!ui.damaged)ui.msg='Updated to version '+VERSION+'. Everything came across: '+inventory(S)+'. A copy from before the update is in Settings.'}
     try{localStorage.setItem('mcatqb_version',VERSION)}catch{}
   }
   dailyBackup();
@@ -2439,9 +2445,9 @@ function submit(){
 // Back is read-only: answered questions are shown again with their result and are never re-graded.
 function undo(){
   const Q=ui.quiz,U=Q.undo,id=Q.ids[Q.i];if(!U||U.id!==id||!Q.done)return;
-  const a=JSON.parse(U.a),l=JSON.parse(U.l);a?S.answers[id]=a:delete S.answers[id];l?S.log[U.d]=l:delete S.log[U.d];
+  const a=JSON.parse(U.a),l=JSON.parse(U.l),auto=S.answers[id]?.leeched&&!a?.leeched;a?S.answers[id]=a:delete S.answers[id];l?S.log[U.d]=l:delete S.log[U.d];
   if(U.g&&S.hist.at(-1)?.[1]===id)S.hist.pop();
-  const rep=tagsOf(id).includes(REPORT);U.s?S.susp[id]=true:delete S.susp[id];U.tg.length?S.tags[id]=U.tg:delete S.tags[id];if(rep)addTag(id,REPORT);
+  if(auto){if(!U.s)delete S.susp[id];if(!U.tg.includes('leech'))delTag(id,'leech')} // tags and suspensions you added yourself stay
   if(Q.res.pop()?.rq){const k=Q.ids.indexOf(id,Q.i+1);if(k>0)Q.ids.splice(k,1)}Q.re=U.re;Q.done=false;Q.undo=null;Q.t0=Date.now();save();render();
 }
 // Endless study: more questions are queued just before the end is reached. Missed ones come first, then unseen, then due.
@@ -2539,7 +2545,7 @@ function simView(){
   const unans=Q.ids.filter(x=>Q.picks[x]==null),fl=Q.ids.filter(x=>Q.flags[x]);
   const pal=h('div',{class:'row',role:'navigation','aria-label':'Question palette'},Q.ids.map((x,i)=>h('button',{class:'chip'+(Q.picks[x]==null?'':' answered'),'aria-pressed':!Q.review&&i===Q.i,'aria-label':'Question '+(i+1)+(Q.picks[x]==null?', unanswered':', answered')+(Q.flags[x]?', flagged':''),onclick:()=>simGo(i)},(i+1)+(Q.flags[x]?'⚑':''))));
   const head=h('div',{class:'qhead'},h('span',{},Q.title+(Q.review?' · review':' · '+(Q.i+1)+' of '+n)),
-    h('span',{},h('span',{id:'timer',class:'timer'},fmt(Math.max(0,left()))+' left'),' ',!Q.review&&h('button',{onclick:()=>{Q.spent[id]=(Q.spent[id]||0)+Date.now()-Q.t0;Q.review=true;render()}},'Review all'),' ',pauseButton(Q),' ',h('button',{onclick:()=>{ui.quiz=null;render()}},'End without grading')));
+    h('span',{},h('span',{id:'timer',class:'timer'},fmt(Math.max(0,left()))+' left'),' ',!Q.review&&h('button',{onclick:()=>{Q.spent[id]=(Q.spent[id]||0)+Date.now()-Q.t0;Q.review=true;render()}},'Review all'),' ',pauseButton(Q),' ',askTwice('endsim','End without grading','Click again to lose these answers',()=>{ui.quiz=null;render()})));
   if(Q.review)return h('div',{class:'card'},head,
     h('h2',{},'Review'),h('p',{},(n-unans.length)+' of '+n+' answered · '+unans.length+' unanswered · '+fl.length+' flagged'),
     h('p',{class:'muted'},'Unanswered questions count as wrong. Click a number to go back to it.'),pal,
@@ -2559,6 +2565,8 @@ function simView(){
       Q.i+1<n?h('button',{class:'primary',onclick:()=>simGo(Q.i+1)},'Next →'):h('button',{class:'primary',onclick:()=>{Q.spent[id]=(Q.spent[id]||0)+Date.now()-Q.t0;Q.review=true;render()}},'Review all')),
     pal);
 }
+// Anything that throws work away takes a second press.
+const askTwice=(key,label,again,run,attrs={})=>h('button',{...attrs,onclick:()=>{if(ui.sure!==key){ui.sure=key;return render()}ui.sure=null;run()}},ui.sure===key?again:label);
 const delButton=(q,label)=>h('button',{onclick:()=>{if(ui.confirmDel!==q.id){ui.confirmDel=q.id;return render()}ui.confirmDel=null;del(q.id)}},ui.confirmDel===q.id?'Click again to delete it and its history':label);
 function del(id){
   const Q=ui.quiz;keep('safety','before deleting a question');S.custom=S.custom.filter(c=>c.id!==id);for(const m of[S.answers,S.flags,S.notes,S.susp,S.bury,S.tags])delete m[id];Q.orders={};Q.struck={};
@@ -2624,7 +2632,7 @@ const historyCSV=()=>csvOf([['date','time','result','seconds','feeling 1-5','fir
 const daysCSV=()=>csvOf([['study day','answers','flashcards','graded','graded right','new questions','minutes'],
   ...[...new Set([...Object.keys(S.log),...Object.keys(S.time)])].map(Number).filter(Number.isFinite).sort((a,b)=>a-b).map(d=>{const L=S.log[d]||{};return [new Date(d*864e5).toISOString().slice(0,10),doneToday(d),L.fc||0,L.done||0,L.ok||0,L.new||0,Math.round((S.time[d]||0)/60)]})]);
 // The questions and cards you added, in the form the import box reads back.
-const myQuestions=()=>JSON.stringify(S.custom.map(({ref,...c})=>!c.card?c:{id:c.id,...(c.ext?{ext:true,src:c.q.slice(5,c.q.length-c.topic.length-3),key:c.key,back:c.back.split('\n').slice(1).join('\n'),stem:c.stem,exam:c.exam,cause:c.cause}:{front:c.q,back:c.back}),section:c.section,subj:c.subj,cat:c.cat,topic:c.topic,pack:c.pack,fc:c.fc}),null,1);
+const myQuestions=()=>JSON.stringify(S.custom.map(({ref,was,...c})=>!c.card?c:{id:c.id,...(c.ext?{ext:true,src:c.q.slice(5,c.q.length-c.topic.length-3),key:c.key,back:c.back.split('\n').slice(1).join('\n'),stem:c.stem,exam:c.exam,cause:c.cause}:{front:c.q,back:c.back}),section:c.section,subj:c.subj,cat:c.cat,topic:c.topic,pack:c.pack,fc:c.fc}),null,1);
 const exportHistory=()=>saveFile('mcat-qbank-history-'+iso()+'.csv','\ufeff'+historyCSV());
 // Removes added questions together with their progress, after a safety copy.
 function removeOwn(ids,why){const set=new Set(ids);keep('safety',why);S.custom=S.custom.filter(q=>!set.has(q.id));for(const id of ids)for(const m of[S.answers,S.flags,S.notes,S.susp,S.bury,S.tags])delete m[id];save()}
@@ -2969,9 +2977,9 @@ function todayView(){
     ui.msg&&h('p',{class:'msg',role:'status'},ui.msg),
     relearnBanner(),
     pendingQ&&h('div',{class:'msg',role:'status'},h('p',{},'You have an unfinished session: '+pendingQ.Q.title+', question '+(pendingQ.Q.i+1)+' of '+pendingQ.Q.ids.length+'.'),
-      h('div',{class:'row'},h('button',{class:'primary',onclick:resumeQ},'Resume'),h('button',{onclick:dropQ},'Discard'))),
+      h('div',{class:'row'},h('button',{class:'primary',onclick:resumeQ},'Resume'),askTwice('dropq','Discard','Click again to discard it',dropQ))),
     pendingF&&!pendingQ&&h('div',{class:'msg',role:'status'},h('p',{},'Full-length exam in progress: '+pendingF.res.length+' of 4 sections done.'),
-      h('div',{class:'row'},h('button',{class:'primary',onclick:nextFull},'Start '+SEC[FULL[pendingF.res.length]]),h('button',{onclick:dropFull},'Discard exam'))),
+      h('div',{class:'row'},h('button',{class:'primary',onclick:nextFull},'Start '+SEC[FULL[pendingF.res.length]]),askTwice('dropfull','Discard exam','Click again to discard the whole exam',dropFull))),
     h('div',{class:'tiles'},tile(due.length,'Due for review'),tile(finalWeek()?0:Math.max(0,perDay()-(L.new||0)),'New left today'),tile(doneToday(),'Done today'),tile(streak(),'Day streak')),
     finalWeek()&&h('p',{class:'msg'},'Final week: no new questions. Today is due reviews plus redos of what you missed. Print your top misses from the Plan tab.'),
     h('div',{class:'row'},h('label',{class:'muted',for:'pd'},'New questions per day ',h('select',{id:'pd',onchange:e=>{setting('perDay',+e.target.value);render()}},[5,10,15,20,30].map(n=>h('option',{value:n,selected:perDay()===n},n)))),h('span',{class:'muted'},pace())),
@@ -3165,7 +3173,7 @@ function browseView(){
     h('div',{class:'row'},h('button',{disabled:B.page===0,onclick:()=>{B.page--;B.cur=0;B.last=null;render()}},'← Previous'),h('button',{disabled:B.page+1>=pages,onclick:()=>{B.page++;B.cur=0;B.last=null;render()}},'Next →')));
 }
 function bulk(ids,op,arg){
-  if(op==='forget'||op==='unsuspend'||op==='untag'||op==='unflag'||op==='flag')keep('safety','before '+op+' of '+ids.length+' questions');
+  if(op==='forget'||op==='unsuspend'||op==='untag'||op==='unflag'||op==='flag'||op==='due')keep('safety','before '+op+' of '+ids.length+' questions');
   for(const id of ids){
     if(op==='suspend')S.susp[id]=true;else if(op==='unsuspend')unsuspend(id);
     else if(op==='bury')S.bury[id]=day()+1;else if(op==='unbury')delete S.bury[id];
@@ -3370,7 +3378,7 @@ function examsView(){
     h('div',{class:'row'},SCORE_SECS.map(([k,l])=>h('input',{id:'es'+k,type:'number',min:118,max:132,placeholder:l,'aria-label':l+' score',style:'width:9em',value:E.s[k]??'',oninput:e=>E.s[k]=e.target.value})),
       h('button',{class:'primary',onclick:saveScore},'Save score')),
     exams.length?[exams.map(x=>h('div',{class:'stat'},h('span',{},x.date+' '+x.name),h('div',{class:'bar'},h('i',{style:'width:'+Math.max(0,Math.min(100,Math.round(100*(x.total-472)/56)))+'%'})),
-        h('span',{},x.total+' ('+SCORE_SECS.map(([k])=>x.s[k]).join('/')+')'),h('button',{'aria-label':'Delete '+x.name,onclick:()=>{keep('safety','before deleting a practice score');S.exams=S.exams.filter(y=>y.id!==x.id);save();render()}},'✕'))),
+        h('span',{},x.total+' ('+SCORE_SECS.map(([k])=>x.s[k]).join('/')+')'),askTwice('exam'+x.id,'✕','Delete this score?',()=>{keep('safety','before deleting a practice score');S.exams=S.exams.filter(y=>y.id!==x.id);save();render()},{'aria-label':ui.sure==='exam'+x.id?'Click again to delete '+x.name:'Delete '+x.name}))),
       real.length>1&&h('p',{class:'muted'},'Change since your first exam: '+(real.at(-1).total-real[0].total>=0?'+':'')+(real.at(-1).total-real[0].total)+' points. Sections: Chem/Phys, CARS, Bio/Biochem, Psych/Soc.')]:h('p',{class:'muted'},'No scores yet.'),
     h('h2',{},'Log a missed question'),
     h('p',{class:'muted'},'Log each miss from a full length or Section Bank set by number. No question text is stored. Each miss returns on the repeat schedule.'),
@@ -3416,13 +3424,13 @@ function bankView(){
     h('h2',{},'Add questions or restore a backup'),
     h('p',{class:'muted'},'Paste JSON: [{"section":"BB","topic":"…","q":"…","choices":["…","…","…","…"],"answer":0,"why":"…","passage":"(optional)"}] or flashcards as [{"front":"…","back":"…","section":"BB","topic":"…"}]. You can also paste tab-separated lines: front, back, then an optional section and topic. Sections: BB, CP, PS, CARS.'),
     h('textarea',{id:'imp',rows:5,'aria-label':'JSON to import',oninput:e=>ui.imp=e.target.value},ui.imp||''),
-    h('div',{class:'row'},h('button',{onclick:()=>addingQuestions(()=>{const m=importText($('#imp').value,ui.bn,true);if(/^(Added [1-9]|Backup restored)/.test(m))ui.imp='';return m})},'Add'),
+    h('div',{class:'row'},h('button',{onclick:()=>addingQuestions(()=>{const t=$('#imp').value;if(isBackup(t))return askRestore('The pasted text',t);const m=importText(t,ui.bn,true);if(/^Added [1-9]/.test(m))ui.imp='';return m})},'Add'),
       h('button',{onclick:()=>{const t=exportMissed();t?copyOut(t,'Missed questions copied. In Anki use File > Import and paste into a .txt file; fields are separated by tabs.'):(ui.msg='No missed questions yet.',paintMsg())}},'Copy missed as Anki cards'),
       h('button',{onclick:()=>copyOut(JSON.stringify(S),'Backup copied. Paste it into the box above to restore it later.')},'Copy backup'),
       h('button',{onclick:downloadBackup},'Download backup file')),
     backupRows(),
     h('p',{class:'msg',id:'msg',role:'status'},ui.msg),undoAdd(),
-    ui.askRestore&&h('div',{class:'row'},h('button',{class:'primary',onclick:()=>{const{t}=ui.askRestore;ui.askRestore=null;ui.msg=importText(t);render()}},'Replace my progress with '+ui.askRestore.name),h('button',{onclick:()=>{ui.askRestore=null;ui.msg='Nothing was changed.';render()}},'Cancel'),h('span',{class:'muted'},'A copy of your current progress is kept first.')),
+    ui.askRestore&&h('div',{class:'row'},h('button',{class:'primary',onclick:()=>{const{t}=ui.askRestore;ui.askRestore=null;ui.msg=importText(t);if(ui.imp===t)ui.imp='';render()}},'Replace my progress with '+(ui.askRestore.name==='The pasted text'?'the pasted backup':ui.askRestore.name)),h('button',{onclick:()=>{ui.askRestore=null;ui.msg='Nothing was changed.';render()}},'Cancel'),h('span',{class:'muted'},'A copy of your current progress is kept first.')),
     h('button',{onclick:()=>{if(!ui.confirmReset){ui.confirmReset=true;render();return}keep('safety','before reset');S={...blank(),custom:S.custom,exam:S.exam,opt:S.opt,notes:S.notes,noteT:S.noteT,exams:S.exams,cars:S.cars,focus:S.focus,perDay:S.perDay,setT:S.setT,
       // your own tags and suspensions stay; the ones the app made from misses go with the misses
       susp:Object.fromEntries(Object.entries(S.susp).filter(([id])=>!S.tags[id]?.includes('leech'))),tags:Object.fromEntries(Object.entries(S.tags).map(([id,t])=>[id,t.filter(x=>x!=='leech')]).filter(([,t])=>t.length)),epoch:Date.now()};pendingQ=pendingF=null;ui.full=null;ui.confirmReset=false;save(true);render()}},ui.confirmReset?'Click again to erase answers, history, study time and flags (everything you typed stays)':'Reset progress'));
@@ -3507,6 +3515,8 @@ const APP_ID=/^c[0-9a-z]{11,}$/; // ids this app makes; anything else was typed 
 const goodId=v=>typeof v==='string'&&/^[\p{L}\p{N}][\p{L}\p{N}_.:-]{0,139}$/u.test(v)&&!(v in {});
 // A typed id is only unique inside its own bank, so it is filed as bank:id. Without a bank name it is not used as an id.
 const fileId=(id,pack)=>{if(APP_ID.test(id))return id;const p=String(pack||'').toLowerCase().replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-|-$/g,'')+':';return id.startsWith(p)?id:p+id};
+// What a file says about a question, as a short number, so an edit made in the app can be told from a change in the file.
+const fileSays=q=>{let n=5381;for(const c of JSON.stringify([q.q,q.choices,q.answer,q.why||'',q.back||'']))n=(n*33^c.codePointAt(0))>>>0;return n};
 const alike=(a,b)=>{const w=s=>new Set(fold(s).match(/[\p{L}\p{N}]+/gu)||[]),A=w(a),B=w(b);let n=0;for(const x of A)if(B.has(x))n++;return n>=.6*Math.max(A.size,B.size)};
 function importText(t,pack,update){
   t=String(t).replace(/^\uFEFF/,'').trim();
@@ -3520,18 +3530,19 @@ function importText(t,pack,update){
   const have=new Set(bank().map(exactKey)),ids=new Set(bank().map(q=>q.id)),before=[...S.custom],byRef=new Map(),exact=new Map(),stems=new Map(),taken=new Set();
   for(const m of before){for(const k of[m.id,m.ref])if(k)byRef.set(fileId(k,m.pack),m);if(!exact.has(exactKey(m)))exact.set(exactKey(m),m);stems.set(m.q,[...stems.get(m.q)||[],m])}
   const inFile=new Set(items.map(x=>x.q&&exactKey(x.q)));
-  let add=0,dup=0,upd=0,bad=[];
+  let add=0,dup=0,upd=0,kept=0,lost=0,bad=[];
   items.forEach(({r,raw,q,rid},i)=>{
     if(!q){bad.push('item '+(i+1)+': '+badWhy(r));return}
     if(rid&&!isMine({id:rid})){have.has(exactKey(q))?dup++:bad.push('item '+(i+1)+': that id belongs to a built-in question');return}
     const typed=rid&&!APP_ID.test(rid),own=rid&&fileId(rid,q.pack),right=x=>x.choices[x.answer];
     let old=update&&rid&&byRef.get(own);
     // rows get renumbered, and different questions share choices such as Increases / Decreases, so a typed id also needs similar wording
-    if(old&&typed&&(!old.card!==!q.card||inFile.has(exactKey(old))||exact.has(exactKey(q))||!(old.q===q.q||(alike(old.q,q.q)&&(q.card?old.back===q.back:mostChoices(old,q))))))old=null;
+    if(old&&typed&&(!old.card!==!q.card||inFile.has(exactKey(old))||exact.has(exactKey(q))||!(old.q===q.q||(alike(old.q,q.q)&&(q.card?old.back===q.back:mostChoices(old,q)&&right(old)===right(q))))))old=null;
     // the same wording in another bank is the same question only if the right answer is too
     if(update&&!old)old=exact.get(exactKey(q))||(!q.card&&(stems.get(q.q)||[]).find(x=>!x.card&&!taken.has(x.id)&&!inFile.has(exactKey(x))&&(raw.passage===undefined||(x.passage||'')===q.passage)&&mostChoices(x,q)&&(x.pack===q.pack||right(x)===right(q))));
     if(old){
       if(taken.has(old.id)){dup++;return}taken.add(old.id);
+      if(old.was!=null){if(old.was===fileSays(q)){kept++;return}lost++}
       if(rid&&own!==old.id)old.ref=rid;
       // what the file leaves out stays as it was
       for(const k of['subj','cat','lvl','fc','key','cause','stem','exam'])q[k]??=old[k];
@@ -3548,9 +3559,12 @@ function importText(t,pack,update){
     if(have.has(exactKey(q))){dup++;return}
     if(rid&&(!typed||q.pack)&&!ids.has(own))q.id=own;else if(typed&&update)q.ref=rid;
     ids.add(q.id);have.add(exactKey(q));S.custom.push(q);add++});
-  save();return 'Added '+add+'; skipped '+(dup+bad.length)+' invalid or duplicate.'+(upd?' Updated '+upd+' existing question(s); their history is kept.':'')+(dup?' '+dup+' already in your bank.':'')+(bad.length?' '+bad.length+' invalid. First: '+bad[0]+'.':'');
+  save();return 'Added '+add+'; skipped '+(dup+bad.length)+' invalid or duplicate.'+(upd?' Updated '+upd+' existing question(s); their history is kept.':'')+(kept?' Your own edits to '+kept+' question(s) were kept.':'')+(lost?' '+lost+' of the updated ones had edits of yours, which the file replaced. Undo below brings them back.':'')+(dup?' '+dup+' already in your bank.':'')+(bad.length?' '+bad.length+' invalid. First: '+bad[0]+'.':'');
 }
 const CSV_TEMPLATE='section,topic,category,passage,question,A,B,C,D,answer,explanation\nBB,Enzyme kinetics,1A,,Which change raises Km without changing Vmax?,Competitive inhibitor,Noncompetitive inhibitor,Higher temperature,More enzyme,A,A competitive inhibitor raises apparent Km only.\n';
+// A backup replaces all progress, so it always asks first, in the page: the hosted copy's frame refuses confirm().
+const isBackup=t=>/^\uFEFF?\s*\{[\s\S]*"answers"\s*:/.test(t);
+function askRestore(name,t){ui.askRestore={name,t};return name+' is a backup of your progress. Nothing has changed yet.'}
 function importFile(f,name){
   return new Promise(res=>{
     if(f.size>2e8)return res(f.name+': over 200 MB, which is too large to read.');
@@ -3558,8 +3572,7 @@ function importFile(f,name){
     r.onerror=()=>res(f.name+': could not read that file.');
     r.onload=()=>{const t=String(r.result);
       if(t.includes('\uFFFD'))return res(f.name+': some characters could not be read, so nothing was added. In Excel or Numbers, save it again as CSV UTF-8.');
-      // a backup replaces all progress, so choosing one asks first, in the page: the hosted copy's frame refuses confirm()
-      if(/^\uFEFF?\s*\{[\s\S]*"answers"\s*:/.test(t)){ui.askRestore={name:f.name,t};return res(f.name+' is a backup of your progress. Nothing has changed yet.')}
+      if(isBackup(t))return res(askRestore(f.name,t));
       res(f.name+': '+importText(t,(name||f.name.replace(/\.[^.]*$/,'')).trim().slice(0,60),true))};
     r.readAsText(f);
   });
@@ -3692,7 +3705,7 @@ function editForm(q){
   const f=(id,l,v,rows)=>[h('label',{class:'muted',for:id},l),h('textarea',{id,rows},v)];
   if(q.card)return h('div',{class:'after'},f('eq','Front',q.q,3),f('ew','Back',q.back,4),h('p',{id:'emsg',class:'msg',role:'status'}),
     h('div',{class:'row'},h('button',{class:'primary',onclick:()=>{const front=$('#eq').value.trim(),back=$('#ew').value.trim();
-      if(!front||!back){$('#emsg').textContent='Both sides need text.';return}Object.assign(q,{q:front,back});save();ui.edit=null;render()}},'Save changes'),
+      if(!front||!back){$('#emsg').textContent='Both sides need text.';return}q.was??=fileSays(q);Object.assign(q,{q:front,back});save();ui.edit=null;render()}},'Save changes'),
       h('button',{onclick:()=>{ui.edit=null;render()}},'Cancel')));
   return h('div',{class:'after'},
     f('eq','Question',q.q,3),q.choices.map((c,i)=>f('ec'+i,'Choice '+'ABCDEF'[i],c,1)),
@@ -3706,7 +3719,7 @@ function editForm(q){
         const t=id=>$('#'+id).value.trim(),cs=q.choices.map((_,i)=>t('ec'+i));
         if(!t('eq')||cs.some(c=>!c)){$('#emsg').textContent='The question and every choice need text.';return}
         if(+$('#ea').value!==q.answer)delete q.ex; // reasons written for the old key would contradict the new one
-        Object.assign(q,{q:t('eq'),choices:cs,answer:+$('#ea').value,why:t('ew')});save();ui.edit=null;render()}},'Save changes'),
+        q.was??=fileSays(q);Object.assign(q,{q:t('eq'),choices:cs,answer:+$('#ea').value,why:t('ew')});save();ui.edit=null;render()}},'Save changes'),
       h('button',{onclick:()=>{ui.edit=null;render()}},'Cancel')));
 }
 function cardAnswer(r){
