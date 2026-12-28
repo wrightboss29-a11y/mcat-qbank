@@ -2081,8 +2081,8 @@ let holdSave=false;
 function save(now){
   if(!loaded||holdSave)return;
   const g=sigOf();if(g!==sig){sig=g;S.ts=Math.max(Date.now(),(S.ts||0)+1)} // only real changes move the clock, so an idle window can never look newer
-  // same text as JSON.stringify(S), reusing the pass above: that pass is most of the cost of a save
-  const j='{"v":'+S.v+',"ts":'+(S.ts||0)+',"time":'+JSON.stringify(S.time)+','+g.slice(1);writeLocal(j);
+  // the whole state, reusing the pass above: that pass is most of the cost of a save
+  const j=g.slice(0,-1)+','+JSON.stringify({v:S.v,ts:S.ts,time:S.time}).slice(1);writeLocal(j);
   // The mirror is the only copy once the ~5 MB browser store is full, so it cannot wait then: a reload would lose the change.
   clearTimeout(mT);if(now||!lsOk)mirror(j);else mT=setTimeout(mirror,500,j);
   if(window.mcatApp){clearTimeout(pT);pT=setTimeout(pushMain,800)}
