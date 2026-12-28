@@ -23,6 +23,9 @@ chk('menu opens notes',await ev(()=>{ui.tab='today';window.__menu('notes');retur
 chk('the newer note wins a merge',await ev(()=>{const s=(t,notes,noteT)=>({...blank(),ts:t,notes,noteT});const a=merge(s(9,{x:'short'},{x:1}),s(5,{x:'short and longer'},{x:2}));
   const b=merge(s(9,{y:'one'},{}),s(5,{y:'one two'},{}));const c=merge(s(9,{z:'left'},{}),s(5,{z:'right'},{}));const d=merge(s(9,{},{w:3}),s(5,{w:'gone'},{w:1}));
   return a.notes.x==='short and longer'&&b.notes.y==='one two'&&c.notes.z.includes('left')&&c.notes.z.includes('right')&&!('w' in d.notes)}));
+chk('a note keeps its text through skewed clocks and a removed question',await ev(()=>{const s=(t,notes,noteT)=>({...blank(),ts:t,notes,noteT});
+  S.noteT.sk=Date.now()+180000;const was=S.noteT.sk;setNote('sk','corrected');const later=S.noteT.sk>was;delete S.notes.sk;delete S.noteT.sk;
+  return later&&merge(s(9,{},{q:5}),s(5,{q:'kept'},{q:5})).notes.q==='kept'&&!('q' in merge(s(9,{},{q:6}),s(5,{q:'old'},{q:5})).notes)}));
 chk('back then next keeps results lined up',await ev(()=>{S.susp={};ui.quiz=null;startQuiz([SAMPLE[30].id,SAMPLE[31].id,SAMPLE[32].id],'x');const Q=ui.quiz,go1=right=>{const q=byId(Q.ids[Q.i]);Q.picked=right?q.answer:(q.answer+1)%4;Q.conf='s';submit()};
   go1(true);next();go1(false);const missed=Q.ids[1],len=Q.ids.length;suspendHere();go(-1);go(1);return Q.ids[1]===missed&&Q.ids.length===len-1&&Q.res[1].id===missed&&Q.done}));
 await ev(()=>{S.susp={};ui.quiz=null;startQuiz([SAMPLE[33].id],'x');ui.quiz.picked=0;ui.quiz.conf='s';render()});await p.focus('.notefold summary');await p.keyboard.press('Enter');

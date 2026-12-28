@@ -2014,8 +2014,9 @@ function merge(a,b){
   for(const k of['flags','susp','tags','notes','answers','bury','log','time'])m[k]={...o[k],...n[k]};
   // A note takes the side that wrote it last. Notes from before 1.6 have no time, so neither text is thrown away.
   m.noteT={...o.noteT,...n.noteT};
+  // On a tie with one side empty (a removed question coming back), the text is kept.
   for(const id in {...o.notes,...n.notes,...m.noteT}){const a=n.notes[id],b=o.notes[id],ta=n.noteT?.[id]||0,tb=o.noteT?.[id]||0;
-    if(ta||tb){const v=tb>ta?b:a;v==null?delete m.notes[id]:m.notes[id]=v;m.noteT[id]=Math.max(ta,tb)}
+    if(ta||tb){const v=tb>ta?b:ta>tb?a:a??b;v==null?delete m.notes[id]:m.notes[id]=v;m.noteT[id]=Math.max(ta,tb)}
     else if(a!=null&&b!=null&&a!==b)m.notes[id]=a.includes(b)?a:b.includes(a)?b:a+'\n---\n'+b}
   for(const id in o.answers){const x=o.answers[id],y=n.answers[id];if(y&&((x.t||0)>(y.t||0)||(!x.t&&!y.t&&x.right+x.wrong>y.right+y.wrong)))m.answers[id]=x}
   for(const d in o.bury)m.bury[d]=Math.max(o.bury[d],n.bury[d]||0);
@@ -2269,7 +2270,7 @@ async function init(){
   // An intact copy always beats a damaged one, however new the damaged one claims to be; what survives in the damaged one is merged in.
   const found=[local,mirror,file].filter(Boolean),newest=a=>a.reduce((x,c)=>!x||newer(c.s,x)?c.s:x,null);
   let best=newest(found.filter(c=>!c.hurt))||newest(found);
-  for(const c of found)if(c.hurt&&best&&c.s!==best&&(c.s.epoch||0)===(best.epoch||0))best=merge(best,{...c.s,ts:0});
+  for(const c of found)if(c.hurt&&best&&c.s!==best&&(c.s.epoch||0)===(best.epoch||0))best=merge(best,{...c.s,ts:0,noteT:{}}); // a note a damaged copy could not read is not a deletion
   if(best){S=best;sig=sigOf()}
   mirrorTs=await Promise.race([idbGet('latestTs'),timeout(3000)]).catch(()=>null)??null;
   if(best&&(!local||best!==local.s)){writeLocal(JSON.stringify(S));if(file&&!newer(best,file.s))try{for(const[k,v]of[[QKEY,m.q],[FKEY,m.f]])v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch{}}
@@ -3116,7 +3117,7 @@ setInterval(()=>{if(document.visibilityState!=='visible'||Date.now()-lastIn>12e4
   const d=day();S.time[d]=(S.time[d]||0)+5;if(++tTick%6===0){save();dailyBackup()}snapQuiz();const rr=relearnReady();if(rr!==lastRR){lastRR=rr;if(!ui.quiz&&ui.tab==='today'&&!typing())render()}},5000);
 // Notes: written under any question, and all listed with the question and its answer.
 const noteIds=()=>Object.keys(S.notes).filter(id=>String(S.notes[id]).trim()&&byId(id));
-function setNote(id,v){v.trim()?S.notes[id]=v:delete S.notes[id];S.noteT[id]=Date.now();save()}
+function setNote(id,v){v.trim()?S.notes[id]=v:delete S.notes[id];S.noteT[id]=Math.max(Date.now(),(S.noteT[id]||0)+1);save()} // never goes back, whatever the other device's clock says
 const noteBox=(q,id='note')=>[h('label',{class:'muted',for:id},'Your note'),h('textarea',{id,rows:2,oninput:e=>setNote(q.id,e.target.value)},S.notes[q.id]||'')];
 // Before answering it stays folded, since a note can give the answer away.
 const noteFold=(Q,q)=>h('details',{class:'notefold',open:Q.noteOpen===q.id,ontoggle:e=>{Q.noteOpen=e.target.open?q.id:null}},
