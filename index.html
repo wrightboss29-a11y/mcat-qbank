@@ -3040,7 +3040,7 @@ const pickSets=(pool,n,rank)=>{const u={};for(const q of pool)(u[q.passage||q.id
 // Whole passage sets do not always add up to the wanted length: try again and keep the longest.
 const fullSet=(pool,n,rank)=>{let best=[];for(let i=0;i<60&&best.length<n;i++){const t=pickSets(pool,n,rank);if(t.length>best.length)best=t}return best};
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-const VERSION='1.7.0';
+const VERSION='1.7.1';
 // The last errors, kept on this device so a problem report can show what went wrong.
 // Light, dark or follow the computer. Kept per device, like the screen it is for.
 const THEMEKEY='mcatqb_theme';
@@ -3358,7 +3358,7 @@ addEventListener('storage',e=>{if(e.key===SYNC&&mineTs.has(+e.newValue))syncedTs
   if((n.epoch||0)===(S.epoch||0)){const t={...n.time};for(const d in S.time)t[d]=Math.max(t[d]||0,S.time[d]);S.time=n.time=t} // study time alone does not make a save newer
   if(newer(n,S)){if(count(n)<count(S))keep('safety','before taking changes from another window');S=n;sig=sigOf();mineTs.add(n.ts);swapped()}
   else if(n.ts!==S.ts&&!mineTs.has(n.ts)&&(n.epoch||0)===(S.epoch||0)){S=merge(S,n);save();swapped()}}catch{}}); // written at the same moment as ours, or handed over late: keep both
-addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();flush();ui.msg='Saved.';paintMsg()}});
+addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='s'){e.preventDefault();flush();ui.msg='Saved.';$('#msg')?paintMsg():/INPUT|TEXTAREA|SELECT/.test(e.target.tagName)||render()}});
 function resumeQ(){const p=pendingQ;if(!p)return;if(!p.Q.ids.every(byId)){const gone='That session used questions that are no longer in your bank.';dropQ();ui.msg=gone;return render()}pendingQ=null;ui.msg='';ui.quiz=p.Q;if(pendingF&&p.Q.sim&&p.Q.full!==false&&p.Q.sec===FULL[pendingF.res.length]){ui.full=pendingF;pendingF=null}if(p.Q.deadline)p.Q.deadline=Date.now()+p.left;delete p.Q.paused;p.Q.t0=Date.now();render()}
 function dropQ(){pendingQ=null;ui.msg='';try{localStorage.removeItem(QKEY);localStorage.removeItem(QKEY+'2')}catch{}render()}
 function nextFull(){const f=pendingF;pendingF=null;ui.full=f;startSim(FULL[f.res.length],true)}
@@ -3436,7 +3436,8 @@ function settingsView(){
       old.length?[h('p',{class:'muted'},'Copies taken before each update:'),old.slice(0,5).map(b=>h('div',{class:'row'},h('button',{onclick:e=>{if(e.detail>1)return;if(ui.confirmBak!==b.k){ui.confirmBak=b.k;return render()}ui.confirmBak=null;seeOther().then(()=>{ui.msg=importText(b.json);render()})}},
         ui.confirmBak===b.k?'Click again to replace current progress':b.why.replace('before update to ','Before version ')+' · '+b.d+' · '+b.n+' answers')))]:h('p',{class:'muted'},'A copy is taken automatically before each new version runs.')),
     h('details',{class:'card'},h('summary',{},'Picture credits ('+Object.keys(PICS).length+')'),h('p',{class:'muted'},'Pictures in explanations come from Wikimedia Commons and keep their own licences. They were only made smaller.'),h('ul',{},Object.values(PICS).map(p=>h('li',{},p.t+'. ',h('span',{class:'muted'},credit(p)))))),
-    card('What is new in '+VERSION,h('ul',{},['Pictures in explanations: one of the concept and one of the bigger picture around it. Press a picture to enlarge it. They work offline.',
+    card('What is new in '+VERSION,h('ul',{},['1.7.1: a double click can no longer skip a “click again” step, a CARS timing survives closing the app, Stats no longer counts blank exam questions as answered, and small windows show every screen in full.',
+      'Pictures in explanations: one of the concept and one of the bigger picture around it. Press a picture to enlarge it. They work offline.',
       'A new Stats page in four parts: Overview, Accuracy, Reviews and Habits. Choose a range and a subject, compare with the period before, and press any subject, topic or category to practice it.',
       'New in Stats: percent correct over time, accuracy by difficulty, by rating and by speed, a map of the AAMC categories, your pace to the exam, and the questions you miss most.',
       'Today is right again after midnight, repeats no longer use up your review limit, and suspended questions stay out of every set.',
