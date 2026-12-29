@@ -34,7 +34,7 @@ chk('impossible rating dropped',await ev(()=>{const id=SAMPLE[32].id;const v=loa
 await ev(()=>{ui.quiz=null;S.log={};S.opt={};const q=SAMPLE[40];importText(JSON.stringify([{front:'Count card',back:'b'}]));
   startQuiz([q.id],'Cram',false,{cram:true});ui.quiz.picked=q.answer;ui.quiz.conf='s';submit();
   startQuiz([S.custom.at(-1).id],'F');ui.quiz.picked=1;cardAnswer(4);ui.quiz=null;render()});
-chk('cram and flashcards are counted',await ev(()=>doneToday()===2&&S.log[day()].fc===1&&document.querySelector('[data-done]').textContent==='2 done today'));
+chk('cram and flashcards are counted',await ev(()=>doneToday()===2&&S.log[day()].fc===1));
 chk('day ends at 3 am',await ev(()=>{const t=(d,h,m)=>tsDay(new Date(2026,11,d,h,m).getTime());return rollHour()===3&&t(28,2,59)===t(27,23,0)&&t(28,3,0)===t(27,23,0)+1}));
 chk('day table',await ev(()=>{ui.tab='stats';ui.sv='habits';render();const r=document.querySelectorAll('[data-days] tr');return r.length===15&&r[1].children[1].textContent==='2'&&r[1].children[2].textContent==='1'}));
 chk('cram answers show in every stat',await ev(()=>{ui.quiz=null;S.log={};S.answers={};const q=SAMPLE[41];startQuiz([q.id],'Cram',false,{cram:true});ui.quiz.picked=q.answer;ui.quiz.conf='s';submit();ui.quiz=null;ui.tab='stats';ui.sr='30';render();

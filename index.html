@@ -46,7 +46,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .tabs{display:flex;flex-wrap:wrap;justify-content:center;gap:4px;padding:6px;border:1px solid var(--line);border-radius:14px;background:var(--surface);box-shadow:var(--shadow)}
 .tabs button{border:0;background:none;padding:8px 10px;color:var(--muted);white-space:nowrap}
 .tabs button[aria-selected="true"]{background:var(--tint);color:var(--accent);font-weight:600}
-.top .tools{display:flex;gap:12px;flex-wrap:wrap}.today{display:inline-block;margin-top:6px;padding:2px 10px;border-radius:999px;background:var(--surface);border:1px solid var(--line);font-size:13px;font-weight:600}
+.top .tools{display:flex;gap:12px;flex-wrap:wrap}
 @media (min-width:1000px){#app{max-width:980px}}
 .stack{display:flex;flex-direction:column;gap:14px;min-width:0}progress{appearance:none;-webkit-appearance:none;height:10px;border:0;border-radius:5px;overflow:hidden;background:var(--line)}progress::-webkit-progress-bar{background:var(--line)}progress::-webkit-progress-value{background:linear-gradient(90deg,var(--accent),var(--accent2))}
 .feel .chip{min-width:44px}.feel [data-feel="1"]{border-bottom:3px solid #d9534f}.feel [data-feel="2"]{border-bottom:3px solid #e8893c}.feel [data-feel="3"]{border-bottom:3px solid #d9b32e}.feel [data-feel="4"]{border-bottom:3px solid #6fae4a}.feel [data-feel="5"]{border-bottom:3px solid #2f9e6e}
@@ -3040,7 +3040,7 @@ const pickSets=(pool,n,rank)=>{const u={};for(const q of pool)(u[q.passage||q.id
 // Whole passage sets do not always add up to the wanted length: try again and keep the longest.
 const fullSet=(pool,n,rank)=>{let best=[];for(let i=0;i<60&&best.length<n;i++){const t=pickSets(pool,n,rank);if(t.length>best.length)best=t}return best};
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-const VERSION='1.7.1';
+const VERSION='1.7.2';
 // The last errors, kept on this device so a problem report can show what went wrong.
 // Light, dark or follow the computer. Kept per device, like the screen it is for.
 const THEMEKEY='mcatqb_theme';
@@ -3438,7 +3438,7 @@ function settingsView(){
       old.length?[h('p',{class:'muted'},'Copies taken before each update:'),old.slice(0,5).map(b=>h('div',{class:'row'},h('button',{onclick:e=>{if(e.detail>1)return;if(ui.confirmBak!==b.k){ui.confirmBak=b.k;return render()}ui.confirmBak=null;seeOther().then(()=>{ui.msg=importText(b.json);render()})}},
         ui.confirmBak===b.k?'Click again to replace current progress':b.why.replace('before update to ','Before version ')+' · '+b.d+' · '+b.n+' answers')))]:h('p',{class:'muted'},'A copy is taken automatically before each new version runs.')),
     h('details',{class:'card'},h('summary',{},'Picture credits ('+Object.keys(PICS).length+')'),h('p',{class:'muted'},'Pictures in explanations come from Wikimedia Commons and keep their own licences. They were only made smaller.'),h('ul',{},Object.values(PICS).map(p=>h('li',{},p.t+'. ',h('span',{class:'muted'},credit(p)))))),
-    card('What is new in '+VERSION,h('ul',{},['1.7.1: a double click can no longer skip a “click again” step, a CARS timing survives closing the app, Stats no longer counts blank exam questions as answered, and small windows show every screen in full.',
+    card('What is new in '+VERSION,h('ul',{},['1.7.2: the count of cards done today is gone from the top of the screen.','1.7.1: a double click can no longer skip a “click again” step, a CARS timing survives closing the app, Stats no longer counts blank exam questions as answered, and small windows show every screen in full.',
       'Pictures in explanations: one of the concept and one of the bigger picture around it. Press a picture to enlarge it. They work offline.',
       'A new Stats page in four parts: Overview, Accuracy, Reviews and Habits. Choose a range and a subject, compare with the period before, and press any subject, topic or category to practice it.',
       'New in Stats: percent correct over time, accuracy by difficulty, by rating and by speed, a map of the AAMC categories, your pace to the exam, and the questions you miss most.',
@@ -3956,7 +3956,7 @@ const countdown=()=>{const days=daysLeft();return days==null?'Set your exam date
 function redrawAroundDate(){const top=$('.top');top.querySelector('.sub').textContent=countdown();if(ui.quiz)return;while(top.nextSibling)top.nextSibling.remove();top.after(nav(),tabView(),footer())}
 function header(){
   return h('div',{class:'top'},
-    h('div',{},h('h1',{},'MCAT Question Bank'),h('p',{class:'sub'},countdown()),h('p',{class:'today','data-done':1},doneToday()+' done today')),
+    h('div',{},h('h1',{},'MCAT Question Bank'),h('p',{class:'sub'},countdown())),
     h('div',{class:'tools'},
       h('label',{for:'theme'},'Theme',h('select',{id:'theme',onchange:e=>setTheme(e.target.value)},[['','Auto'],['light','Light'],['dark','Dark']].map(([v,l])=>h('option',{value:v,selected:theme()===v},l)))),
       h('label',{for:'exam'},'Exam date',h('input',{id:'exam',type:'date',value:S.exam,onchange:e=>{const v=e.target.value;if(v&&v<'2000')return;setting('exam',v);redrawAroundDate()}}))));
