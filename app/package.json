@@ -12,6 +12,7 @@
  "build": {
   "appId": "local.mcat.qbank",
   "publish": null,
+  "afterPack": "./sign.js",
   "productName": "MCAT QBank",
   "files": [
    "main.js",
