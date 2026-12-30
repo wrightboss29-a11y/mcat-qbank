@@ -17,7 +17,9 @@ All questions are original; none are copied from UWorld, AAMC, Kaplan, Blueprint
 - About 1,600 original questions; roughly 250 sit in passage sets with tables and experiments, in the style of the current exam.
 - Section simulations (59 questions / 95 min, CARS 53 / 90 min) with flag-and-review, plus a **full-length exam** that runs all four sections in order and gives a rough score estimate (not the AAMC scale).
 - An equation and constant sheet in Practice (the real exam does not provide one).
-- **Stats** in four parts (Overview, Accuracy, Reviews, Habits) for any range and subject: accuracy over time and against the period before, by difficulty, rating, speed and AAMC category, true retention, reviews to come, pace to the exam, and study habits. Every chart has its numbers in a table.
+- **Stats** in four parts (Overview, Accuracy, Reviews, Habits) for any range and subject: accuracy over time and against the period before, by difficulty, rating, speed and AAMC category, true retention, reviews to come, pace to the exam, and study habits. Every chart has its numbers in a table. Also progress by subject, where your answering time goes, misses you turned around, time per question over time, and a daily goal.
+- **Save button** at the top. Everything also saves by itself.
+- **Settings** for the whole app: text size, colour, text style, opening screen, week start, how you answer (rating, shuffle, clock, topic, pictures, reasons, time target), and what you study (subjects, repeats, longest gap, quick-set size, daily goal).
 - Study plan, CARS daily log, Anki cloze export, weak-area focus, final-week mode.
 - Import your own banks (CSV, TSV, JSON) and optional local AI (Ollama, LM Studio or Magnitude) that can write extra questions.
 
