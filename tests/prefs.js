@@ -45,7 +45,8 @@ chk('reset keeps settings',await ev(async()=>{S=blank();setting('accent','blue')
 chk('new stats match',await ev(()=>{S=blank();setting('goal',20);const q=subj=>SAMPLE.filter(x=>!x.card&&subjOf(x)===subj),B=q('BIO').slice(0,3),P_=q('PHY').slice(0,1);
   grade(B[0],false,10000,'u',3);grade(B[0],true,20000,'s',4);grade(B[1],false,10000,'u',3);grade(B[2],true,20000,'s',4);grade(P_[0],true,40000,'s',4);for(const x of[B[0],B[0],B[1],B[2],P_[0]])countAnswer(x);
   ui.tab='stats';ui.sv='overview';ui.sr='30';ui.ssj='';render();const txt=s=>document.querySelector(s).textContent.replace(/\s+/g,' ');
-  const goal=txt('[data-goals]').startsWith('5 / 20Today0 of 30Days you reached it0'),prog=txt('[data-progress]').includes('Biology3 of '),time=/^Biology1m60%|^Biology\s*1m\s*60%/.test(txt('[data-times]'));
+  const goal=txt('[data-goals]').startsWith('5 / 20Today0 of 30Days you reached it0'),time=/^Biology1m60%|^Biology\s*1m\s*60%/.test(txt('[data-times]'));
+  ui.sv='cards';render();const prog=txt('[data-progress]').includes('Biology3 of ');
   ui.sv='accuracy';render();const turned=txt('[data-turned]')==='All time: you have missed 2 questions at some point, and got 1 of them right the last time.',speed=txt('[data-speed]')==='0:27Average when right0:10Average when wrong';
   [...document.querySelectorAll('button')].find(b=>b.textContent==='Practice the ones still wrong').click();const still=ui.quiz.ids.join()===B[1].id;ui.quiz=null;
   ui.tab='stats';ui.sv='habits';render();const hab=document.querySelector('.stats').textContent.includes('5Answers per day you study')&&document.querySelector('.stats').textContent.includes('This line appears once you have answers on two different days.');

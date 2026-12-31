@@ -20,7 +20,7 @@ t=await text();chk('rating and speed',await ev(()=>{const g=[...document.querySe
 await p.focus('.area');await p.keyboard.press('ArrowRight');await p.keyboard.press('ArrowRight');chk('arrow keys read a chart',await ev(()=>!document.querySelector('#tip').hidden&&document.querySelector('#tip').textContent==='2 Shaky: 0% · 8 answers'));
 await p.click('button[aria-label="Practice Physics"]');chk('a name starts practice',await ev(()=>{const ok=ui.quiz&&ui.quiz.ids.every(id=>subjOf(byId(id))==='PHY');ui.quiz=null;return ok}));
 await ev(()=>{ui.sv='reviews';const q=SAMPLE.find(x=>subjOf(x)==='PHY'&&S.answers[x.id]);S.answers[q.id].wrong=7;S.answers[q.id].right=1;render()});
-chk('due counts',await ev(()=>{const r=[...document.querySelectorAll('.plot')][0].querySelector('table').rows,shown=[...r].slice(1).reduce((s,x)=>s+ +x.cells[1].textContent,0);return shown===Object.values(S.answers).filter(a=>a.due>day()&&a.due<=day()+30).length&&r.length===31}));
+chk('due counts',await ev(()=>{const r=[...document.querySelectorAll('.plot')][0].querySelector('table').rows,shown=[...r].slice(1).reduce((s,x)=>s+[...x.cells].slice(1).reduce((t,c)=>t+(+c.textContent||0),0),0);return shown===Object.values(S.answers).filter(a=>a.due>=day()&&a.due<=day()+30).length&&r.length===32}));
 await p.click('button[aria-label^="Look at"]');chk('most missed opens in Browse',await ev(()=>ui.tab==='browse'&&document.querySelectorAll('tbody tr').length===1&&!!document.querySelector('.preview')));
 await ev(()=>{ui.tab='stats';ui.sv='habits';render()});t=await text();chk('habits',t.includes('Best day')&&t.includes('33 Answers, all time')&&t.includes('20m Time, all time'));
 // numbers an independent count got different
