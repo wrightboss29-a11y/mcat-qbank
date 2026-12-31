@@ -17,7 +17,9 @@ All questions are original; none are copied from UWorld, AAMC, Kaplan, Blueprint
 - About 1,600 original questions; roughly 250 sit in passage sets with tables and experiments, in the style of the current exam.
 - Section simulations (59 questions / 95 min, CARS 53 / 90 min) with flag-and-review, plus a **full-length exam** that runs all four sections in order and gives a rough score estimate (not the AAMC scale).
 - An equation and constant sheet in Practice (the real exam does not provide one).
-- **Stats** in four parts (Overview, Accuracy, Reviews, Habits) for any range and subject: accuracy over time and against the period before, by difficulty, rating, speed and AAMC category, true retention, reviews to come, pace to the exam, and study habits. Every chart has its numbers in a table.
+- **Stats** in four parts (Overview, Accuracy, Reviews, Habits) for any range and subject: accuracy over time and against the period before, by difficulty, rating, speed and AAMC category, true retention, reviews to come, pace to the exam, and study habits. Every chart has its numbers in a table. Also progress by subject, where your answering time goes, misses you turned around, time per question over time, and a daily goal.
+- **Save button** at the top. Everything also saves by itself.
+- **Settings** for the whole app: text size, colour, text style, opening screen, week start, how you answer (rating, shuffle, clock, topic, pictures, reasons, time target), and what you study (subjects, repeats, longest gap, quick-set size, daily goal).
 - Study plan, CARS daily log, Anki cloze export, weak-area focus, final-week mode.
 - Import your own banks (CSV, TSV, JSON) and optional local AI (Ollama, LM Studio or Magnitude) that can write extra questions.
 
@@ -36,7 +38,7 @@ When merging two devices that both changed, something deleted on one (a flag, a 
 ## Layout
 - `index.html` — the whole app.
 - `data/*.py` — authoring sources for the question sets (`oc.py`, `genchem.py`, `bc.py`, `biology.py`, `phy.py`, `psy.py`, `soc.py`, `cars2.py`, and round 6: `bio2/3.py`, `bc2/3.py`, `genchem2/3.py`, `oc2/3.py`, `phy2/3.py`, `*p.py` (passage sets), `cars3/4/5.py`, round 7 `bio4`, `phy4`, `genchem4`, `oc4`, and `fix7.py` (content corrections), …) and the `inject*.py` scripts (`python3 data/inject6.py <module> …`) that wrote them into `index.html`.
-- `app/` — Electron wrapper for the Mac app (`npm install && npm run dist` inside `app/`). The app needs macOS 13 or newer.
+- `app/` — Electron wrapper for the Mac app (`npm install && npm run dist` inside `app/`). The app needs macOS 13 or newer. The build signs the app for free ("ad-hoc"); off a Mac that needs `rcodesign` (`cargo install apple-codesign`). It is not notarised by Apple, so the first open is blocked until you choose System Settings → Privacy & Security → Open Anyway. If macOS says the app is "damaged" instead, run `xattr -cr "/Applications/MCAT QBank.app"` then `codesign --force --deep --sign - "/Applications/MCAT QBank.app"`.
 - `tests/` — Playwright scripts, run with `sh tests/run.sh` (or `sh tests/run.sh <name>`) (each prints JSON and `errs:[]` when clean). `stress.js` (large state, rapid input, bulk and hostile imports), `layout.js` (no overflow from 320 px up) and `autosave.js` (resume, corruption, storage full), `fixes.js` (audit regressions), `data_safety.js` (round trips, damage, wipes, device sync) exit non-zero on failure. The Mac-app checks run under Electron: `xvfb-run -a node tests/electron.js` and `tests/electron_crash.js`, `tests/electron_safety.js`.
 
 ## Question format

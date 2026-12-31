@@ -1,6 +1,6 @@
 {
  "name": "mcat-qbank",
- "version": "1.7.1",
+ "version": "1.8.0",
  "description": "MCAT question bank with spaced repetition",
  "main": "main.js",
  "author": "MCAT QBank",
@@ -12,6 +12,7 @@
  "build": {
   "appId": "local.mcat.qbank",
   "publish": null,
+  "afterPack": "./sign.js",
   "productName": "MCAT QBank",
   "files": [
    "main.js",
