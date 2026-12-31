@@ -3087,6 +3087,7 @@ const PREFS={
   maxivl:['Study','Longest gap between reviews',[[30,'30 days'],[45,'45 days'],[60,'60 days'],[90,'90 days'],[180,'180 days'],[365,'1 year']],180,'Takes effect the next time you answer each question'],
   quick:['Study','Questions in a quick set',[[5,'5'],[10,'10'],[20,'20'],[30,'30'],[59,'59']],10],
   goal:['Study','Daily goal',[[0,'Off'],[20,'20 answers'],[40,'40 answers'],[60,'60 answers'],[100,'100 answers']],0],
+  autosave:['Saving','Autosave',[[0,'After every answer'],[5,'Every 5 minutes'],[10,'Every 10 minutes'],[30,'Every 30 minutes']],5,'Every answer is kept at once whatever you pick. This is how often the full copies are written.'],
 };
 let MAX_IVL=180,TARGET_S=95; // set from the preferences by applyPrefs()
 
@@ -3351,7 +3352,8 @@ const mineTs=new Set(); // every version this window wrote or took over
 let holdSave=false;
 function save(now){
   if(!loaded||holdSave)return;
-  const g=sigOf();if(g!==sig){sig=g;S.ts=Math.max(Date.now(),(S.ts||0)+1);mineTs.add(S.ts);if(mineTs.size>5000)mineTs.delete(mineTs.values().next().value)} // only real changes move the clock, so an idle window can never look newer
+  const g=sigOf();if(g!==sig){sig=g;S.ts=Math.max(Date.now(),(S.ts||0)+1);mineTs.add(S.ts);if(mineTs.size>5000)mineTs.delete(mineTs.values().next().value) // only real changes move the clock, so an idle window can never look newer
+    const w=weight(S);if(!P('autosave')||w<had)autoSoon();had=w} // taking something away is written in full at once, so a far emptier progress file always means damage
   // the whole state, reusing the pass above: that pass is most of the cost of a save
   const j=g.slice(0,-1)+','+JSON.stringify({v:S.v,ts:S.ts,time:S.time}).slice(1);writeLocal(j);
   // The mirror is the only copy once the ~5 MB browser store is full, so it cannot wait then: a reload would lose the change.
@@ -3416,21 +3418,61 @@ async function push(){
 // Before anything that replaces progress: take in what the other device did, but never wait long for it.
 const seeOther=()=>cloud?Promise.race([(async()=>{while(pushing)await new Promise(r=>setTimeout(r,100));await push()})(),timeout(8000)]).catch(()=>{}):Promise.resolve();
 const clock=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
-const syncText=()=>!backupOk?'Saved, but the backup copies could NOT be written. Check the disk, then press Save.':!macOk?'NOT saved to the disk. Free some space and keep the app open.':(sync==='account'?'Progress is saved to your account.':lsOk?'Progress is saved on this device only.':mirrorOk?"The browser's main storage is full, so progress is saved to its backup store. Download a backup file from the Bank tab to be safe.":'Progress is not being saved. Download a backup from the Bank tab before you leave.')+((lsOk||mirrorOk)&&lastSave?' Last saved '+clock(lastSave)+'.':'');
+const syncText=()=>!backupOk||!fullOk?'Saved, but the backup copies could NOT be written. Check the disk, then press Save.':!macOk?'NOT saved to the disk. Free some space and keep the app open.':(sync==='account'?'Progress is saved to your account.':lsOk?'Progress is saved on this device only.':mirrorOk?"The browser's main storage is full, so progress is saved to its backup store. Download a backup file from the Bank tab to be safe.":'Progress is not being saved. Download a backup from the Bank tab before you leave.')+((lsOk||mirrorOk)&&lastSave?' Last saved '+clock(lastSave)+'.':'')+(autoSaid?' '+autoLine():'');
+/* ---------- the full backup and autosave. Every answer is already kept at once; on a timer both full copies are written: the progress file and, beside it, one file holding everything. ---------- */
+const questionOut=q=>JSON.stringify({id:q.id,subject:SUBJ[subjOf(q)],section:q.section,topic:q.topic,passage:q.passage,question:q.q,choices:q.choices,answer:q.answer,explanation:q.why,choiceReasons:q.ex,back:q.back});
+let builtIn; // the built-in questions never change, so they are written out once
+const builtInOut=()=>builtIn??=SAMPLE.map(questionOut).join(',\n');
+// The file is these two parts with the built-in questions between them, so the Mac app is handed that big part only once.
+function fullParts(){
+  const t=day(),stages=Object.fromEntries(PHASES.map(x=>[x,0])),due={};let dueNow=0;
+  for(const q of bank())stages[phase(ans(q.id))]++;
+  for(const[id,a]of Object.entries(S.answers)){if(a.fin||S.susp[id])continue;if(a.due<=t)dueNow++;else if(a.due<=t+365){const d=new Date(a.due*864e5).toISOString().slice(0,10);due[d]=(due[d]||0)+1}}
+  const head={app:'MCAT QBank',format:1,version:VERSION,savedAt:new Date().toISOString(),
+    note:'Everything needed to move: open MCAT QBank, choose File, Import backup (or add this file in the Bank tab). Pictures are not in this file; the app has them.',
+    summary:{answered:Object.keys(S.answers).length,history:S.hist.length,notes:Object.keys(S.notes).length,ownQuestions:S.custom.length,stages,dueNow,dueByDay:Object.fromEntries(Object.keys(due).sort().map(d=>[d,due[d]]))}};
+  const rows=S.hist.map(e=>{const q=byId(e[1]);return JSON.stringify({when:new Date(e[0]*1000).toISOString(),id:e[1],right:!!e[2],chosen:q?.choices?.[e[9]]??null,rating:e[7]||null,seconds:e[3]/10})});
+  return [JSON.stringify(head).slice(0,-1)+',"data":'+JSON.stringify(S)+',"session":'+JSON.stringify({q:qStr,f:fStr})+',"questions":[\n',
+    S.custom.map(q=>',\n'+questionOut(q)).join('')+'\n],"history":[\n'+rows.join(',\n')+'\n]}'];
+}
+// What a removal makes smaller; the same count the Mac app uses to tell a fuller copy from an emptier one.
+const weight=s=>Object.keys(s.answers).length+Object.keys(s.notes).length+s.custom.length+s.exams.length;
+let had=0,autoAt=0,autoWas='',autoSaid=0,autoT=0,autoR=0,autoP=Promise.resolve(true),fullOk=true,bankSent=false;
+const changed=()=>S.ts+'|'+JSON.stringify(S.time)+'|'+qStr+'|'+fStr;
+const autoLine=()=>autoSaid?'Autosaved '+clock(autoSaid)+(window.mcatApp?.full?', both files.':'.'):'No autosave yet.';
+const saveTitle=()=>'Your work saves by itself. This saves it again right now. '+autoLine();
+const autoSoon=()=>{autoT||=setTimeout(()=>{autoT=0;autosave()},1000)};
+// Writes the full backup if anything changed since the last one. A failure is shown and tried again.
+function writeFull(disk){
+  autoAt=Date.now();
+  const what=changed();if(what===autoWas||(!count(S)&&!S.epoch))return autoP; // nothing new, or nothing at all
+  let p=lsOk||mirrorOk;
+  if(window.mcatApp?.full)try{if(!bankSent){mcatApp.bankPart(builtInOut());bankSent=true}p=mcatApp.full(...fullParts())}catch{p=false}
+  return autoP=Promise.all([disk,p]).catch(()=>[false,false]).then(([d,f])=>{fullOk=f!==false;if(!fullOk)bankSent=false; // send the questions again next time
+    if(fullOk&&d!==false){autoWas=what;autoSaid=Date.now()}else autoR||=setTimeout(()=>{autoR=0;autosave()},3e4);
+    paintSync();return fullOk});
+}
+// The timer's way in: by the clock, not by counting ticks, so a sleeping Mac catches up as soon as it wakes.
+function autoTick(){const every=P('autosave')*6e4,since=Date.now()-autoAt;if(loaded&&every&&!(since>=0&&since<every))autosave()}
+function autosave(){
+  if(!loaded||holdSave||(!count(S)&&!S.epoch))return;
+  autoAt=Date.now();save();snapQuiz();if(changed()!==autoWas)flush();
+}
+window.__full=()=>{if(flush()==null)return null;const[a,b]=fullParts();return a+builtInOut()+b}; // the File menu's Export everything
 /* ---------- autosave: flush when the window hides or closes, and a snapshot of an unfinished session so it can be resumed ---------- */
 function snapQuiz(){
   if(!loaded)return;
   if(!ui.quiz&&!ui.full&&!pendingQ&&!pendingF&&!qStr&&!fStr)return; // nothing of ours to save, so another tab's session is left alone
-  let changed=false;
+  let moved=false;
   try{const Q=ui.quiz;
     if(Q&&Q.i<Q.ids.length){pendingQ=null;qStr=JSON.stringify({v:1,left:Q.deadline?Math.max(0,Q.deadline-(Q.paused||Date.now())):0,Q})}else if(!pendingQ)qStr=null;
     if(ui.full)fStr=JSON.stringify(ui.full);else if(!pendingF)fStr=null;
     const at=Date.now(),now=qStr+'|'+fStr;if(now===lastSnap)return; // nothing new here, so a session another window has moved on with is not overwritten
-    lastSnap=now;changed=true;idbSet('session',{q:qStr,f:fStr,at});
+    lastSnap=now;moved=true;idbSet('session',{q:qStr,f:fStr,at});
     // written twice: a tab still running an older version removes the first pair
     for(const[k,v]of[[QKEY,qStr],[FKEY,fStr],[QKEY+'2',qStr],[FKEY+'2',fStr]])v?localStorage.setItem(k,v):localStorage.removeItem(k);
     localStorage.setItem('mcatqb_sat',at)}catch{} // only reached if the snapshot fit
-  if(window.mcatApp&&changed)pT||=setTimeout(pushMain,800);
+  if(window.mcatApp&&moved)pT||=setTimeout(pushMain,800);
 }
 // A CARS timing in progress. Its clock stands still while the app is closed.
 const CARSKEY='mcatqb_cars';
@@ -3442,8 +3484,8 @@ let macOk=true;
 function pushMain(){pT=0;if(!loaded)return;
   const done=ok=>{if(ok!==macOk){macOk=ok;paintSync()}if(!ok)pT||=setTimeout(pushMain,5000);return ok}; // keep trying, and say so meanwhile
   try{return mcatApp.persist({s:JSON.stringify(S),q:qStr,f:fStr}).then(ok=>done(ok!==false),()=>done(false))}catch{return Promise.resolve(done(false))}}
-function flush(){if(!loaded)return null;save(true);snapQuiz();snapCars();dailyBackup(true);if(window.mcatApp)pushMain();return JSON.stringify(S)}
-window.__flush=flush;
+function flush(){if(!loaded)return null;save(true);snapQuiz();snapCars();dailyBackup(true);writeFull(window.mcatApp?pushMain():true);return JSON.stringify(S)}
+window.__flush=async()=>{const j=flush();await autoP;return j}; // closing, updating and importing wait for the files
 // The Save button. Everything is already saved as you go; this writes it all now and says whether it really got there.
 let sayT;
 function saySave(t){ui.saveSay=t;const b=$('#save');if(b)b.textContent=t||'Save'}
@@ -3451,8 +3493,8 @@ async function saveNow(e){
   if(e?.detail)e.currentTarget.blur(); // a mouse click must not leave Enter pointing at Save during a question
   if(!loaded||holdSave)return;
   clearTimeout(sayT);saySave('Saving…');
-  save(true);snapQuiz();snapCars();const copy=dailyBackup(true);
-  const disk=window.mcatApp?await pushMain():true,ok=disk&&(lsOk||mirrorOk),copied=(await copy)!==false;
+  save(true);snapQuiz();snapCars();const copy=dailyBackup(true),main=window.mcatApp?pushMain():true;autoWas='';const full=writeFull(main);
+  const disk=await main,ok=disk&&(lsOk||mirrorOk),copied=(await copy)!==false&&(await full)!==false;
   saySave(!ok?'Not saved':copied?'Saved ✓':'No backup copy');paintSync();sayT=setTimeout(()=>saySave(''),ok&&copied?3000:10000);
 }
 addEventListener('pagehide',flush);
@@ -3482,14 +3524,29 @@ async function saveFile(name,text){
   catch{ui.msg='The download was not allowed. Use Copy backup instead.';return paintMsg()}
   const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([text],{type:name.endsWith('.csv')?'text/csv':'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),1000);
 }
-const downloadBackup=()=>saveFile('mcat-qbank-backup-'+iso()+'.json',JSON.stringify(S));
+const downloadBackup=()=>{const t=window.__full();if(t)saveFile('mcat-qbank-full-backup-'+iso()+'.json',t)};
+// The unfinished session held in qStr and fStr, offered for resuming.
+function takeSession(){
+  try{const q=JSON.parse(qStr||'null');
+    // A deleted question would shift every later position, so a session with a missing question is dropped.
+    if(q&&q.v===1&&q.Q&&Array.isArray(q.Q.ids)&&q.Q.ids.length&&Number.isInteger(q.Q.i)&&q.Q.i>=0&&q.Q.i<q.Q.ids.length&&Array.isArray(q.Q.res)&&mend(q.Q))pendingQ=q}catch{}
+  try{const f=JSON.parse(fStr||'null');
+    if(f&&Array.isArray(f.res)&&f.res.length<FULL.length&&f.res.every(r=>r&&FULL.includes(r.sec)&&Number.isFinite(r.ok)&&Number.isFinite(r.n)))pendingF=f}catch{}
+}
+// A full backup: everything comes back, and the unfinished session too unless one is already here.
+function restoreFull(v){
+  if(!(v.format<=1))return 'This backup was made by a newer version of the app, so nothing was changed. Update the app, then import it.';
+  const busy=ui.quiz||ui.full||pendingQ||pendingF,m=restore(v.data);
+  if(!busy&&/^Backup restored/.test(m)){const{q,f}=v.session||{};if(typeof q==='string')qStr=q;if(typeof f==='string')fStr=f;takeSession();snapQuiz();autosave()}
+  return m;
+}
 // Replaces all progress with a backup: the current progress is copied first, and an empty backup never replaces real work.
 function restore(v,why){
   if(ui.quiz?.sim&&!ui.quiz.res?.length)return 'An exam is running, so nothing was changed. Finish or end it, then restore.';
   const n=load(v);
   if(!count(n)&&count(S))return 'That backup is empty, so nothing was changed.';
-  keep('safety',why||'before restoring a backup');
-  const was=S.epoch||0;S=n;S.epoch=Math.max(Date.now(),was+1);ui.quiz=null;save(true);return 'Backup restored: '+inventory(S)+'.';
+  autosave();keep('safety',why||'before restoring a backup'); // both files hold what is here before it is replaced
+  const was=S.epoch||0;S=n;S.epoch=Math.max(Date.now(),was+1);ui.quiz=null;save(true);autosave();return 'Backup restored: '+inventory(S)+'.';
 }
 function backupRows(){
   const pick=k=>baks.filter(b=>b.kind===k).slice(0,k==='daily'?3:4),list=[...pick('daily'),...pick('safety'),...pick('rescue')],older=baks.filter(b=>!list.includes(b));
@@ -3551,7 +3608,10 @@ function settingsView(){
         h('button',{onclick:showKeys},'Keyboard shortcuts'),
         h('button',{onclick:()=>saveFile('mcat-qbank-everything-'+iso()+'.json',JSON.stringify({report:problemReport(),data:S}))},'Download data and report')),
       h('p',{class:'muted'},'“Data and report” includes your notes and own questions. Attach it only if you want Claude to see them. You can restore it from the Bank tab.')),
-    card('Your data',h('p',{},'Export everything: one file with your progress, history, notes, added questions, exam scores and study options. Importing it brings all of that back. A session you are in the middle of stays on this computer, so finish it before you move to another one.'),
+    card('Saving',rows('Saving'),h('p',{id:'autoline',class:'muted'},autoLine()),
+      savedFiles(),
+      h('div',{class:'row'},h('button',{class:'primary',onclick:saveNow},'Save now'),h('button',{onclick:downloadBackup},'Download full backup'))),
+    card('Your data',h('p',{},'Export everything: one file with your progress, history, notes, every question, exam scores, study options and a session you are in the middle of. Importing it on any computer brings all of that back.'),
       h('div',{class:'row'},h('button',{class:'primary',onclick:downloadBackup},'Export everything'),h('button',{onclick:()=>{ui.tab='bank';ui.msg='';render()}},'Restore or import in Bank')),
       h('p',{class:'muted'},'Spreadsheets open in Numbers or Excel. The answer history holds your newest '+HIST_MAX+' answers; daily totals are kept for good.'),
       h('div',{class:'row'},h('button',{onclick:exportHistory},'History spreadsheet'),h('button',{onclick:()=>saveFile('mcat-qbank-days-'+iso()+'.csv','\ufeff'+daysCSV())},'Day-by-day spreadsheet'),
@@ -3574,7 +3634,8 @@ function settingsView(){
       'Since 1.4: notes on every question, 1,615 questions, permanent question IDs, flag colours, Browse search, exports and Mac menus.'].map(t=>h('li',{},t))))]));
 }
 function paintSync(){const e=$('#sync');if(e)e.textContent=syncText();
-  let w=$('#nosave');if(macOk&&backupOk){w?.remove();return}
+  const l=$('#autoline');if(l)l.textContent=autoLine();const s=$('#save');if(s)s.title=saveTitle();
+  let w=$('#nosave');if(macOk&&backupOk&&fullOk){w?.remove();return}
   if(!w){w=h('div',{id:'nosave',role:'alert'});document.body.prepend(w)}
   const say=macOk?'Your work is saved, but the backup copies could NOT be written. Check that the disk has space, then press Save.':'Your work is NOT being saved to this Mac’s disk. The disk may be full. Free some space and leave the app open; it keeps trying and this message goes away when it works.';
   if(w.textContent!==say)w.textContent=say}
@@ -3603,22 +3664,26 @@ async function init(){
   try{local=readState(localStorage.getItem('mcatqb'),'saved progress')}catch{}
   try{mirror=readState(await Promise.race([idbGet('latest'),timeout(3000)]),'mirror copy')}catch{}
   try{mirror2=readState(await Promise.race([idbGet('latest2'),timeout(3000)]),'second mirror copy')}catch{}
-  if(window.mcatApp)try{m=await Promise.race([mcatApp.load(),timeout(12000)]);if(m)file=readState(m.s,'app progress file')}catch{}
+  let full=null;
+  if(window.mcatApp)try{m=await Promise.race([mcatApp.load(),timeout(12000)]);if(m){file=readState(m.s,'app progress file');if(m.b)full=readState(m.b,'full backup file')}}catch{}
   // An intact copy always beats a damaged one, however new the damaged one claims to be; what survives in the damaged one is merged in.
-  const found=[local,mirror,mirror2,file].filter(Boolean),newest=a=>a.reduce((x,c)=>!x||newer(c.s,x)?c.s:x,null);
+  const found=[local,mirror,mirror2,file,full].filter(Boolean),newest=a=>a.reduce((x,c)=>!x||newer(c.s,x)?c.s:x,null);
   let best=newest(found.filter(c=>!c.hurt))||newest(found);
   for(const c of found)if(c.hurt&&best&&c.s!==best&&(c.s.epoch||0)===(best.epoch||0))best=merge(best,{...c.s,ts:0,noteT:{}}); // a note a damaged copy could not read is not a deletion
+  // the Mac found the progress file far emptier than the full backup: what only a fuller copy has is joined in, not dropped
+  if(m?.join&&best)for(const c of found)if(c.s!==best&&(c.s.epoch||0)===(best.epoch||0))best=merge(best,c.s);
   if(best){S=best;sig=sigOf()}
   for(const c of found)mineTs.add(c.s.ts);
   if(!best||best.ts<syncedTs)syncedTs=0; // this device lost what it had synced, so the account copy must be read again
   mirrorTs=await Promise.race([idbGet('latestTs'),timeout(3000)]).catch(()=>null)??null;
   if(best&&(!local||best!==local.s)){writeLocal(JSON.stringify(S));if(file&&!newer(best,file.s))try{for(const[k,v]of[[QKEY,m.q],[FKEY,m.f]])v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch{}}
   if(ui.damaged)ui.msg=best&&count(best)?'Some saved data was damaged. Your progress was recovered from a second copy, and the damaged data was kept (Bank tab).':'Your saved progress could not be read. A copy of the damaged data was kept. Restore an automatic backup in the Bank tab.';
+  else if(m?.note&&best)ui.msg=m.note;
   else if(m?.damaged&&!best)ui.msg='The saved progress on this Mac could not be read. The damaged files were kept in the backup folder (File, Show backup folder). If you have an exported backup or an extra backup folder, restore it from the Bank tab before you go on.';
   if(!sig)sig=sigOf();
   if(/^1\.[0-6]\./.test(localStorage.getItem('mcatqb_version')))for(const k of[QKEY,FKEY])localStorage.removeItem(k+'2'); // versions before 1.7 do not know the spare copy, so it can be an old, finished session
   if(localStorage.getItem('mcatqb_version')!==VERSION){
-    if(count(S)){keep('safety','before update to '+VERSION);if(!ui.damaged)ui.msg='Updated to version '+VERSION+'. Everything came across: '+inventory(S)+'. A copy from before the update is in Settings.'}
+    if(count(S)){keep('safety','before update to '+VERSION);if(!ui.damaged&&!m?.note)ui.msg='Updated to version '+VERSION+'. Everything came across: '+inventory(S)+'. A copy from before the update is in Settings.'}
     try{localStorage.setItem('mcatqb_version',VERSION)}catch{}
   }
   dailyBackup();
@@ -3626,13 +3691,10 @@ async function init(){
   const sn=await Promise.race([idbGet('session'),timeout(3000)]).catch(()=>null);
   if(sn&&sn.at>(Number(localStorage.getItem('mcatqb_sat'))||0)){qStr=sn.q;fStr=sn.f} // newer than the copy that fit
   lastSnap=qStr+'|'+fStr;
-  try{const q=JSON.parse(qStr||'null');
-    // A deleted question would shift every later position, so a session with a missing question is dropped.
-    if(q&&q.v===1&&q.Q&&Array.isArray(q.Q.ids)&&q.Q.ids.length&&Number.isInteger(q.Q.i)&&q.Q.i>=0&&q.Q.i<q.Q.ids.length&&Array.isArray(q.Q.res)&&mend(q.Q))pendingQ=q}catch{}
-  try{const f=JSON.parse(fStr||'null');
-    if(f&&Array.isArray(f.res)&&f.res.length<FULL.length&&f.res.every(r=>r&&FULL.includes(r.sec)&&Number.isFinite(r.ok)&&Number.isFinite(r.n)))pendingF=f}catch{}
+  takeSession();
   if(window.mcatApp)mcatApp.onImport(t=>{const m=importText(t);ui.msg=m;if(ui.quiz)alert(m);else ui.tab='bank';render()}); // restore() ends the session itself, only when it works
-  loadCars();loaded=true;
+  loadCars();loaded=true;had=weight(S);
+  autoSoon(); // both files are there soon after the app opens
   if(!ui.msg&&!pendingQ&&!pendingF)ui.tab=P('start');
   render();
   try{window.mcatApp&&mcatApp.ready&&mcatApp.ready()}catch{} // tells the app this version started
@@ -4062,6 +4124,11 @@ window.__menu=cmd=>{
   if(ui.quiz)return;
   ui.tab=cmd==='find'?'browse':cmd;ui.msg='';render();if(cmd==='find')$('#bk')?.focus();
 };
+// Where the two files are (Mac app). The paths come from the app, and it only ever shows these two.
+function savedFiles(){
+  const f=window.mcatApp?.full&&ui.folder;if(!f?.main)return h('p',{class:'muted'},window.mcatApp?.full?'':'This copy keeps your work in the browser. Download a full backup now and then.');
+  return [['main','Your progress',f.main],['full','Backup with everything',f.full]].map(([k,l,path])=>h('div',{},h('p',{class:'muted'},l+': '+path),h('button',{'aria-label':'Show '+l.toLowerCase()+' in Finder',onclick:()=>mcatApp.reveal(k)},'Show in Finder')));
+}
 // Extra backup copies in a folder of your choice (Mac app).
 function folderRows(){
   if(!window.mcatApp?.folder)return null;
@@ -4169,7 +4236,7 @@ function header(){
   return h('div',{class:'top'},
     h('div',{},h('h1',{},'MCAT Question Bank'),h('p',{class:'sub'},countdown())),
     h('div',{class:'tools'},
-      h('button',{id:'save',title:'Your work saves by itself. This saves it again right now.',onclick:saveNow},ui.saveSay||'Save'),
+      h('button',{id:'save',title:saveTitle(),onclick:saveNow},ui.saveSay||'Save'),
       h('label',{for:'theme'},'Theme',h('select',{id:'theme',onchange:e=>setTheme(e.target.value)},[['','Auto'],['light','Light'],['dark','Dark']].map(([v,l])=>h('option',{value:v,selected:theme()===v},l)))),
       h('label',{for:'exam'},'Exam date',h('input',{id:'exam',type:'date',value:S.exam,onchange:e=>{const v=e.target.value;if(v&&v<'2000')return;setting('exam',v);redrawAroundDate()}}))));
 }
@@ -4638,9 +4705,9 @@ const sheetBlock2=()=>h('details',{},h('summary',{},'Equation and constant sheet
 let lastIn=Date.now(),tTick=0,lastRR=0;
 ['pointerdown','keydown','scroll','touchstart'].forEach(e=>addEventListener(e,()=>{if(Date.now()-lastIn>6e4)push();lastIn=Date.now()},{passive:true})); // back after a break: look at the account first
 let drawnDay,lastPlace;
-setInterval(()=>{nap();if(loaded&&drawnDay!==day()&&!ui.quiz&&!ui.edit&&!typing())render(); // left open overnight: show the new study day
+setInterval(()=>{nap();autoTick();if(loaded&&drawnDay!==day()&&!ui.quiz&&!ui.edit&&!typing())render(); // left open overnight: show the new study day
   if(!loaded||document.visibilityState!=='visible'||Date.now()-lastIn>12e4)return;
-  const d=day();S.time[d]=(S.time[d]||0)+5;if(++tTick%6===0){save();dailyBackup()}snapQuiz();snapCars();const rr=relearnReady();if(rr!==lastRR){lastRR=rr;if(!ui.quiz&&ui.tab==='today'&&!typing())render()}},5000);
+  const d=day();S.time[d]=(S.time[d]||0)+5;if(++tTick%6===0)save();/* copies are the autosave’s job */snapQuiz();snapCars();const rr=relearnReady();if(rr!==lastRR){lastRR=rr;if(!ui.quiz&&ui.tab==='today'&&!typing())render()}},5000);
 /* ---------- pictures: the concept, then a slightly wider view. Only ever shown with the answer. ---------- */
 let topicPics;
 // Your own questions borrow the picture most used for the same subject and topic.
@@ -4840,10 +4907,10 @@ function bankView(){
     backupRows(),
     h('p',{class:'msg',id:'msg',role:'status'},ui.msg),undoAdd(),
     ui.askRestore&&h('div',{class:'row'},h('button',{class:'primary',onclick:async()=>{const{t}=ui.askRestore;ui.askRestore=null;await seeOther();ui.msg=importText(t);if(ui.imp===t)ui.imp='';render()}},'Replace my progress with '+(ui.askRestore.name==='The pasted text'?'the pasted backup':ui.askRestore.name)),h('button',{onclick:()=>{ui.askRestore=null;ui.msg='Nothing was changed.';render()}},'Cancel'),h('span',{class:'muted'},'A copy of your current progress is kept first.')),
-    h('button',{onclick:async e=>{if(e.detail>1)return;if(!ui.confirmReset){ui.confirmReset=true;render();return}await seeOther();keep('safety','before reset');S={...blank(),custom:S.custom,exam:S.exam,opt:S.opt,prefs:S.prefs,notes:S.notes,noteT:S.noteT,exams:S.exams,cars:S.cars,focus:S.focus,perDay:S.perDay,setT:S.setT,
+    h('button',{onclick:async e=>{if(e.detail>1)return;if(!ui.confirmReset){ui.confirmReset=true;render();return}await seeOther();autosave();keep('safety','before reset');S={...blank(),custom:S.custom,exam:S.exam,opt:S.opt,prefs:S.prefs,notes:S.notes,noteT:S.noteT,exams:S.exams,cars:S.cars,focus:S.focus,perDay:S.perDay,setT:S.setT,
       // your own tags and suspensions stay; the ones the app made from misses go with the misses
       susp:Object.fromEntries(Object.entries(S.susp).filter(([id])=>!S.tags[id]?.includes('leech'))),tags:Object.fromEntries(Object.entries(S.tags).map(([id,t])=>[id,t.filter(x=>x!=='leech')]).filter(([,t])=>t.length)),epoch:Math.max(Date.now(),(S.epoch||0)+1)};pendingQ=null; // a full-length exam you were part way through is left to finish
-      ui.confirmReset=false;save(true);render()}},ui.confirmReset?'Click again to erase answers, history, study time and flags (everything you typed stays)':'Reset progress')]));
+      ui.confirmReset=false;save(true);autosave();render()}},ui.confirmReset?'Click again to erase answers, history, study time and flags (everything you typed stays)':'Reset progress')]));
 }
 const exportMissed=()=>bank().filter(q=>ans(q.id)?.last==='w').map(q=>[q.q,q.card?q.back:q.choices[q.answer]+' — '+q.why].map(t=>esc(t).replace(/\s*\n\s*/g,'<br>').replace(/\t/g,' ')).join('\t')).join('\n');
 async function copyOut(t,ok){try{await navigator.clipboard.writeText(t);ui.msg=ok}catch{const b=$('#imp');if(b){b.value=t;ui.msg='Copy the text from the box.'}else ui.msg='Copying failed. Use the Bank tab to copy a backup.'}paintMsg()}
@@ -4936,6 +5003,7 @@ function importText(t,pack,update){
   t=String(t).replace(/^\uFEFF/,'').trim();
   let v;try{v=JSON.parse(t)}catch{v=tableQs(t);if(!v.length)v=tsvCards(t);if(!v.length)return 'That is neither valid JSON nor a table with a header row (question, A, B, C, D, answer) nor tab-separated flashcards. Check the brackets and quotes.'}
   if(v&&v.report&&v.data)v=v.data;
+  if(v&&v.app==='MCAT QBank'&&v.data)return restoreFull(v);
   if(v&&!Array.isArray(v)&&v.answers&&typeof v.answers==='object')return restore(v);
   const arr=Array.isArray(v)?v:v&&v.questions;
   if(!Array.isArray(arr))return 'Expected a JSON array of questions or a backup.';
@@ -4974,7 +5042,7 @@ function importText(t,pack,update){
     if(have.has(exactKey(q))){dup++;return}
     if(typed){q.ref=rid;if(q.pack)q.id=own===rid?own:own+'.'+fileSays(q).toString(36);if(ids.has(q.id))q.id=newId()}else if(rid&&!ids.has(rid))q.id=rid;
     ids.add(q.id);have.add(exactKey(q));S.custom.push(q);add++});
-  save();return 'Added '+add+'; skipped '+(dup+bad.length)+' invalid or duplicate.'+(upd?' Updated '+upd+' existing question(s); their history is kept.':'')+(kept?' Your own edits to '+kept+' question(s) were kept.':'')+(lost?' '+lost+' of the updated ones had edits of yours, which the file replaced. Undo below brings them back.':'')+(dup?' '+dup+' already in your bank.':'')+(bad.length?' '+bad.length+' invalid. First: '+bad[0]+'.':'');
+  save();autosave();return 'Added '+add+'; skipped '+(dup+bad.length)+' invalid or duplicate.'+(upd?' Updated '+upd+' existing question(s); their history is kept.':'')+(kept?' Your own edits to '+kept+' question(s) were kept.':'')+(lost?' '+lost+' of the updated ones had edits of yours, which the file replaced. Undo below brings them back.':'')+(dup?' '+dup+' already in your bank.':'')+(bad.length?' '+bad.length+' invalid. First: '+bad[0]+'.':'');
 }
 const CSV_TEMPLATE='section,topic,category,passage,question,A,B,C,D,answer,explanation\nBB,Enzyme kinetics,1A,,Which change raises Km without changing Vmax?,Competitive inhibitor,Noncompetitive inhibitor,Higher temperature,More enzyme,A,A competitive inhibitor raises apparent Km only.\n';
 // A backup replaces all progress, so it always asks first, in the page: the hosted copy's frame refuses confirm().

@@ -51,15 +51,51 @@ ipcMain.handle('persist',(e,o)=>{if(!o||!fromPage(e,o.s))return false;
   try{savedOk=false;const f=progFile(),old=parse(read(f)),was=old&&parse(old.s),now=parse(o.s);if(!now)return false;
     if(old&&was){put(f+'.prev',JSON.stringify(old));if(size(was)&&!size(now))writeSafety(old.s)}
     put(f,JSON.stringify({s:o.s,q:typeof o.q==='string'?o.q:null,f:typeof o.f==='string'?o.f:null}));return savedOk=true}catch{return false}});
-// The progress file, else the one before it, else the newest backup.
+// The full backup beside it: one readable file with the saved data, the unfinished session, every question and the history.
+const WHOLE='MCAT QBank full backup';
+const fullFile=()=>path.join(app.getPath('userData'),WHOLE+'.json');
+const extraFull=()=>extraFolder()&&path.join(extraFolder(),WHOLE+' '+macId()+'.json');
+const fuller=f=>f.replace(/\.json$/,' (fuller).json');
+const keepDamaged=f=>{try{fs.mkdirSync(bdir(),{recursive:true});fs.copyFileSync(f,path.join(bdir(),'damaged-'+Date.now()+'-'+path.basename(f).replace(/\W+/g,'-')+'.json'))}catch{}};
+// The one before is kept as .prev, and a fuller one is set aside before an emptier one takes its place. Then it is read back.
+function putFull(f,text){
+  const now=parse(text)?.data;if(!now)throw new Error('not a backup');
+  const old=read(f),was=old&&parse(old)?.data;
+  if(was){fs.copyFileSync(f,f+'.prev');if(size(now)<size(was)&&size(was)>size(parse(read(fuller(f)))?.data))put(fuller(f),old)}
+  else if(old)keepDamaged(f);
+  put(f,text);
+  if(read(f)!==text)throw new Error('the backup did not read back'); // the same text that parsed above
+}
+let bankPart=''; // the built-in questions, sent once by the page: several MB that never change
+ipcMain.handle('bank-part',(e,j)=>{if(fromPage(e,j))bankPart=j});
+ipcMain.handle('full-backup',(e,a,b)=>{if(!fromPage(e,a)||!fromPage(e,b)||!bankPart)return false;
+  const text=a+bankPart+b;let ok=true;try{putFull(fullFile(),text)}catch{ok=false}
+  const x=extraFull();if(x)try{if(!fs.existsSync(extraFolder()))throw new Error('the folder is not there');putFull(x,text)}catch(err){extraError=err.message}
+  return ok});
+// Only these two files can be shown, never a path from the page.
+ipcMain.handle('reveal',(e,which)=>{if(!fromApp(e))return;const f=which==='full'?fullFile():progFile();if(fs.existsSync(f))shell.showItemInFolder(f)});
+// What a saved file holds: its state, and what to hand the page.
+const fromProgress=f=>{const o=parse(read(f)),s=o&&parse(o.s);return s?{o:s,f,r:{s:o.s,q:o.q,f:o.f}}:null};
+const fromFull=f=>{const o=parse(read(f)),s=o?.data;return s&&typeof s==='object'?{o:s,f,r:{s:JSON.stringify(s),q:o.session?.q??null,f:o.session?.f??null}}:null};
+const fromDated=f=>{const t=read(f),o=parse(t);return size(o)?{o,f,r:{s:t,q:null,f:null}}:null};
+const answered=o=>Object.keys(o.answers||{}).length;
+const emptier=(a,b)=>(a.epoch||0)===(b.epoch||0)&&answered(a)<answered(b)/2;
+const newestOf=l=>l.filter(Boolean).reduce((top,c)=>!top||later(c.o,top.o)>0?c:top,null);
+// The progress file. If it cannot be read, the newest readable copy of all the others, by what is inside them.
 ipcMain.handle('load-state',e=>{if(!fromApp(e))return null;
-  for(const f of[progFile(),progFile()+'.prev']){const o=parse(read(f));if(o&&parse(o.s))return o}
-  // Neither can be read: keep what is there for repair, and use the latest backup.
-  const hurt=[progFile(),progFile()+'.prev'].filter(f=>read(f)!=null);
-  hurt.forEach((f,i)=>{try{fs.mkdirSync(bdir(),{recursive:true});fs.copyFileSync(f,path.join(bdir(),'damaged-'+Date.now()+'-'+i+'.json'))}catch{}});
-  let top=null,text=null;
-  try{for(const x of fs.readdirSync(bdir()).filter(x=>/^(mcatqb-\d{4}-\d\d-\d\d(-earlier)?|(safety|replaced)-\d+)\.json$/.test(x))){const t=read(path.join(bdir(),x)),o=parse(t);if(size(o)&&(!top||later(o,top)>0)){top=o;text=t}}}catch{}
-  return text?{s:text,q:null,f:null}:hurt.length?{damaged:true}:null});
+  const main=fromProgress(progFile()),fulls=[fullFile(),fullFile()+'.prev',extraFull(),fuller(fullFile())].filter(Boolean);
+  if(main){
+    const b=newestOf(fulls.slice(0,2).map(fromFull));
+    if(b&&emptier(main.o,b.o)){keepDamaged(progFile());return {...main.r,b:b.r.s,join:true,note:'The progress file on this Mac had far less in it than the full backup, so the two were joined. Both were kept.'}}
+    if(b&&(b.o.epoch||0)>(main.o.epoch||0)){keepDamaged(progFile());return {...main.r,b:b.r.s,note:'The full backup was from a later restore than the progress file, so it was used. Both were kept.'}}
+    return main.r}
+  const hurt=[...[progFile(),progFile()+'.prev'].filter(f=>read(f)!=null&&!fromProgress(f)),...[fullFile(),fullFile()+'.prev'].filter(f=>read(f)!=null&&!fromFull(f))];
+  hurt.forEach(keepDamaged);
+  let dated=[];try{dated=fs.readdirSync(bdir()).filter(x=>/^(mcatqb-\d{4}-\d\d-\d\d(-earlier)?|(safety|replaced)-\d+)\.json$/.test(x)).map(x=>fromDated(path.join(bdir(),x)))}catch{}
+  const all=[fromProgress(progFile()+'.prev'),...fulls.map(fromFull),...dated].filter(Boolean),top=newestOf(all);
+  if(!top)return hurt.length?{damaged:true}:null;
+  const from=top.f===progFile()+'.prev'?'the copy before it':fulls.includes(top.f)?'the full backup':'a dated backup',b=newestOf(all.filter(c=>emptier(top.o,c.o)));
+  return {...top.r,...(b?{b:b.r.s,join:true}:{}),note:'The progress file on this Mac '+(read(progFile())==null?'was missing':'could not be read')+', so your progress came back from '+from+'.'+(hurt.length?' The damaged file was kept.':'')}});
 // Window size, position, full screen and maximised are remembered between launches. A position no screen shows any more is dropped.
 const stateFile=()=>path.join(app.getPath('userData'),'window.json');
 const readBounds=()=>{try{const b=JSON.parse(fs.readFileSync(stateFile(),'utf8'));return ['width','height'].every(k=>Number.isInteger(b[k])&&b[k]>=380)?(screen.getAllDisplays().some(({workArea:a})=>b.x<a.x+a.width-80&&b.x+b.width>a.x+80&&b.y<a.y+a.height-40&&b.y>=a.y-40)?b:{width:b.width,height:b.height,full:b.full,max:b.max}):{}}catch{return {}}};
@@ -112,7 +148,7 @@ ipcMain.handle('folder',async(e,action)=>{
   if(!fromApp(e)||!win)return null;
   if(action==='choose')await chooseFolder();
   if(action==='stop')try{put(folderFile(),JSON.stringify({id:macId()}));extraError=''}catch{}
-  return {folder:extraFolder(),error:extraError};
+  return {folder:extraFolder(),error:extraError,main:progFile(),full:fullFile()};
 });
 // The path only ever comes from this dialog, never from the page.
 async function chooseFolder(){
@@ -120,7 +156,9 @@ async function chooseFolder(){
   const r=await dialog.showOpenDialog(win,{properties:['openDirectory','createDirectory'],message:'Choose where extra backup copies go, for example a folder in iCloud Drive'});
   if(r.canceled||!r.filePaths[0])return;
   put(folderFile(),JSON.stringify({...folderInfo(),folder:r.filePaths[0]}));extraError='';
-  const j=await flushNow();if(j&&size(parse(j)))copyOutside(j);command('folder');
+  const j=await flushNow();if(j&&size(parse(j)))copyOutside(j);
+  const t=read(fullFile());if(t&&extraFull())try{putFull(extraFull(),t)}catch(e){extraError=e.message}
+  command('folder');
 }
 // Reviews due, shown on the Dock icon while the app is open.
 ipcMain.handle('badge',(e,n)=>{if(fromApp(e)&&app.dock)app.dock.setBadge(Number.isInteger(n)&&n>0?String(n):'')});
@@ -142,7 +180,7 @@ function open(){
   w.on('close',async e=>{
     try{fs.writeFileSync(stateFile(),JSON.stringify({...w.getNormalBounds(),full:w.isFullScreen(),max:w.isMaximized()}))}catch{}
     if(closing)return;e.preventDefault();closing=true;
-    try{const j=await Promise.race([w.webContents.executeJavaScript('window.__flush?window.__flush():null'),new Promise(r=>setTimeout(r,3000))]);if(typeof j==='string')writeBackup(j)}catch{}
+    try{const j=await Promise.race([w.webContents.executeJavaScript('window.__flush?window.__flush():null'),new Promise(r=>setTimeout(r,8000))]);if(typeof j==='string')writeBackup(j)}catch{}
     if(!savedOk){const r=await dialog.showMessageBox(w,{type:'warning',buttons:['Go back','Close and lose them'],defaultId:0,cancelId:0,message:'Your last answers are not saved.',detail:'The disk may be full. Go back, free some space, and close again. You can also use File, Export everything to save to another disk.'});
       if(r.response===0){closing=false;return}}
     w.destroy();
@@ -151,8 +189,8 @@ function open(){
 }
 const flushNow=async()=>{try{const j=await win.webContents.executeJavaScript('window.__flush?window.__flush():null');return typeof j==='string'?j:null}catch{return null}};
 const fileMenu={label:'File',submenu:[
-  {label:'Export everything…',accelerator:'CmdOrCtrl+E',click:async()=>{if(!win)return;const j=await flushNow();if(!j)return;
-    const r=await dialog.showSaveDialog(win,{defaultPath:'mcat-qbank-backup-'+new Date().toISOString().slice(0,10)+'.json',filters:[{name:'Backup',extensions:['json']}]});
+  {label:'Export everything…',accelerator:'CmdOrCtrl+E',click:async()=>{if(!win)return;let j=null;try{j=await win.webContents.executeJavaScript('window.__full?window.__full():window.__flush?window.__flush():null')}catch{}if(typeof j!=='string')return;
+    const r=await dialog.showSaveDialog(win,{defaultPath:'mcat-qbank-full-backup-'+new Date().toISOString().slice(0,10)+'.json',filters:[{name:'Backup',extensions:['json']}]});
     if(!r.canceled&&r.filePath)try{put(r.filePath,j)}catch(e){dialog.showErrorBox('Export failed','No backup was written. '+e.message)}}},
   {label:'Export history spreadsheet…',click:()=>command('history')},
   {label:'Also copy backups to a folder…',click:chooseFolder},
