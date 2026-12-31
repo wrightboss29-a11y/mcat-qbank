@@ -196,6 +196,13 @@ textarea[id^=note]{field-sizing:content;min-height:4.4em;max-height:24em}
 :root[data-view="large"]{
   button:not(.pic,.link,.gear,.tri,th button,.cats button,.seg button,.tabs button){padding:12px 18px}.tabs button{padding:11px 9px}.choice b{width:30px;height:30px;font-size:15px}.feel .chip{padding:7px 10px}.choices{gap:14px}.card{padding:24px;gap:20px}
 }
+:root[data-view="large"] .decks :is(td+td,th+th){padding-inline:3px}:root[data-view="large"] .decks .nm .link{min-width:0}
+/* big letters leave little height: during a question the header takes one line and the pinned part is two short rows */
+:root[data-view="large"][data-wide][data-tall]{
+  #app:has(.quiz)>.top{padding:6px 18px;flex-wrap:nowrap}#app:has(.quiz)>.top .sub{display:none}#app:has(.quiz)>.top h1{font-size:19px;white-space:nowrap}
+  .quiz{padding:14px 24px;gap:10px}.quiz .choices{gap:8px}.quiz .choice{padding:9px 14px}
+  .quiz .next>.feel{flex-wrap:nowrap;gap:6px}.quiz .next>.feel>.muted{position:absolute;clip-path:inset(50%)}.quiz .next>.feel .chip{padding:6px 7px;flex:1;white-space:nowrap;font-size:15px}
+}
 :root[data-view="focus"]{
   #app{gap:26px}#app>*{width:100%;max-width:900px;align-self:center}.card{padding:28px;gap:24px}.cols,.pane{gap:24px}.quiz .passage{max-height:none;overflow:visible;background:none}
 }
