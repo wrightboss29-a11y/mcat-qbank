@@ -3,7 +3,7 @@ Saved progress exists only on the user's device, so a change that loses it canno
 
 ## Check your own work
 - CI runs `sh tests/run.sh` and `sh tests/run.sh mac` on every pull request. `/verify` is the by-hand check.
-- Only `fixes`, `identity`, `answer_length`, `bank_tool`, `long_use`, `endless`, `subject_tab`, `anki`, `autosave`, `data_safety`, `layout`, `wide`, `daily`, `stress` and the Electron ones fail on wrong behaviour. The others only fail on page errors: read their printed values, or add an assertion.
+- Only `fixes`, `identity`, `answer_length`, `bank_tool`, `long_use`, `endless`, `subject_tab`, `anki`, `autosave`, `data_safety`, `layout`, `wide`, `daily`, `stress`, `fsrs`, `decks`, `stats_cards`, `keys_looks`, `autosave_backup` and the Electron ones fail on wrong behaviour. The others only fail on page errors: read their printed values, or add an assertion.
 - Changed one behaviour: `sh tests/run.sh <the matching test names>`.
 - Before delivering a code change: `sh tests/run.sh` once; `sh tests/run.sh mac` only if `app/` or saving changed.
 - Question or wording edit: `sh tests/run.sh fixes` only. No Mac build.
@@ -11,6 +11,11 @@ Saved progress exists only on the user's device, so a change that loses it canno
 
 ## Big jobs
 - When a request holds a lot of work or many tasks, run a swarm (parallel subagents): Sonnet for the work, Opus 5.6 at high effort to check it and the whole build. Wright asked for this on 2026-12-28.
+
+## Scheduling
+- FSRS-6 (`fsrs`, `plan`, `apply` in `index.html`). `tests/fsrs.js` holds reference numbers from ts-fsrs: never edit those to make it pass.
+- The first gap by rating is Wright's own table (`deckDefault`). In psychology and sociology a 5 on the first try means never again (`a.fin`), a 4 a month, a 3 two weeks.
+- Settings of a subject are preferences named `PSY.ret`; read them with `deck(k)` only.
 
 ## Delivering
 - Rebuild Mac zips and republish the hosted page only when the change is being shipped, because both are slow.
