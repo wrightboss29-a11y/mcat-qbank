@@ -27,7 +27,7 @@ const srv=http.createServer((req,res)=>{
   out.reason=await p.evaluate(()=>{S.answers={};startQuiz(['bb01'],'T');const Q=ui.quiz,q=byId('bb01');Q.picked=q.answer;Q.conf='s';submit();
     const a=ans('bb01');a.ivl=a.base=21;resched(q);const r=[];reason(q,'n');r.push(a.ivl);reason(q,'p');r.push(a.ivl);reason(q,'y');r.push(a.ivl);rate(q,'e');r.push(a.ivl);return r});
   // 4. mastery levels and stats / practice filters
-  out.mast=await p.evaluate(()=>[mastery(null),mastery({last:'w',ivl:1}),mastery({last:'r',ivl:8}),mastery({last:'r',ivl:30}),mastery({last:'r',ivl:30,reason:'n'})]);
+  out.mast=await p.evaluate(()=>[null,{last:'w',ivl:1},{last:'r',ivl:8},{last:'r',ivl:30,right:3,wrong:0},{last:'r',ivl:30,right:3,wrong:0,reason:'n'}].map(phase));
   await p.evaluate(()=>{S.answers={bb01:{ivl:30,ease:2.5,right:3,wrong:0,ms:1,due:99999,last:'r',conf:{s:[3,0]}},bb02:{ivl:1,ease:2,right:0,wrong:1,ms:1,due:0,last:'w',over:1,conf:{s:[0,1]}},bb03:{ivl:5,ease:2,right:1,wrong:0,ms:1,due:0,last:'r',reason:'n'}};ui.quiz=null;ui.tab='stats';render()});
   out.stats=await p.evaluate(()=>[document.body.innerText.includes('Do you really know it?'),document.body.innerText.includes('You were sure and wrong 1 time. 1 correct answer was marked lucky')]);
   await p.evaluate(()=>{ui.quiz=null;render()});await p.click('role=tab[name^="Practice"]');

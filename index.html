@@ -3049,12 +3049,14 @@ const TOPIC_CAT={'Enzyme kinetics':'1A','Protein structure':'1A','Molecular biol
 'Mechanics':'4A','Circuits':'4C','Waves':'4D','Optics':'4D','Acids and bases':'5A','Intermolecular forces':'5B','Organic chemistry':'5D','Equilibrium':'5E',
 'Sensation':'6A','Learning':'7A','Development':'7A','Social psychology':'7B','Sociology':'9A'};
 // Subjects, the way a student thinks of them. A question may set subj itself; otherwise it follows its AAMC category or topic.
-const SUBJ={BIO:'Biology',BC:'Biochemistry',GC:'General Chemistry',OC:'Organic Chemistry',PHY:'Physics',PSY:'Psychology',SOC:'Sociology',CARS:'CARS'};
-const SUBJ_SEC={BIO:'BB',BC:'BB',GC:'CP',OC:'CP',PHY:'CP',PSY:'PS',SOC:'PS',CARS:'CARS'};
+const SUBJ={BIO:'Biology',BC:'Biochemistry',GC:'General Chemistry',OC:'Organic Chemistry',PHY:'Physics',EQ:'Essential Equations',PSY:'Psychology',SOC:'Sociology',CARS:'CARS'};
+// How the subjects are shown: a folder holds subjects that can be studied together or one at a time.
+const FOLDERS=[['Behavioral',['PSY','SOC']],['Biology',['BIO']],['Biochemistry',['BC']],['General Chemistry',['GC']],['Organic Chemistry',['OC']],['Physics & Math',['PHY','EQ']],['CARS',['CARS']]];
+const SUBJ_SEC={BIO:'BB',BC:'BB',GC:'CP',OC:'CP',PHY:'CP',EQ:'CP',PSY:'PS',SOC:'PS',CARS:'CARS'};
 // A subject written as a code or a name ("PHY", "Physics", "orgo") becomes its key; a section name such as "Chem/Phys" does not.
 const subjKey=v=>{const x=String(v||'').toLowerCase().replace(/[^a-z]/g,'');if(!x)return;
   const exact=Object.keys(SUBJ).find(k=>k.toLowerCase()===x||SUBJ[k].toLowerCase().replace(/[^a-z]/g,'')===x);if(exact)return exact;
-  return /^biochem$|^biochemistry/.test(x)?'BC':/^(orgo|ochem|organic)/.test(x)?'OC':/^(genchem|generalchem|gchem|inorganic)/.test(x)?'GC':/^phys(ics)?$/.test(x)?'PHY':/^psych(ology)?$/.test(x)?'PSY':/^soci/.test(x)?'SOC':undefined};
+  return /^biochem$|^biochemistry/.test(x)?'BC':/^(orgo|ochem|organic)/.test(x)?'OC':/^(genchem|generalchem|gchem|inorganic)/.test(x)?'GC':/^phys(ics)?$/.test(x)?'PHY':/^equations?$/.test(x)?'EQ':/^psych(ology)?$/.test(x)?'PSY':/^soci/.test(x)?'SOC':undefined};
 const CAT_SUBJ={'1A':'BC','1D':'BC','1B':'BIO','1C':'BIO','2A':'BIO','2B':'BIO','2C':'BIO','3A':'BIO','3B':'BIO','4A':'PHY','4B':'PHY','4C':'PHY','4D':'PHY','4E':'PHY','5A':'GC','5B':'GC','5C':'OC','5D':'OC','5E':'GC','6A':'PSY','6B':'PSY','6C':'PSY','7A':'PSY','7B':'PSY','7C':'PSY','8A':'PSY','8B':'PSY','8C':'PSY','9A':'SOC','9B':'SOC','10A':'SOC',CF:'CARS',CW:'CARS',CB:'CARS'};
 const TOPIC_SUBJ={'Organic chemistry':'OC','Spectroscopy':'OC','Lab techniques':'OC','Electrochemistry':'GC','Solutions':'GC','Equilibrium':'GC','Thermodynamics':'GC','Kinetics':'GC','Acids and bases':'GC','Intermolecular forces':'GC','Enzyme kinetics':'BC','Metabolism':'BC','Protein structure':'BC','Mechanics':'PHY','Circuits':'PHY','Waves':'PHY','Optics':'PHY','Learning':'PSY','Sensation':'PSY','Development':'PSY','Neuroscience':'PSY','Social psychology':'PSY','Sociology':'SOC','Physiology':'BIO','Genetics':'BIO','Molecular biology':'BIO','Cell biology':'BIO','Cell cycle':'BIO'};
 const catOf=q=>q.cat&&CATS[q.cat]?q.cat:TOPIC_CAT[q.topic]||null;
@@ -3082,11 +3084,11 @@ const PREFS={
   each:['Answering','Why each choice is right or wrong',[['open','Shown'],['fold','Folded away']],'open'],
   target:['Answering','Time target per question',[[75,'1:15'],[95,'1:35 (exam pace)'],[120,'2:00'],[150,'2:30']],95,'Also sets how long a timed set lasts'],
   again:['Study','A missed question comes back in the same session',[[0,'Never'],[1,'Once'],[2,'Up to twice'],[3,'Up to 3 times']],2],
-  maxivl:['Study','Longest gap between reviews',[[30,'30 days'],[45,'45 days'],[60,'60 days'],[90,'90 days'],[180,'180 days']],45,'Takes effect the next time you answer each question'],
+  maxivl:['Study','Longest gap between reviews',[[30,'30 days'],[45,'45 days'],[60,'60 days'],[90,'90 days'],[180,'180 days'],[365,'1 year']],180,'Takes effect the next time you answer each question'],
   quick:['Study','Questions in a quick set',[[5,'5'],[10,'10'],[20,'20'],[30,'30'],[59,'59']],10],
   goal:['Study','Daily goal',[[0,'Off'],[20,'20 answers'],[40,'40 answers'],[60,'60 answers'],[100,'100 answers']],0],
 };
-let MAX_IVL=45,TARGET_S=95; // set from the preferences by applyPrefs()
+let MAX_IVL=180,TARGET_S=95; // set from the preferences by applyPrefs()
 
 const $=s=>document.querySelector(s);
 const h=(t,a={},...c)=>{const e=document.createElement(t);for(const[k,v]of Object.entries(a)){if(k==='class')e.className=v;else if(k.startsWith('on'))e.addEventListener(k.slice(2),v);else if(k.startsWith('aria-')&&v!=null)e.setAttribute(k,String(v));else if(v!==false&&v!=null)e.setAttribute(k,v===true?'':v)}for(const x of c.flat(Infinity))if(x!=null&&x!==false)e.append(x.nodeType?x:document.createTextNode(x));return e};
@@ -3118,7 +3120,7 @@ const tsDay=t=>{const d=new Date(t);return Math.floor((t-d.getTimezoneOffset()*6
 const blank=()=>({v:2,epoch:0,ts:0,answers:{},flags:{},notes:{},noteT:{},setT:{},custom:[],exam:'',log:{},exams:[],hist:[],time:{},cars:[],focus:[],susp:{},bury:{},tags:{},opt:{},prefs:{}});
 // Copies only well-typed fields, so a corrupt backup or stored copy cannot crash every page load.
 // Every number kept for a studied question, with what replaces it if it is damaged.
-const NUMS=[['ivl',1],['ease',2.5],['right',0],['wrong',0],['due',0],['ms',0],['t',0],['rl',0],['over',0],['base',1],['baseEase',2.5],['ld',0],['lb',0],['n',1],['e0',2.5],['feel',4],['rep',0]];
+const NUMS=[['ivl',1],['ease',2.5],['right',0],['wrong',0],['due',0],['ms',0],['t',0],['rl',0],['over',0],['base',1],['baseEase',2.5],['ld',0],['lb',0],['n',1],['e0',2.5],['feel',4],['rep',0],['fs',0],['fd',5],['ps',0],['pd',5],['pt',0]]; // fs, fd: FSRS stability and difficulty; ps, pd, pt: both before the last answer, and the days since the one before
 const load=v=>{const b=blank();if(v&&typeof v==='object'&&!Array.isArray(v)){for(const k in v)if(!(k in b))b[k]=v[k]; // unknown fields (from a newer version) are carried along, not dropped
   for(const k in b)if(v[k]!=null&&typeof v[k]===typeof b[k]&&Array.isArray(v[k])===Array.isArray(b[k]))b[k]=v[k];if(Number.isInteger(v.perDay))b.perDay=v.perDay}
   b.focus=b.focus.filter(c=>CATS[c]).slice(0,2);
@@ -3205,7 +3207,8 @@ let ui={tab:'today',cars:{run:false,t:[],t0:0,sc:{}},sheet:false,out:'',anki:'we
 const MERGE={BB:{'Lipids':'Lipids and membranes','Lipid transport':'Lipid metabolism','Signaling':'Signal transduction','Cell signaling':'Signal transduction','Vitamins':'Vitamins and cofactors','Endocrine system':'Endocrine','Neuroscience':'Nervous system','Reproductive system':'Reproduction','Meiosis':'Cell division','Mutations':'Genetics','Genomics':'Genetics','Gene regulation':'Gene expression'},
 CP:{'Aromatic':'Aromatic compounds','Aromatics':'Aromatic compounds','Carbonyls':'Carbonyl chemistry','Alkenes':'Alkene reactions','Substitution':'Substitution and elimination','Elimination':'Substitution and elimination','Separations':'Separation techniques','Acid–base':'Acids and bases','Sugars':'Carbohydrates','Salts':'Acids and bases','Redox':'Electrochemistry'}};
 const merged=(sec,t)=>MERGE[sec]?.[t]||t;
-for(const q of SAMPLE)q.topic=merged(q.section,q.topic);
+for(const q of SAMPLE){q.topic=merged(q.section,q.topic);
+  if(q.subj==='PHY'&&!q.passage&&q.choices.filter(c=>/^[\s~≈+\-−–]*(about |approximately )?[\d(√π]/.test(c)).length>=3)q.subj='EQ'} // stand-alone physics questions whose choices are numbers: the ones you solve with an equation
 const bank=()=>[...SAMPLE,...S.custom];
 const daysLeft=()=>S.exam?Math.round((new Date(S.exam+'T00:00')-new Date().setHours(0,0,0,0))/864e5):null;
 const perDay=()=>S.perDay||NEW_PER_DAY;
@@ -3324,11 +3327,26 @@ function mirror(j){
 }
 // Every change to a setting goes through here, so two devices can tell which change is newer.
 const P=k=>{const v=S.prefs?.[k];return PREFS[k][2].some(c=>c[0]===v)?v:PREFS[k][3]};
-const offSubj=()=>Array.isArray(S.prefs?.off)?S.prefs.off:[],inNew=q=>!offSubj().includes(subjOf(q)); // subjects that may bring new questions
+const offSubj=()=>Array.isArray(S.prefs?.off)?S.prefs.off:[],inNew=q=>deck(subjOf(q)).new!==0; // subjects that may bring new questions
+/* Settings of one subject, stored as preferences named 'PSY.ret' and so on. A missing or impossible value falls back to the setting for the whole app.
+   new, rev: a daily limit of its own, or null to share the overall one; ret: desired retention; max: longest gap;
+   gaps: days until a question answered right the first time returns, by rating 1-5 (0 = never); w: the 21 FSRS-6 parameters; slow: slow questions wait longer. */
+const FSRS_W=[.212,1.2931,2.3065,8.2956,6.4133,.8334,3.0194,.001,1.8722,.1666,.796,1.4835,.0614,.2629,1.6483,.6014,1.8729,.5425,.0912,.0658,.1542];
+const FSRS_MAX=[100,100,100,100,10,4,4,.75,4.5,.8,3.5,5,.25,.9,4,1,6,2,2,.8,.8]; // the limits Anki uses; the lowest is 0.001, or 1 for the first and last difficulty weights that need it
+const FSRS_MIN=[.001,.001,.001,.001,1,.001,.001,.001,0,0,.001,.001,.001,.001,0,0,1,0,0,0,.1];
+const goodW=w=>Array.isArray(w)&&w.length===21&&w.every((x,i)=>Number.isFinite(x)&&x>=FSRS_MIN[i]&&x<=FSRS_MAX[i]);
+const goodGaps=g=>Array.isArray(g)&&g.length===5&&g.every(x=>Number.isInteger(x)&&x>=0&&x<=3650)&&g[0]>=1;
+const quickSubj=k=>k==='PSY'||k==='SOC';
+const deckDefault=k=>({new:null,rev:null,ret:OPT().ret,max:P('maxivl'),gaps:[1,5,14,30,quickSubj(k)?0:60],w:FSRS_W,slow:!quickSubj(k)});
+function deck(k){
+  const s=S.prefs||{},d=deckDefault(k),num=(f,lo,hi)=>{const v=s[k+'.'+f];return Number.isFinite(v)&&v>=lo&&v<=hi?v:d[f]};
+  return {new:offSubj().includes(k)?0:num('new',0,999),rev:num('rev',0,9999),ret:num('ret',.7,.97),max:num('max',1,3650),
+    gaps:goodGaps(s[k+'.gaps'])?s[k+'.gaps']:d.gaps,w:goodW(s[k+'.w'])?s[k+'.w']:d.w,slow:typeof s[k+'.slow']==='boolean'?s[k+'.slow']:d.slow};
+}
 addEventListener('resize',()=>applyPrefs());
 // Text grows a little on a large screen, so a full-screen window is filled and not just stretched.
 function applyPrefs(){const d=document.documentElement;d.dataset.accent=P('accent');d.dataset.font=P('font');const a=$('#app');if(a){const z=Math.round({s:.9,m:1,l:1.15,xl:1.3}[P('size')]*Math.min(1.25,Math.max(1,innerWidth/1600))*100)/100;a.style.zoom=z;a.style.setProperty('--z',z);d.toggleAttribute('data-wide',innerWidth/z>=1040);d.toggleAttribute('data-tall',innerHeight/z>=480)}MAX_IVL=P('maxivl');TARGET_S=P('target')}
-function setting(k,v){S.setT[k]=Math.max(Date.now(),(S.setT[k]||0)+1);if(k==='exam'||k==='perDay'||k==='focus')S[k]=v;else if(k in PREFS||k==='off')S.prefs={...S.prefs,[k]:v};else S.opt[k]=v;save();applyPrefs()}
+function setting(k,v){S.setT[k]=Math.max(Date.now(),(S.setT[k]||0)+1);if(k==='exam'||k==='perDay'||k==='focus')S[k]=v;else if(k in PREFS||k==='off'||k.includes('.'))S.prefs={...S.prefs,[k]:v};else S.opt[k]=v;save();applyPrefs()}
 const mineTs=new Set(); // every version this window wrote or took over
 let holdSave=false;
 function save(now){
@@ -3489,8 +3507,8 @@ function checkData(){
   const found=[],ids=new Set(),n=S.custom.length;
   S.custom=S.custom.filter(q=>q&&!ids.has(q.id)&&ids.add(q.id));if(S.custom.length<n)found.push((n-S.custom.length)+' duplicated own questions removed');
   const before=JSON.stringify(S);S=load(JSON.parse(before));if(JSON.stringify(S).length!==before.length)found.push('damaged entries repaired');
-  let far=0,bad=0;const limit=day()+400;
-  for(const a of Object.values(S.answers)){if(a.ivl>180){a.ivl=MAX_IVL;bad++}if(a.ease<1.3||a.ease>3){a.ease=Math.min(3,Math.max(1.3,a.ease||2.5));bad++}if(a.due>limit){a.due=day()+MAX_IVL;far++}}
+  let far=0,bad=0;const limit=day()+3700;
+  for(const a of Object.values(S.answers)){if(a.ivl>3650){a.ivl=MAX_IVL;bad++}if(a.ease<1.3||a.ease>3){a.ease=Math.min(3,Math.max(1.3,a.ease||2.5));bad++}if(a.due>limit&&!a.fin){a.due=day()+MAX_IVL;far++}}
   if(bad)found.push(bad+' review settings put back in range');if(far)found.push(far+' questions scheduled years ahead brought back');
   const orphan=Object.keys(S.answers).filter(id=>!byId(id)).length;if(orphan)found.push(orphan+' answers belong to questions no longer in your bank (kept)');
   save(true);
@@ -3628,14 +3646,12 @@ async function init(){
   }catch{}
 }
 
-/* ---------- scheduling: each question has its own interval and ease; a miss resets it to 1 day ---------- */
+/* ---------- scheduling: FSRS-6, the algorithm Anki uses. Each question has a stability (days until the chance of recall falls to 90%) and a difficulty (1-10). ---------- */
 const gap=n=>{const l=daysLeft()||0;return l>1?Math.min(n,Math.max(1,Math.floor(l/2))):n};
 const leech=a=>a&&a.wrong>=3&&a.wrong>=a.right;
 const OPT=()=>({ret:.9,fuzz:false,roll:3,maxRev:30,leechAt:8,order:'random',...S.opt});
-// Desired retention rescales every new interval relative to 90% (the FSRS relation): 95% shortens them, 80% stretches them.
-const retFactor=()=>Math.log(OPT().ret)/Math.log(.9);
 const buried=id=>(S.bury[id]||0)>day();
-const live=()=>bank().filter(q=>!S.susp[q.id]&&!buried(q.id)); // what scheduling and practice draw from
+const live=()=>bank().filter(q=>!S.susp[q.id]&&!buried(q.id)&&!ans(q.id)?.fin); // what scheduling and practice draw from
 const tagsOf=id=>S.tags[id]||[];
 const normTag=t=>String(t).trim().toLowerCase().replace(/[,\s]+/g,'-').replace(/^-+|-+$/g,'').slice(0,30);
 // An unsuspended leech starts a fresh count, or its very next miss would suspend it again.
@@ -3645,44 +3661,77 @@ function delTag(id,t){t=normTag(t);const a=S.tags[id];if(!a)return;S.tags[id]=a.
 const allTags=()=>[...new Set(Object.values(S.tags).flat())].sort();
 const relearnIds=()=>live().filter(q=>ans(q.id)&&ans(q.id).rl&&tsDay(ans(q.id).rl-6e5)===day()).map(q=>q.id);
 const relearnReady=()=>relearnIds().filter(id=>ans(id).rl<=Date.now()).length;
-// Mastery needs 3+ spaced successes (interval 21+ days) and a right-for-the-right-reason check that was not "lucky".
-const mastery=a=>!a?'New':(a.last==='w'||a.ivl<3)?'Learning':(a.ivl<21||a.reason==='n')?'Reviewing':'Mastered';
-// How good you feel about an answer, 1 to 5. It scales the normal gap, and is also filed as guess, unsure or sure.
-const FEEL=[null,['Guessed',0,-.15],['Shaky',.4,-.1],['Unsure',.6,0],['Sure',1,.05],['Certain',1.5,.15]];
+// Where a question stands. Mature needs a long gap and several reviews: one confident answer can already give a gap of a month.
+const PHASES=['New','Learning','Relearning','Young','Mature','Finished'];
+const phase=a=>!a?'New':a.fin?'Finished':a.last==='w'?(a.right>0?'Relearning':'Learning'):a.ivl<=1?'Learning':a.ivl>=21&&a.right+a.wrong>=3&&a.reason!=='n'?'Mature':'Young';
+const inLearn=a=>/earning/.test(phase(a)); // learning or relearning
+// How good you feel about an answer, 1 to 5: its name and the FSRS grade it counts as (1 again, 2 hard, 3 good, 4 easy). Also filed as guess, unsure or sure.
+const FEEL=[null,['Guessed',1],['Shaky',2],['Unsure',2.5],['Sure',3],['Certain',4]];
 const CARD_FEEL=[null,'Forgot','Barely','Hard','Good','Easy'];
 const confOf=n=>n===1?'g':n<4?'u':'s',feelOf=c=>({g:1,u:3,s:4})[c]||4;
-const feelIvl=(n,feel)=>feel===1?1:Math.max(feel===2?1:2,Math.min(MAX_IVL,Math.round(n*FEEL[feel][1])));
-function grade(q,ok,ms,conf,feel){ // conf: g guess, u unsure, s sure (undefined in timed blocks and for flashcards)
+const FAR=36500; // the due date of a finished question, so an older version of the app never brings it back either
+const within1=(x,lo,hi)=>Math.max(lo,Math.min(hi,x));
+// The FSRS-6 formulas, as in ts-fsrs and py-fsrs (tests/fsrs.js compares them).
+function fsrs(w){
+  const pow=-w[20],fac=.9**(1/pow)-1,D0=g=>w[4]-Math.exp(w[5]*(g-1))+1;
+  return {
+    recall:(t,s)=>(1+fac*t/s)**pow,days:(s,ret)=>s/fac*(ret**(1/pow)-1),first:g=>({s:w[g-1],d:within1(D0(g),1,10)}),firstD:g=>within1(D0(g),1,10),
+    next({s,d},g,t){
+      const r=(1+fac*t/s)**pow,d2=d-w[6]*(g-3)*(10-d)/9;let n;
+      if(t<1){n=Math.exp(w[17]*(g-3+w[18]))*s**-w[19];n=s*(g>=2?Math.max(1,n):n)} // again on the same day
+      else if(g<2)n=Math.min(w[11]*d**-w[12]*((s+1)**w[13]-1)*Math.exp((1-r)*w[14]),s/Math.exp(w[17]*w[18]));
+      else n=s*(1+Math.exp(w[8])*(11-d)*s**-w[9]*(Math.exp((1-r)*w[10])-1)*(g<3?w[15]**(3-g):g>3?w[16]:1));
+      return {s:within1(n,.001,36500),d:within1(w[7]*D0(4)+(1-w[7])*d2,1,10)};
+    }};
+}
+// What a question's memory looks like now. One scheduled before 1.9 has only a gap and an ease, so they are converted once.
+const memory=a=>a.fs>0?{s:a.fs,d:within1(a.fd||5,1,10)}:{s:Math.max(1,a.ivl||1),d:within1(1+(3-(a.ease||2.5))/1.7*9,1,10)};
+// A review of a slow question costs more time, so it waits longer: nothing up to a minute, 26% at 95 seconds, 40% from two minutes.
+const slowBy=a=>within1(Math.sqrt((a.ms||0)/Math.max(1,a.right+a.wrong)/6e4),1,1.4);
+const spread=(id,d)=>{let x=d;for(const c of id)x=(x*31+c.charCodeAt(0))%1009;return .95+x/1009*.1}; // the same question on the same day always gets the same variation
+/* The schedule a right answer with this rating gives. It starts from the memory before the answer, so changing a rating never builds on the last one. */
+function plan(q,a,feel){
+  const k=deck(subjOf(q)),f=fsrs(k.w),g=FEEL[feel][1],cap=a.reason==='n'?1:a.reason==='p'?4:k.max,isFirst=a.ps===0;
+  let m,n,fin=false;
+  if(isFirst&&g>1){const gap=k.gaps[feel-1];fin=!gap&&cap===k.max;n=gap||60;m={s:n/f.days(1,k.ret),d:f.firstD(g)}} // the first gap is the one chosen in the subject's settings
+  else{m=isFirst?f.first(1):f.next(a.ps>0?{s:a.ps,d:within1(a.pd||5,1,10)}:memory(a),g,a.pt||0);n=g>1?Math.max(2,f.days(m.s,k.ret)):isFirst&&a.last==='r'?k.gaps[0]:1}
+  if(g>=2.5&&k.slow)n*=slowBy(a);
+  if(OPT().fuzz&&n>=7)n*=spread(q.id,a.ld||0);
+  return {...m,ivl:within1(Math.round(n),1,cap),fin};
+}
+function apply(a,p){
+  a.fs=p.s;a.fd=p.d;a.ivl=p.ivl;a.ease=Math.round((3-(p.d-1)/9*1.7)*100)/100;a.due=p.fin?day()+FAR:day()+gap(p.ivl);
+  if(p.fin)a.fin=true;else delete a.fin;
+  a.n=a.base=a.ivl;a.e0=a.baseEase=a.ease; // an older version of the app schedules from these
+}
+// A question you never want to see again, and the way back.
+function finish(id){const a=ans(id);if(!a)return;a.fin=true;a.due=day()+FAR;a.t=Math.max(Date.now(),(a.t||0)+1);save()}
+function bringBack(id){const a=ans(id);if(!a?.fin)return;delete a.fin;a.due=day();a.t=Math.max(Date.now(),(a.t||0)+1);save()}
+function grade(q,ok,ms,conf,feel,pick){ // pick: the choice taken; conf: g guess, u unsure, s sure (undefined in timed blocks and for flashcards)
   ms=Math.max(0,Math.min(ms,3e5)); // a clock set back must not save a negative time
-  const rated=!!(feel||conf);feel=feel||feelOf(conf);
+  const rated=!!(feel||conf);feel=feel||(conf?feelOf(conf):3); // unrated counts as unsure
   const isNew=!ans(q.id);
   const a=ans(q.id)||{ivl:0,ease:2.5,right:0,wrong:0,ms:0,due:0};
   if(a.ivl==null)a.ivl=STEPS[a.stage]||0;
-  const prev=a.ivl,wasDue=a.due;
-  a.ease=a.ease||2.5;
+  const prev=a.ivl;
   // Answered again on the day it was scheduled: a right answer keeps that date, so a repeat cannot push back tomorrow's review.
-  const again=!isNew&&a.ld===day()&&a.due>day()&&ok&&conf!=='g';
-  // Answered before it was due: only the days that really passed count.
-  const early=!again&&!isNew&&a.ld!=null&&a.due>day()&&prev>=2&&a.last==='r',gone=early?Math.max(0,day()-a.ld):0;
-  if(again){}
-  else if(ok&&conf!=='g'){let n=Math.min(MAX_IVL,Math.max(a.ivl<2?2:a.ivl+1,Math.round((a.ivl<2?3:a.ivl*a.ease)*retFactor())));
-    if(OPT().fuzz&&n>=7)n=Math.min(MAX_IVL,Math.round(n*(.95+Math.random()*.1))); // fuzz stops cards learned together from always returning together
-    if(early&&gone<prev){a.ivl=Math.min(MAX_IVL,Math.max(prev,Math.min(n,Math.round(gone*a.ease*retFactor()))));a.n=a.ivl;a.e0=a.ease}
-    else{a.n=n;a.e0=a.ease;a.ivl=feelIvl(n,feel);a.ease=Math.max(1.3,Math.min(3,a.ease+FEEL[feel][2]))}}
-  else{a.ivl=1;a.ease=Math.max(1.3,a.ease-(ok?.15:conf==='s'?.3:.2));a.n=1;a.e0=a.ease} // a confident miss is penalised most
+  const again=!isNew&&ok&&conf!=='g'&&(a.fin||a.ld===day()&&a.due>day()); // a finished question answered right stays finished
+  ok?a.right++:a.wrong++;a.ms+=ms;a.last=ok?'r':'w';a.rate=a.reason=null;
   if(rated)a.feel=feel;else delete a.feel; // timed blocks and simulations ask for no rating
   if(conf){const c=a.conf||(a.conf={});(c[conf]||(c[conf]=[0,0]))[ok?0:1]++;if(!ok&&conf==='s')a.over=(a.over||0)+1}
-  a.rep=again||(early&&ok&&conf!=='g'&&gone<prev)?1:0;if(!again){a.base=a.ivl;a.baseEase=a.ease} // n and e0 let a later rating recompute without compounding
-  a.rate=null;a.reason=null;
-  a.due=again?wasDue:day()+gap(a.ivl);a.ld=day();a.t=Math.max(Date.now(),(a.t||0)+1);
-  ok?a.right++:a.wrong++; a.ms+=ms; a.last=ok?'r':'w';
+  a.rep=again?1:0;
+  if(!again){
+    const m=isNew?null:memory(a);a.ps=m?m.s:0;a.pd=m?m.d:5;a.pt=m?Math.max(0,a.ld==null?prev:day()-a.ld):0;a.ld=day();
+    apply(a,plan(q,a,ok?feel:1)); // a miss counts as "again" and returns tomorrow
+  }
+  a.t=Math.max(Date.now(),(a.t||0)+1);
   if(ok)delete a.rl;else a.rl=Date.now()+10*6e4; // a miss is offered again after about ten minutes, as well as tomorrow
   if(!ok&&a.wrong-(a.lb||0)>=OPT().leechAt&&a.wrong>=a.right){S.susp[q.id]=true;addTag(q.id,'leech');a.leeched=true} // Anki's leech rule: stop wasting time on a card that will not stick
   S.answers[q.id]=a;
   const L=S.log[day()]||(S.log[day()]={done:0,ok:0,new:0});
   L.cards??=L.done||0; // done also holds sim questions left blank; the day's count is answers only
   L.done++; if(ok)L.ok++; if(isNew)L.new++;
-  S.hist.push([Math.round(Date.now()/1e3),q.id,ok?1:0,Math.round(ms/100),conf||'',prev,isNew?1:0,a.feel||0]); // [time, id, right, tenths of a second, confidence, interval before, new, feel 1-5]
+  S.hist.push([Math.round(Date.now()/1e3),q.id,ok?1:0,Math.round(ms/100),conf||'',prev,isNew?1:0,a.feel||0,...(Number.isInteger(pick)?[0,pick]:[])]); // [time, id, right, tenths of a second, confidence, interval before, new, feel 1-5, left blank, choice taken]
   if(S.hist.length>HIST_MAX)S.hist.splice(0,S.hist.length-HIST_MAX);
   save(); return a;
 }
@@ -3691,14 +3740,32 @@ const finalWeek=()=>{const d=daysLeft();return d!=null&&d>=0&&d<=7}; // taper: t
 const redoIds=()=>live().filter(x=>ans(x.id)?.last==='w').sort((a,b)=>ans(b.id).wrong-ans(a.id).wrong).map(x=>x.id);
 // New-question order: random, by AAMC category, or the order the bank lists them.
 const newOrder=a=>{const o=OPT().order;return o==='bank'?[...a]:o==='category'?[...a].sort((x,y)=>(catOf(x)||'~').localeCompare(catOf(y)||'~',undefined,{numeric:true})):shuffle(a)};
-function todayQueue(){
-  const L=S.log[day()]||{done:0,new:0},today=day(),seen=new Set();let again=0; // a question answered again today does not use up the limit
-  for(let i=S.hist.length-1;i>=0&&tsDay(S.hist[i][0]*1000)>=today;i--)seen.has(S.hist[i][1])?again++:seen.add(S.hist[i][1]);
-  const room=Math.max(0,OPT().maxRev-Math.max(0,(L.done||0)-(L.new||0)-again)); // reviews already done today count
-  if(finalWeek()){const d=dueIds().slice(0,room),k=new Set(d);return shuffle([...d,...redoIds().filter(id=>!k.has(id)).slice(0,15)])}
-  const n=Math.max(0,perDay()-(L.new||0)),unseen=newOrder(live().filter(q=>!ans(q.id)&&inNew(q))),foc=unseen.filter(q=>S.focus.includes(catOf(q))),rest=unseen.filter(q=>!S.focus.includes(catOf(q)));
-  const fresh=[...foc.slice(0,Math.ceil(n*.6)),...rest].concat(foc.slice(Math.ceil(n*.6))).slice(0,n).map(q=>q.id); // weak-area focus: about 60% of new questions come from the chosen categories
-  return OPT().order==='random'?shuffle([...dueIds().slice(0,room),...fresh]):[...dueIds().slice(0,room),...fresh]; // a chosen order is kept
+// New questions a day over all subjects: the shared number, plus the numbers some subjects have of their own.
+const newPerDay=()=>{const D=Object.keys(SUBJ).map(k=>deck(k).new);return (D.includes(null)?perDay():0)+D.reduce((a,n)=>a+(n||0),0)};
+/* What is left to study today, for all subjects or the ones given. A subject with its own daily limit uses that; the others share the overall ones. */
+function todayCards(keys){
+  const L=S.log[day()]||{},today=day(),D={},did={},seen=new Set();let again=0,ownNew=0,ownRev=0;
+  for(const k of Object.keys(SUBJ)){D[k]=deck(k);did[k]={new:0,rev:0}}
+  for(let i=S.hist.length-1;i>=0&&tsDay(S.hist[i][0]*1000)>=today;i--){const e=S.hist[i],q=byId(e[1]);
+    if(seen.has(e[1])){again++;continue}seen.add(e[1]); // a question answered again today does not use up the limit
+    if(q){const k=subjOf(q);if(e[6]){did[k].new++;if(D[k].new!=null)ownNew++}else{did[k].rev++;if(D[k].rev!=null)ownRev++}}}
+  const room={rev:Math.max(0,OPT().maxRev-Math.max(0,(L.done||0)-(L.new||0)-again-ownRev)),new:Math.max(0,perDay()-Math.max(0,(L.new||0)-ownNew))};
+  const mine=q=>!keys||keys.includes(subjOf(q)),left={};
+  const due=dueIds().filter(id=>{const q=byId(id);if(!mine(q))return false;const k=subjOf(q),own=D[k].rev!=null;left[k]??=own?D[k].rev-did[k].rev:0;return own?left[k]-->0:room.rev-->0});
+  if(finalWeek())return {due,fresh:[]};
+  // weak-area focus: about 60% of new questions come from the chosen categories
+  const take=(pool,n)=>{const f=pool.filter(q=>S.focus.includes(catOf(q))),r=pool.filter(q=>!S.focus.includes(catOf(q))),m=Math.ceil(n*.6);return [...f.slice(0,m),...r,...f.slice(m)].slice(0,n)};
+  const unseen=newOrder(live().filter(q=>!ans(q.id)&&mine(q)&&inNew(q)));
+  const fresh=take(unseen.filter(q=>D[subjOf(q)].new==null),room.new);
+  for(const k in D)if(D[k].new>0)fresh.push(...take(unseen.filter(q=>subjOf(q)===k),Math.max(0,D[k].new-did[k].new)));
+  return {due,fresh:fresh.map(q=>q.id)};
+}
+// The three numbers Anki shows beside a deck.
+function counts(keys){const {due,fresh}=todayCards(keys),learn=due.filter(id=>inLearn(ans(id))).length;return {new:fresh.length,learn,due:due.length-learn}}
+function todayQueue(keys){
+  const {due,fresh}=todayCards(keys);
+  if(finalWeek()){const k=new Set(due);return shuffle([...due,...redoIds().filter(id=>!k.has(id)&&(!keys||keys.includes(subjOf(byId(id))))).slice(0,15)])}
+  return OPT().order==='random'?shuffle([...due,...fresh]):[...due,...fresh]; // a chosen order is kept
 }
 
 /* ---------- quiz ---------- */
@@ -3726,7 +3793,7 @@ function submit(){
   const ok=Q.picked===q.answer,first=Q.re[q.id]==null;Q.ms=Date.now()-Q.t0;
   Q.undo={id:q.id,d:day(),a:JSON.stringify(S.answers[q.id]??null),l:JSON.stringify(S.log[day()]??null),re:{...Q.re},g:first&&!Q.cram,s:!!S.susp[q.id],tg:[...tagsOf(q.id)]}; // undo a mis-click
   Q.hid=Q.noteOpen=null;countAnswer(q);
-  if(first&&!Q.cram)grade(q,ok,Q.ms,Q.conf,Q.feel); // cram mode practises without touching the schedule
+  if(first&&!Q.cram)grade(q,ok,Q.ms,Q.conf,Q.feel,Q.picked); // cram mode practises without touching the schedule
   else{const a=!first&&ans(q.id);if(a)a.relearned=(a.relearned||0)+1;save()} // a relearning attempt leaves the schedule alone
   if(Q.relearn){const a=ans(q.id);if(a){if(ok)delete a.rl;else a.rl=Date.now()+10*6e4;save()}}
   const entry={id:q.id,ok,re:!first,conf:Q.conf,feel:Q.feel,picked:Q.picked,ms:Q.ms};Q.res.push(entry);clearTimeout(mT);mirror(latest); // the session is stored at once, so its answer must be too
@@ -3784,7 +3851,7 @@ function simGo(i){const Q=ui.quiz;if(Q.i<Q.ids.length&&!Q.review)Q.spent[Q.ids[Q
 function simFinish(){
   const Q=ui.quiz;if(!Q||!Q.sim||Q.i>=Q.ids.length)return;
   if(!Q.review)Q.spent[Q.ids[Q.i]]=(Q.spent[Q.ids[Q.i]]||0)+Date.now()-Q.t0;
-  holdSave=true;try{Q.ids.forEach(id=>{const q=byId(id),pk=Q.picks[id],ok=pk===q.answer,ms=Q.spent[id]||0;if(pk!=null)countAnswer(q);if(pk!=null||ms>=2000){grade(q,ok,ms,null);if(pk==null){S.hist.at(-1)[8]=1;const L=S.log[day()];L.bl=(L.bl||0)+1}} // seen but left blank: scheduled as a miss, not counted as an answer. Running out of time says nothing about a question never read
+  holdSave=true;try{Q.ids.forEach(id=>{const q=byId(id),pk=Q.picks[id],ok=pk===q.answer,ms=Q.spent[id]||0;if(pk!=null)countAnswer(q);if(pk!=null||ms>=2000){grade(q,ok,ms,null,0,pk);if(pk==null){S.hist.at(-1)[8]=1;const L=S.log[day()];L.bl=(L.bl||0)+1}} // seen but left blank: scheduled as a miss, not counted as an answer. Running out of time says nothing about a question never read
     Q.res.push({id,ok,picked:pk,ms,un:pk==null,re:false,conf:null})})}finally{holdSave=false}
   save();
   if(ui.full){ui.full.res.push({sec:Q.sec,ok:Q.res.filter(x=>x.ok).length,n:Q.ids.length});
@@ -3868,13 +3935,15 @@ function del(id){
 }
 // One place recomputes the interval from the saved base, so rating and reason checks never compound.
 const feelNow=a=>(typeof a.rate==='number'?a.rate:{h:3,g:4,e:5}[a.rate])||a.feel||4; // letters are ratings saved before 1-5
-const nextIvl=(a,feel)=>{const cap=a.reason==='n'?1:a.reason==='p'?4:MAX_IVL,v=Math.max(1,Math.min(cap,feelIvl(a.n||a.base||a.ivl||1,feel)));return a.rep||a.last==='w'?Math.min(a.ivl,v):v}; // "lucky" returns tomorrow; "partly" within 4 days; after a miss, a repeat or an early review, a rating can only bring it sooner
-// The days a rating would really give, with the exam limit and early repeats applied.
-const nextDays=(a,feel)=>{const g=gap(nextIvl(a,feel));return a.rep||a.last==='w'?Math.max(0,Math.min(a.due-day(),g)):g};
+// The days a rating would really give, with the exam limit applied: Infinity means it never returns.
+// After a miss, or a repeat on the same day, a rating can only bring it sooner.
+const heldBack=a=>a.rep||a.last==='w';
+function nextDays(q,a,feel){if(heldBack(a)){const g=a.reason==='n'?1:a.reason==='p'?4:Infinity;return Math.max(0,Math.min(a.due-day(),feel===1?1:g))}const p=plan(q,a,feel);return p.fin?Infinity:gap(p.ivl)}
+const inDays=n=>n>=FAR/2?'never':n+'d';
 function resched(q){
   const a=ans(q.id),feel=feelNow(a);
-  a.ivl=nextIvl(a,feel);if(!a.rep&&a.last!=='w')a.ease=Math.max(1.3,Math.min(3,(a.e0||a.baseEase||a.ease||2.5)+FEEL[feel][2]));
-  a.due=a.rep||a.last==='w'?Math.min(a.due,day()+gap(a.ivl)):day()+gap(a.ivl);a.t=Math.max(Date.now(),(a.t||0)+1);save();renderWhenIdle();
+  if(heldBack(a)){a.due=day()+nextDays(q,a,feel);a.ivl=Math.max(1,Math.min(a.ivl,a.due-day()))}else apply(a,plan(q,a,feel));
+  a.t=Math.max(Date.now(),(a.t||0)+1);save();renderWhenIdle();
 }
 const rate=(q,r)=>{const a=ans(q.id);a.rate={h:3,g:4,e:5}[r]||r;a.feel=a.rate;resched(q)};
 const reason=(q,r)=>{ans(q.id).reason=r;resched(q)};
@@ -4190,9 +4259,9 @@ function statsView(){
       h('h2',{},G[0].a===G[0].b?'Answers per day':'Answers over time'),plot('Answers over time',G.map(g=>{const r=sum('r',g.a,g.b),w=sum('w',g.a,g.b);return {...g,v:[r,w,...(sj?[]:[Math.max(0,sum('n',g.a,g.b)-r-w)])]}}),{names:['Right','Missed',...(sj?[]:['Repeats and cram'])]}),
       h('h2',{},'Percent correct over time'),(g=>g.filter(x=>x.v[0]!=null).length>1?plot('Percent correct',g,{line:true,max:100,fmt:v=>v+'%',names:['Correct'],ref:a!=null?{v:a,name:'Average '+a+'%'}:null}):none('This line appears once you have 5 or more answers on two different days.'))(G.map(g=>{const m=sum('r',g.a,g.b)+sum('w',g.a,g.b);return {...g,v:[m>=5?acc(g.a,g.b):null],note:m?m+' answers':''}})),
       h('h2',{},'Road to your exam'),meter(seenQ,all.length),h('p',{class:'muted'},seenQ.toLocaleString()+' of '+all.length.toLocaleString()+' questions seen. '+(unseen?(pace14?'At your pace of '+pace14+' new a day over the last two weeks you would see the rest in '+finish+' days'+(left>0?finish<=room?', in time for your exam in '+left+' days. ':', too late for your exam in '+left+' days, since its last week brings no new ones. ':'. '):'No new questions in the last two weeks. ')+(left>0?room?'Seeing them all by then takes '+Math.ceil(unseen/room)+' new a day.':'The last week is for reviews only.':'Set your exam date at the top to see if that is enough.'):'Nothing new is left.')+(!sj&&offSubj().length?' New questions count only the subjects ticked in Settings.':'')),
-      h('h2',{},'Progress by subject'),h('div',{class:'legend'},['Not started','Still learning','Reviewing','Mastered'].map((x,i)=>h('span',{},h('i',{class:'m'+i}),x))),
-      h('div',{'data-progress':1},Object.keys(SUBJ).map(k=>{const qs=all.filter(q=>subjOf(q)===k);if(!qs.length)return null;const c={New:0,Learning:0,Reviewing:0,Mastered:0};for(const q of qs)c[mastery(ans(q.id))]++;const v=Object.values(c);
-        return h('div',{class:'stat two'},h('span',{},SUBJ[k],h('small',{},(qs.length-c.New).toLocaleString()+' of '+qs.length.toLocaleString()+' seen')),h('div',{class:'split',role:'img','aria-label':SUBJ[k]+': '+v[0]+' not started, '+v[1]+' still learning, '+v[2]+' reviewing, '+v[3]+' mastered'},v.map((x,i)=>x>0&&h('i',{class:'m'+i,style:'flex:'+x/qs.length}))),h('span',{},Math.round(100*(qs.length-c.New)/qs.length)+'% seen'))})),
+      h('h2',{},'Progress by subject'),h('div',{class:'legend'},PHASES.map((x,i)=>h('span',{},h('i',{class:'m'+i}),x))),
+      h('div',{'data-progress':1},Object.keys(SUBJ).map(k=>{const qs=all.filter(q=>subjOf(q)===k);if(!qs.length)return null;const c=Object.fromEntries(PHASES.map(x=>[x,0]));for(const q of qs)c[phase(ans(q.id))]++;const v=Object.values(c);
+        return h('div',{class:'stat two'},h('span',{},SUBJ[k],h('small',{},(qs.length-c.New).toLocaleString()+' of '+qs.length.toLocaleString()+' seen')),h('div',{class:'split',role:'img','aria-label':SUBJ[k]+': '+PHASES.map((x,i)=>x+' '+v[i]).join(', ')},v.map((x,i)=>x>0&&h('i',{class:'m'+i,style:'flex:'+x/qs.length}))),h('span',{},Math.round(100*(qs.length-c.New)/qs.length)+'% seen'))})),
       !sj&&now.length>0&&(()=>{const by_=by(now,ofQ(subjOf)),total=[...by_.values()].reduce((x,o)=>x+o.t,0)||1;
         return [h('h2',{},'Where your answering time goes'),h('div',{'data-times':1},[...by_].sort((x,y)=>y[1].t-x[1].t).map(([k,o])=>h('div',{class:'stat two'},h('span',{},SUBJ[k],h('small',{},mins(o.t))),h('div',{class:'bar'},h('i',{style:'width:'+Math.round(100*o.t/total)+'%'})),h('span',{},Math.round(100*o.t/total)+'%'))))]})(),
       (low.length||high.length)?h('div',{class:'pair'},[['Work on these',low],['Going well',high]].map(([t,l])=>l.length>0&&h('div',{},h('h2',{},t),l.map(([k,o])=>line(k,o,null,()=>practiceSet(live().filter(q=>q.topic===k&&(!sj||subjOf(q)===sj)),k)))))):none('Your weakest and strongest topics appear after 4 answers in a topic.')]};
@@ -4219,14 +4288,14 @@ function statsView(){
       causes.length>0&&[h('h2',{},'Why you miss questions'),causes.map(([c,k])=>h('div',{class:'stat'},h('span',{},c),h('div',{class:'bar'},h('i',{style:'width:'+Math.round(100*k/causes[0][1])+'%'})),h('span',{},k+(k===1?' question':' questions'))))],
       !sj&&h('details',{},h('summary',{class:'muted'},'By section and foundational concept'),[...by(now,ofQ(q=>q.section))].map(([k,o])=>line(SEC[k],o)),[...by(now,ofQ(fcOf))].sort((x,y)=>(+x[0]||99)-(+y[0]||99)).map(([k,o])=>line(k==='CARS'?'CARS passages':'FC'+k+' '+FC_NAMES[k],o)))]};
   const reviews=()=>{
-    const m={New:0,Learning:0,Reviewing:0,Mastered:0},due=Array(30).fill(0),iv=Array(6).fill(0);let over=0,susp=0;
-    for(const q of all){const x=ans(q.id);m[mastery(x)]++;if(S.susp[q.id]){susp++;continue}if(!x)continue;if(x.due<=today){if(!buried(q.id))over++}else if(x.due<=today+30)due[x.due-today-1]++;iv[x.ivl<=1?0:x.ivl<=3?1:x.ivl<=7?2:x.ivl<=14?3:x.ivl<=30?4:5]++}
-    const names={New:'Not started',Learning:'Still learning',Reviewing:'Reviewing',Mastered:'Mastered'},tot=Math.max(1,all.length),ret=Math.round(OPT().ret*100),grp=f=>{const x=now.filter(f);return {r:x.filter(e=>e[2]).length,n:x.length}};
+    const m=Object.fromEntries(PHASES.map(x=>[x,0])),due=Array(30).fill(0),iv=Array(6).fill(0);let over=0,susp=0;
+    for(const q of all){const x=ans(q.id);m[phase(x)]++;if(S.susp[q.id]){susp++;continue}if(!x)continue;if(x.due<=today){if(!buried(q.id))over++}else if(x.due<=today+30)due[x.due-today-1]++;iv[x.ivl<=1?0:x.ivl<=3?1:x.ivl<=7?2:x.ivl<=14?3:x.ivl<=30?4:5]++}
+    const names=Object.fromEntries(PHASES.map(x=>[x,x])),tot=Math.max(1,all.length),ret=Math.round(OPT().ret*100),grp=f=>{const x=now.filter(f);return {r:x.filter(e=>e[2]).length,n:x.length}};
     const hard=all.filter(q=>(ans(q.id)?.wrong||0)>=2).sort((x,y)=>ans(y.id).wrong-ans(x.id).wrong||ans(x.id).right-ans(y.id).right).slice(0,6),peak=due.indexOf(Math.max(...due)),tot30=due.reduce((x,y)=>x+y,0);
     return [
       h('h2',{},'Your cards'),h('div',{class:'split',role:'img','aria-label':Object.keys(m).map(k=>names[k]+' '+m[k]).join(', ')},Object.keys(m).map((k,i)=>m[k]>0&&h('i',{class:'m'+i,style:'flex:'+m[k]/tot}))),
       h('div',{class:'legend'},Object.keys(m).map((k,i)=>h('span',{},h('i',{class:'m'+i}),names[k]+' '+m[k].toLocaleString()))),
-      h('div',{class:'tiles'},big(over,'Due now'),big(m.Mastered,'Mastered'),big(all.filter(q=>leech(ans(q.id))).length,'Trouble questions'),big(susp,'Suspended')),
+      h('div',{class:'tiles'},big(over,'Due now'),big(m.Mature,'Mature'),big(all.filter(q=>leech(ans(q.id))).length,'Trouble questions'),big(susp,'Suspended')),
       h('h2',{},'How often you remember it'),[['New cards',grp(e=>e[6])],['Young (under 21 days)',grp(e=>!e[6]&&e[5]<21)],['Mature (21 days or more)',grp(e=>!e[6]&&e[5]>=21)]].map(([l,o])=>h('div',{class:'stat two'},h('span',{},l,h('small',{},o.n+(o.n===1?' answer':' answers'))),h('div',{class:'bar'},h('i',{style:'width:'+(pct(o.r,o.n)||0)+'%'})),h('span',{},pctText(o.r,o.n)))),
       h('p',{class:'muted'},'Mature cards are the real test of the schedule. Your target is '+ret+'%. Well below it, raise the target in Study options; well above it, you could lower it and review less.'),
       h('h2',{},'Reviews due in the next 30 days'),plot('Reviews due',due.map((v,i)=>({x:i===0?'Tomorrow':dayName(today+i+1),v:[v]})),{unit:'Reviews'}),h('p',{class:'muted'},tot30?'About '+Math.round(tot30/30*10)/10+' a day from what you have seen so far. The busiest day is '+(peak===0?'tomorrow':dayName(today+peak+1))+' with '+due[peak]+'.':'Nothing is scheduled yet.'),
@@ -4260,8 +4329,8 @@ const tabView=()=>({settings:settingsView,today:todayView,subjects:subjectsView,
 
 function pace(){
   const u=bank().filter(q=>!ans(q.id)&&inNew(q)).length,d=daysLeft();
-  const some=offSubj().length>0;
-  return u?u+' unseen'+(some?' in your ticked subjects':'')+'. At '+perDay()+'/day you finish in '+Math.ceil(u/perDay())+' days'+(d>0?' (exam in '+d+', and its last week brings no new ones).':'.'):some&&bank().some(q=>!ans(q.id))?'Nothing new is left in the subjects ticked in Settings.':'Every question has been seen.';
+  const some=offSubj().length>0,n=newPerDay();
+  return u?u+' unseen'+(some?' in your ticked subjects':'')+(n?'. At '+n+'/day you finish in '+Math.ceil(u/n)+' days':'. New questions are off')+(d>0?' (exam in '+d+', and its last week brings no new ones).':'.'):some&&bank().some(q=>!ans(q.id))?'Nothing new is left in the subjects ticked in Settings.':'Every question has been seen.';
 }
 // Weakest topics: 3+ attempts and under 75% accuracy. Drill their unseen, missed and due questions.
 function weakSet(){
@@ -4309,7 +4378,7 @@ function optionsBlock(){
     h('p',{class:'muted'},'Higher retention means more reviews. Changes apply to the next answer you give.'));
 }
 function todayView(){
-  const ws=weakSet(),due=dueIds(),L=S.log[day()]||{done:0,new:0},q=todayQueue();
+  const ws=weakSet(),due=dueIds(),q=todayQueue();
   const wk=[...Array(7)].map((_,i)=>{const d=day()+i+1,n=bank().filter(x=>!S.susp[x.id]&&ans(x.id)&&ans(x.id).due===d).length;
     return h('div',{},new Date((day()+i+1)*864e5).toLocaleDateString(undefined,{weekday:'short',timeZone:'UTC'}),h('b',{},n))});
   return h('div',{class:'card'},
@@ -4320,7 +4389,7 @@ function todayView(){
       h('div',{class:'row'},h('button',{class:'primary',onclick:resumeQ},'Resume'),askTwice('dropq','Discard','Click again to discard it',dropQ))),
     pendingF&&!pendingQ&&h('div',{class:'msg',role:'status'},h('p',{},'Full-length exam in progress: '+pendingF.res.length+' of 4 sections done.'),
       h('div',{class:'row'},h('button',{class:'primary',onclick:nextFull},'Start '+SEC[FULL[pendingF.res.length]]),askTwice('dropfull','Discard exam','Click again to discard the whole exam',dropFull))),
-    h('div',{class:'tiles'},tile(due.length,'Due for review'),tile(finalWeek()?0:Math.max(0,Math.min(perDay()-(L.new||0),live().filter(q=>!ans(q.id)&&inNew(q)).length)),'New left today'),tile(doneToday(),'Done today'),tile(streak(),'Day streak')),
+    h('div',{class:'tiles'},tile(due.length,'Due for review'),tile(counts().new,'New left today'),tile(doneToday(),'Done today'),tile(streak(),'Day streak')),
     P('goal')>0&&h('p',{class:'muted','data-goal':1},'Daily goal: '+doneToday()+' of '+P('goal')+(doneToday()>=P('goal')?'. Reached.':'')),
     finalWeek()&&h('p',{class:'msg'},'Final week: no new questions. Today is due reviews plus redos of what you missed. Print your top misses from the Plan tab.'),
     cols([h('div',{class:'row'},h('label',{class:'muted',for:'pd'},'New questions per day ',h('select',{id:'pd',onchange:e=>{setting('perDay',+e.target.value);render()}},[5,10,15,20,30].map(n=>h('option',{value:n,selected:perDay()===n},n)))),h('span',{class:'muted'},pace())),
@@ -4337,7 +4406,7 @@ function todayView(){
     (()=>{const t0=day(),d=new Set(S.hist.slice(-2000).filter(e=>tsDay(e[0]*1000)===t0).map(e=>e[1])).size,goal=q.length+d;return goal>0&&h('div',{},h('p',{class:'muted'},'Today’s set: '+Math.min(d,goal)+' of '+goal+' (repeats not counted)'),h('progress',{max:goal,value:Math.min(d,goal),'aria-label':'Today’s progress',style:'width:100%'}))})(),
     weakCatBlock(),
     h('h2',{},'Reviews coming up'),h('div',{class:'week'},wk),
-    h('p',{class:'muted'},'A missed question returns tomorrow. A correct one returns after about 3, 8 and 20 days, then at most every '+MAX_IVL+'. Each question adapts to how you do, and your 1 to 5 rating of how you feel fine-tunes it.')]));
+    h('p',{class:'muted'},'A missed question returns tomorrow. A right one returns by how sure you felt, then by the FSRS schedule Anki uses. Each subject has its own settings.')]));
 }
 
 /* ---------- Plan tab: dated blocks, CARS daily, Anki cloze export, printable summary ---------- */
@@ -4443,7 +4512,7 @@ function customStudy(){
 /* ---------- Browse: Anki-style card browser with bulk actions ---------- */
 const BSTATES={all:()=>true,new:q=>!ans(q.id),due:q=>ans(q.id)&&ans(q.id).due<=day()&&!S.susp[q.id]&&!buried(q.id),missed:q=>ans(q.id)?.last==='w',suspended:q=>S.susp[q.id],buried:q=>buried(q.id),flagged:q=>S.flags[q.id],leech:q=>S.tags[q.id]?.includes('leech')||leech(ans(q.id)),tagged:q=>tagsOf(q.id).length>0,reported:q=>tagsOf(q.id).includes(REPORT),mine:q=>isMine(q)};
 const BSORT={due:(a,b)=>(ans(a.id)?ans(a.id).due:1e9)-(ans(b.id)?ans(b.id).due:1e9),interval:(a,b)=>(ans(b.id)?.ivl||0)-(ans(a.id)?.ivl||0),ease:(a,b)=>(ans(a.id)?.ease||9)-(ans(b.id)?.ease||9),misses:(a,b)=>(ans(b.id)?.wrong||0)-(ans(a.id)?.wrong||0),subject:(a,b)=>String(subjOf(a)).localeCompare(String(subjOf(b)))||a.topic.localeCompare(b.topic),topic:(a,b)=>a.topic.localeCompare(b.topic),flag:(a,b)=>(flagOf(a.id)||9)-(flagOf(b.id)||9),bank:()=>0};
-const stateOf=q=>{const a=ans(q.id);return S.susp[q.id]?'Suspended':buried(q.id)?'Buried':!a?'New':a.due<=day()?'Due':a.last==='w'?'Learning':mastery(a)};
+const stateOf=q=>{const a=ans(q.id);return S.susp[q.id]?'Suspended':buried(q.id)?'Buried':!a?'New':a.due<=day()?'Due':phase(a)};
 // Everything about one question: what it asks, why each answer is right or wrong, your note and your history.
 function cardInfo(q){
   const a=ans(q.id),H=S.hist.filter(e=>e[1]===q.id).slice(-30).reverse(),close=()=>{ui.br.info=null;ui.edit=null;render()};
@@ -4979,12 +5048,12 @@ function quizView(){
       (!ok||Q.conf==='g')&&h('div',{class:'row'},h('span',{class:'muted'},'Why?'),CAUSES.map(c=>h('button',{class:'chip','aria-pressed':ans(q.id).cause===c,onclick:()=>{ans(q.id).cause=ans(q.id).cause===c?null:c;save();render()}},c))),
       nd>0&&h('p',{class:'muted'},'You will see this again in '+nd+(nd===1?' day.':' days.')),
       h('p',{class:'muted'},'History: '+a.right+' right, '+a.wrong+' wrong'+(a.ms?' · average '+fmt(Math.round(a.ms/Math.max(1,a.right+a.wrong)/1000)):'')),
-      h('p',{class:'muted'},'Mastery: '+mastery(a)+(a.relearned?' · relearned '+a.relearned+'×':'')),
+      h('p',{class:'muted'},'Stage: '+phase(a)+(a.relearned?' · relearned '+a.relearned+'×':'')),
       !ok&&Q.conf==='s'&&h('p',{class:'muted'},'You were sure and it was wrong. Confident mistakes are the ones worth revisiting, so it returns tomorrow'+(rq?' and again later in this session.':'.')),
       !ok&&Q.conf!=='s'&&rq&&h('p',{class:'muted'},'It comes back later in this session.'),
       Q.res[Q.i]?.re&&h('p',{class:'muted'},ok?'Relearned. Good.':'Still missing it.'),
       Q.cram&&h('p',{class:'muted'},'This answer did not change your review schedule.'),
-      ok&&!Q.cram&&Q.conf!=='g'&&h('div',{class:'row feel'},h('span',{class:'muted'},'How did it feel?'),[2,3,4,5].map(n=>h('button',{class:'chip','aria-pressed':feelNow(a)===n,title:'Next review in '+nextDays(a,n)+' day(s)',onclick:()=>rate(q,n)},n+' '+FEEL[n][0]+' · '+nextDays(a,n)+'d'))),
+      ok&&!Q.cram&&Q.conf!=='g'&&h('div',{class:'row feel'},h('span',{class:'muted'},'How did it feel?'),[2,3,4,5].map(n=>h('button',{class:'chip','aria-pressed':feelNow(a)===n,title:'Next review in '+inDays(nextDays(q,a,n)),onclick:()=>rate(q,n)},n+' '+FEEL[n][0]+' · '+inDays(nextDays(q,a,n))))),
       ok&&!Q.cram&&h('div',{class:'row'},h('span',{class:'muted'},'Right reason?'),[['y','Yes'],['p','Partly'],['n','No, lucky']].map(([k,l])=>h('button',{class:'chip','aria-pressed':a.reason===k,onclick:()=>reason(q,k)},l))),
       S.susp[q.id]&&h('p',{class:'muted'},a.leeched?'Missed '+a.wrong+' times, so it was suspended as a leech. Unsuspend it in Browse when you are ready.':'This question is suspended and will not be scheduled.'),
       h('div',{class:'row'},h('span',{class:'muted'},'Tags'),tagsOf(q.id).map(t=>h('button',{class:'chip','aria-label':'Remove tag '+t,onclick:()=>{delTag(q.id,t);save();render()}},t+' ×')),

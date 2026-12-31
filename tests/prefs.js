@@ -2,7 +2,7 @@
 const {chromium}=require('playwright'),url=require('./lib/serve');
 (async()=>{const b=await chromium.launch(),c=await b.newContext({viewport:{width:1100,height:800}}),p=await c.newPage(),errs=[],fail=[];const chk=(n,v)=>{if(!v)fail.push(n)};p.on('pageerror',e=>errs.push(String(e)));p.on('console',m=>m.type()==='log'&&process.stdout.write(m.text()+'\n'));
 const ready=()=>p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);await p.goto(url);await ready();const ev=(f,a)=>p.evaluate(f,a);
-chk('defaults behave as before',await ev(()=>MAX_IVL===45&&TARGET_S===95&&P('again')===2&&P('rate')==='y'&&P('start')==='today'&&!offSubj().length));
+chk('defaults behave as before',await ev(()=>MAX_IVL===180&&TARGET_S===95&&P('again')===2&&P('rate')==='y'&&P('start')==='today'&&!offSubj().length));
 chk('a bad stored value counts as the default',await ev(()=>{S.prefs={size:'huge',again:'2',goal:-1};const r=P('size')==='m'&&P('again')===2&&P('goal')===0;S.prefs={};return r}));
 // every control on the page changes its own setting
 await ev(()=>{ui.tab='settings';render()});

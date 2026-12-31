@@ -4,9 +4,9 @@ const {chromium}=require('playwright');
 await p.goto('file://'+require('path').join(__dirname,'..','index.html'));await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);const ev=(f,a)=>p.evaluate(f,a);
 const r=await ev(()=>{const R={},Q=SAMPLE.filter(q=>!q.card),id=i=>Q[i].id;
   // same-day repeats must not stretch the gap; a miss still resets; a late review still grows
-  for(let i=0;i<5;i++)grade(Q[0],true,1,'s');R.sameDay=ans(id(0)).ivl===3&&ans(id(0)).due===day()+3;
-  S.answers[id(1)]={ivl:20,ease:2.5,right:3,wrong:0,ms:0,due:day()+10,ld:day()-10,last:'r'};grade(Q[1],true,1,'s');R.partial=ans(id(1)).ivl>=20&&ans(id(1)).ivl<=25;
-  S.answers[id(2)]={ivl:8,ease:2.5,right:3,wrong:0,ms:0,due:day(),ld:day()-8,last:'r'};grade(Q[2],true,1,'s');R.onTime=ans(id(2)).ivl===20;
+  for(let i=0;i<5;i++)grade(Q[0],true,1,'s');{const x=ans(id(0)).due;grade(Q[0],true,1,'s');R.sameDay=ans(id(0)).due===x&&x===day()+30}
+  S.answers[id(1)]={ivl:20,ease:2.5,right:3,wrong:0,ms:0,due:day()+10,ld:day()-10,last:'r'};grade(Q[1],true,1,'s');const part=ans(id(1)).ivl;S.answers[id(1)]={ivl:20,ease:2.5,right:3,wrong:0,ms:0,due:day(),ld:day()-20,last:'r'};grade(Q[1],true,1,'s');R.partial=part>20&&part<ans(id(1)).ivl;
+  S.answers[id(2)]={ivl:8,ease:2.5,right:3,wrong:0,ms:0,due:day(),ld:day()-8,last:'r'};grade(Q[2],true,1,'s');R.onTime=ans(id(2)).ivl>=20&&ans(id(2)).ivl<=40;
   grade(Q[0],false,1,'s');R.miss=ans(id(0)).ivl===1;
   // an unsuspended leech is not suspended again by its next miss
   for(let i=0;i<8;i++)grade(Q[3],false,1);R.leech=!!S.susp[id(3)];bulk([id(3)],'unsuspend');grade(Q[3],false,1);R.leechAgain=!S.susp[id(3)];

@@ -14,7 +14,7 @@ chk('data-and-report file restores',await ev(()=>{const j=JSON.stringify({report
 await ev(()=>{S.answers={};ui.quiz=null;startQuiz([SAMPLE[1].id,SAMPLE[2].id],'T')});
 const pos=await ev(()=>order(ui.quiz,SAMPLE[1]).indexOf(SAMPLE[1].answer));
 await p.keyboard.press(String(pos+1));await p.keyboard.press('5');await p.keyboard.press('Enter');
-chk('keys pick then rate',await ev(()=>{const a=ans(SAMPLE[1].id);return a.feel===5&&a.conf.s[0]===1&&a.ivl>a.n}));
+chk('keys pick then rate',await ev(()=>{const a=ans(SAMPLE[1].id);return a.feel===5&&a.conf.s[0]===1&&a.ivl===60}));
 chk('higher feel means a longer gap',await ev(()=>{const i=[1,2,3,4,5].map(n=>{const q=SAMPLE[10+n];grade(q,true,1000,confOf(n),n);return ans(q.id).ivl});return i[0]===1&&i.join()===[...i].sort((a,b)=>a-b).join()&&i[4]>i[3]}));
 // answering again the same day
 chk('right after a miss still returns tomorrow',await ev(()=>{const q=SAMPLE[20];grade(q,false,1000,'s');grade(q,true,1000,'s',5);return ans(q.id).due===day()+1&&ans(q.id).last==='r'}));

@@ -6,11 +6,11 @@ await p.goto(require('./lib/serve'));await p.waitForFunction(()=>typeof loaded!=
 const ev=(f,a)=>p.evaluate(f,a);
 // 1. desired retention rescales the first interval; the default is unchanged
 R.ret=await ev(()=>{const out={};const ids=SAMPLE.filter(q=>!q.card).slice(0,3).map(q=>q.id);
-  for(const [i,r] of [[0,.8],[1,.9],[2,.95]]){S.opt={ret:r};delete S.answers[ids[i]];grade(byId(ids[i]),true,1000,'s');out[r]=S.answers[ids[i]].ivl}S.opt={};return out});
-chk('retention 0.9 = 3 days',R.ret[0.9]===3);chk('retention 0.8 stretches',R.ret[0.8]>3);chk('retention 0.95 shortens',R.ret[0.95]<3);
+  for(const [i,r] of [[0,.8],[1,.9],[2,.95]]){S.opt={ret:r};S.answers[ids[i]]={ivl:10,ease:2.5,right:2,wrong:0,ms:0,due:day(),ld:day()-10,last:'r'};grade(byId(ids[i]),true,1000,'s');out[r]=S.answers[ids[i]].ivl}S.opt={};return out});
+chk('retention 0.8 stretches',R.ret[0.8]>R.ret[0.9]);chk('retention 0.95 shortens',R.ret[0.95]<R.ret[0.9]);
 // 2. fuzz keeps intervals within +-5% and actually varies them
-R.fuzz=await ev(()=>{S.opt={fuzz:true};const id=SAMPLE[5].id,seen=new Set();for(let i=0;i<200;i++){S.answers[id]={ivl:7,ease:2.5,right:3,wrong:0,ms:0,due:0};grade(byId(id),true,1000,'s');seen.add(S.answers[id].ivl)}S.opt={};return [...seen].sort()});
-chk('fuzz varies',R.fuzz.length>=2);chk('fuzz in range',R.fuzz.every(n=>n>=17&&n<=19));
+R.fuzz=await ev(()=>{S.opt={fuzz:true};const seen=new Set();for(let i=0;i<200;i++){const id=SAMPLE[i].id;S.answers[id]={ivl:7,ease:2.5,right:3,wrong:0,ms:0,due:0};grade(byId(id),true,1000,'s');seen.add(S.answers[id].ivl)}S.opt={};return [...seen].sort()});
+chk('fuzz varies',R.fuzz.length>=2);chk('fuzz in range',Math.max(...R.fuzz)/Math.min(...R.fuzz)<=1.17);
 // 3. leech: the eighth miss suspends and tags the question, and it leaves the queues
 R.leech=await ev(()=>{const id=SAMPLE[6].id;delete S.answers[id];for(let i=0;i<7;i++)grade(byId(id),false,1000,'s');const before=[!!S.susp[id],tagsOf(id).slice()];grade(byId(id),false,1000,'s');
   return [before,!!S.susp[id],tagsOf(id),dueIds().includes(id),live().some(q=>q.id===id)]});
