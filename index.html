@@ -25,7 +25,7 @@
   --accent:#4cc2c9; --accent-ink:#06191b; --good:#58c98a; --good-bg:#12301f; --bad:#f08a80; --bad-bg:#3a1a17; --c0:#2ba3ab; --c1:#d9722e; --c2:#465466; color-scheme:dark}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans)}
-#app{padding:22px clamp(16px,2vw,40px) 24px;min-height:calc(100vh/var(--z,1));container-type:inline-size;display:flex;flex-direction:column;gap:18px}
+#app{padding:22px clamp(16px,2vw,40px) 24px;min-height:calc(100vh/var(--z,1));display:flex;flex-direction:column;gap:18px}
 #app>.card,#app>.stack,#app>.subjects{flex:1 0 auto}
 h1,h2,h3,p{margin:0;text-wrap:balance}p{text-wrap:pretty;max-width:110ch} h1{font:600 27px/1.2 var(--serif);letter-spacing:-.01em} h2{font-size:15px;font-weight:600}
 .sub,.muted{color:var(--muted);font-size:14px}
@@ -120,17 +120,25 @@ dialog{border:1px solid var(--line);border-radius:14px;background:var(--surface)
 .item:first-child{border-top:0}.item p{font-size:14px}
 .msg{white-space:pre-line;font-size:14px;color:var(--muted)}
 footer{font-size:12px;color:var(--muted)}
-@media print{#app{display:block!important;container-type:normal;min-height:0}.tabs,.top,footer,.noprint,.row button{display:none!important}.card *:not(:has(#sheet)):not(#sheet):not(#sheet *){display:none!important}}
+@media print{#app{display:block!important;min-height:0}.cols,.parts{display:block!important;columns:auto!important}.tabs,.top,footer,.noprint,.row button{display:none!important}.card *:not(:has(#sheet)):not(#sheet):not(#sheet *){display:none!important}}
 @media (max-width:420px){.tabs button{padding:6px 9px;font-size:14px}.stat{grid-template-columns:90px 1fr 70px}}
 @media (prefers-reduced-motion:no-preference){.bar i{transition:width .3s}}
-/* panes: side by side once the page itself (after the text size setting) is 1000px wide */
+/* panes: side by side once the page itself, after the text size setting, is wide enough. applyPrefs sets data-wide and data-tall. */
 .cols,.pane,.duo{display:flex;flex-direction:column;gap:14px;min-width:0}.parts>*+*,.part>*+*{margin-top:14px}
-@container (min-width:1000px){
+:root[data-wide]{
   .cols{display:grid;grid-template-columns:1fr 1fr;gap:40px;flex:1}.stack>.cols{gap:18px;flex:none}
-  .quiz .pane+.pane>.after:first-child{border-top:0;padding-top:0}
-  .quiz .pane+.pane{border-left:1px solid var(--line);padding-left:20px;margin-left:-20px}
-  .quiz .pane:has(.passage):not(:has(.fig)){position:sticky;top:12px;align-self:start}.quiz .pane .passage{max-height:max(300px,calc(100vh/var(--z,1) - 372px))}
-  .quiz .after>.row:last-child{position:sticky;bottom:0;z-index:2;background:var(--surface);border-top:1px solid var(--line);padding:10px 0} /* Next stays in reach under a long explanation */
+  .cols.one{grid-template-columns:1fr}.card>button,.subjects>.all{align-self:flex-start;justify-self:start;min-width:320px}
+  .quiz .pane+.pane>.after:first-child{border-top:0;padding-top:0}.quiz .pane+.pane{border-left:1px solid var(--line);padding-left:20px;margin-left:-20px}
+}
+/* a question fills the window exactly: each pane scrolls by itself, so passage, figure, choices and Next never push each other off the screen */
+:root[data-wide][data-tall]{
+  .quiz .cols{min-height:0;grid-template-rows:minmax(0,1fr)}.quiz .pane{overflow:auto;padding:4px 12px 0 4px}.quiz .pane>*{flex:none}.quiz .pane .passage{max-height:none;overflow:visible;background:none}
+  .quiz .pane:first-child{background:linear-gradient(transparent,var(--surface) 70%) bottom/100% 40px no-repeat local,linear-gradient(transparent,color-mix(in srgb,var(--ink) 22%,transparent)) bottom/100% 14px no-repeat scroll} /* more below */
+  .quiz .next{position:sticky;bottom:0;z-index:2;background:var(--surface);border-top:1px solid var(--line);padding:10px 0}
+  #app:has(.quiz .cols){height:calc(100vh/var(--z,1));min-height:0;padding-top:12px;padding-bottom:12px;gap:12px}#app>.quiz{flex:1 1 0;min-height:0}#app:has(.quiz)>footer{display:none}
+  #app:has(.quiz)>.top{padding:6px 18px}#app:has(.quiz)>.top>div:first-child{display:flex;align-items:baseline;gap:14px}#app:has(.quiz)>.top h1{font-size:19px}#app:has(.quiz)>.top label{flex-direction:row;align-items:center;gap:6px}#app:has(.quiz) #save{align-self:center;padding:6px 14px}
+}
+:root[data-wide]{
   .parts{columns:2;column-gap:40px}.part{break-inside:avoid;margin:0 0 26px!important}.parts>.lead{column-span:all;margin-bottom:14px}
   .duo{display:grid;grid-template-columns:1fr 1fr;gap:14px 40px;align-items:start}
 }
@@ -3209,7 +3217,7 @@ const ans=id=>S.answers[id];
 // Leaving a box by pressing a button: redrawing at once would take the button away before the click lands.
 let held=false,waiting=false;
 addEventListener('pointerdown',()=>{held=true},true);
-for(const e of['pointerup','pointercancel'])addEventListener(e,()=>setTimeout(()=>{held=false;if(waiting){waiting=false;render()}}),true);
+for(const e of['pointerup','pointercancel'])addEventListener(e,()=>setTimeout(()=>{held=false;if(waiting){waiting=false;renderWhenIdle()}}),true);
 const renderAfterClick=()=>{if(held)waiting=true;else render()};
 const typing=()=>/INPUT|TEXTAREA/.test(document.activeElement?.tagName);
 
@@ -3314,7 +3322,9 @@ function mirror(j){
 // Every change to a setting goes through here, so two devices can tell which change is newer.
 const P=k=>{const v=S.prefs?.[k];return PREFS[k][2].some(c=>c[0]===v)?v:PREFS[k][3]};
 const offSubj=()=>Array.isArray(S.prefs?.off)?S.prefs.off:[],inNew=q=>!offSubj().includes(subjOf(q)); // subjects that may bring new questions
-function applyPrefs(){const d=document.documentElement;d.dataset.accent=P('accent');d.dataset.font=P('font');const a=$('#app');if(a){const z={s:.9,m:1,l:1.15,xl:1.3}[P('size')];a.style.zoom=z;a.style.setProperty('--z',z)}MAX_IVL=P('maxivl');TARGET_S=P('target')}
+addEventListener('resize',()=>applyPrefs());
+// Text grows a little on a large screen, so a full-screen window is filled and not just stretched.
+function applyPrefs(){const d=document.documentElement;d.dataset.accent=P('accent');d.dataset.font=P('font');const a=$('#app');if(a){const z=Math.round({s:.9,m:1,l:1.15,xl:1.3}[P('size')]*Math.min(1.25,Math.max(1,innerWidth/1600))*100)/100;a.style.zoom=z;a.style.setProperty('--z',z);d.toggleAttribute('data-wide',innerWidth/z>=1040);d.toggleAttribute('data-tall',innerHeight/z>=480)}MAX_IVL=P('maxivl');TARGET_S=P('target')}
 function setting(k,v){S.setT[k]=Math.max(Date.now(),(S.setT[k]||0)+1);if(k==='exam'||k==='perDay'||k==='focus')S[k]=v;else if(k in PREFS||k==='off')S.prefs={...S.prefs,[k]:v};else S.opt[k]=v;save();applyPrefs()}
 const mineTs=new Set(); // every version this window wrote or took over
 let holdSave=false;
@@ -3640,6 +3650,7 @@ const CARD_FEEL=[null,'Forgot','Barely','Hard','Good','Easy'];
 const confOf=n=>n===1?'g':n<4?'u':'s',feelOf=c=>({g:1,u:3,s:4})[c]||4;
 const feelIvl=(n,feel)=>feel===1?1:Math.max(feel===2?1:2,Math.min(MAX_IVL,Math.round(n*FEEL[feel][1])));
 function grade(q,ok,ms,conf,feel){ // conf: g guess, u unsure, s sure (undefined in timed blocks and for flashcards)
+  ms=Math.max(0,Math.min(ms,3e5)); // a clock set back must not save a negative time
   const rated=!!(feel||conf);feel=feel||feelOf(conf);
   const isNew=!ans(q.id);
   const a=ans(q.id)||{ivl:0,ease:2.5,right:0,wrong:0,ms:0,due:0};
@@ -3661,14 +3672,14 @@ function grade(q,ok,ms,conf,feel){ // conf: g guess, u unsure, s sure (undefined
   a.rep=again||(early&&ok&&conf!=='g'&&gone<prev)?1:0;if(!again){a.base=a.ivl;a.baseEase=a.ease} // n and e0 let a later rating recompute without compounding
   a.rate=null;a.reason=null;
   a.due=again?wasDue:day()+gap(a.ivl);a.ld=day();a.t=Math.max(Date.now(),(a.t||0)+1);
-  ok?a.right++:a.wrong++; a.ms+=Math.min(ms,3e5); a.last=ok?'r':'w';
+  ok?a.right++:a.wrong++; a.ms+=ms; a.last=ok?'r':'w';
   if(ok)delete a.rl;else a.rl=Date.now()+10*6e4; // a miss is offered again after about ten minutes, as well as tomorrow
   if(!ok&&a.wrong-(a.lb||0)>=OPT().leechAt&&a.wrong>=a.right){S.susp[q.id]=true;addTag(q.id,'leech');a.leeched=true} // Anki's leech rule: stop wasting time on a card that will not stick
   S.answers[q.id]=a;
   const L=S.log[day()]||(S.log[day()]={done:0,ok:0,new:0});
   L.cards??=L.done||0; // done also holds sim questions left blank; the day's count is answers only
   L.done++; if(ok)L.ok++; if(isNew)L.new++;
-  S.hist.push([Math.round(Date.now()/1e3),q.id,ok?1:0,Math.round(Math.min(ms,3e5)/100),conf||'',prev,isNew?1:0,a.feel||0]); // [time, id, right, tenths of a second, confidence, interval before, new, feel 1-5]
+  S.hist.push([Math.round(Date.now()/1e3),q.id,ok?1:0,Math.round(ms/100),conf||'',prev,isNew?1:0,a.feel||0]); // [time, id, right, tenths of a second, confidence, interval before, new, feel 1-5]
   if(S.hist.length>HIST_MAX)S.hist.splice(0,S.hist.length-HIST_MAX);
   save(); return a;
 }
@@ -3719,6 +3730,7 @@ function submit(){
   if(!ok&&!Q.timed&&(Q.re[q.id]||0)<P('again')){requeue(Q,q.id);entry.rq=true}
   if(Q.timed)return go(1); // timed blocks show no explanation until the end
   Q.done=true; render();
+  const v=$('.after .verdict'),x=v?.closest('.pane');if(x&&v.getBoundingClientRect().bottom>Math.min(innerHeight,x.getBoundingClientRect().bottom)-160)v.scrollIntoView({block:'center'}); // under a long question the result would be out of sight
 }
 // Back is read-only: answered questions are shown again with their result and are never re-graded.
 function undo(){
@@ -3744,7 +3756,7 @@ function startEndless(scope){
 }
 const quizPlace=Q=>Q.title+' · '+(Q.endless?'question '+(Q.i+1)+(Q.round>1?' · round '+Q.round:'')+' · '+Q.res.filter(x=>x.ok).length+' right of '+Q.res.length:(Q.i+1)+' of '+Q.ids.length);
 // An endless session has no last question, so it gets a Finish button that shows the score.
-const endButton=Q=>h('button',{onclick:()=>{if(Q.timed&&Q.res.length)return endTimed(Q);if(!Q.endless||!Q.res.length)return leaveQuiz();Q.i=Q.ids.length;render();window.scrollTo(0,0)}},Q.endless?'Finish':'End session');
+const endButton=Q=>h('button',{onclick:()=>{if(Q.timed&&(Q.res.length||Q.picked!=null)){if(Q.picked!=null)submit();return endTimed(Q)}if(!Q.endless||!Q.res.length)return leaveQuiz();Q.i=Q.ids.length;render();window.scrollTo(0,0)}},Q.endless?'Finish':'End session');
 function go(d){const Q=ui.quiz;ui.edit=null;if(d>0&&!Q.sim)Q.ids=Q.ids.filter((id,k)=>k<=Q.i||k<Q.res.length||!(Q.re[id]&&(S.susp[id]||buried(id)))); // a suspended miss does not come back
   if(Q.endless&&d>0&&Q.i+d>=Q.ids.length-1)moreEndless(Q);Q.i+=d;const r=Q.res[Q.i];Q.picked=r?r.picked:null;Q.conf=r?r.conf:null;Q.feel=r?r.feel:null;Q.done=!!r;Q.ms=r?r.ms:0;Q.t0=Date.now();render();window.scrollTo(0,0)}
 const next=()=>go(1);
@@ -3874,6 +3886,7 @@ document.addEventListener('keydown',e=>{
   if(!ui.quiz&&ui.tab==='browse'&&!e.ctrlKey&&!e.metaKey&&!e.altKey)return browseKeys(e);
   const Q=ui.quiz;if(!Q||Q.paused||Q.i>=Q.ids.length||e.ctrlKey||e.metaKey||e.altKey||(e.key==='Enter'&&/BUTTON|SUMMARY/.test(e.target.tagName))||/TEXTAREA|SELECT/.test(e.target.tagName)||(e.target.tagName==='INPUT'&&e.target.type!=='checkbox'))return;
   if(e.key.toLowerCase()==='h'&&$('.passage')){addMark();return}
+  if(['PageDown','PageUp',' '].includes(e.key)&&!/BUTTON|SUMMARY|INPUT/.test(e.target.tagName)&&!e.target.closest?.('.passage')){const x=[...document.querySelectorAll('.quiz .pane')].at(-1);if(x&&x.scrollHeight>x.clientHeight+1){e.preventDefault();x.scrollBy(0,(e.key==='PageUp'||e.shiftKey?-.8:.8)*x.clientHeight)}return}
   if(Q.sim){ // simulation keys: 1-4 or A-D pick (again to clear), arrows move, F flags
     if(Q.review)return;const id=Q.ids[Q.i],k=e.key,j=k.length===1?Math.max('123456'.indexOf(k),'abcde'.indexOf(k.toLowerCase())):-1;
     if(k==='ArrowRight'&&Q.i+1<Q.ids.length)simGo(Q.i+1);
@@ -3939,6 +3952,7 @@ function nap(){
   if(!Q||Q.paused||Q.i>=Q.ids.length)return;
   Q.t0+=gap;if(Q.deadline){Q.deadline+=gap;pause()}
 }
+for(const e of['pointerdown','keydown','click'])addEventListener(e,nap,true); // before the press does anything: its own times must not be moved
 function pause(){ui.quiz.paused=Date.now();render()}
 function unpause(){const Q=ui.quiz,d=Date.now()-Q.paused;Q.deadline+=d;Q.t0+=d;delete Q.paused;render()}
 const pauseButton=Q=>Q.timed&&h('button',{onclick:pause},'Pause');
@@ -3969,6 +3983,7 @@ function showKeys(){
 }
 // The Mac app's menus call this. A running session is never left by a shortcut.
 window.__menu=cmd=>{
+  nap();
   if(cmd==='folder'){ui.folder=null;if(!ui.quiz)render();return}
   if(cmd==='help')return showKeys();
   if(cmd==='history')return exportHistory();
@@ -4050,19 +4065,20 @@ let armT=null;function disarm(){ui.sure=ui.confirmDel=ui.confirmForget=ui.delPac
 let passAt=[],back={},wasQ=false; // where you were before a session, to return to it
 const exitTab=()=>ui.full&&ui.full.res.length<FULL.length?'today':ui.tab,leaveQuiz=()=>{ui.tab=exitTab();ui.quiz=null;render();window.scrollTo(0,back.tab===ui.tab?back.y:0)};
 function render(){
-  nap();if(ui.quiz&&!wasQ)back={tab:ui.tab,y:window.scrollY};wasQ=!!ui.quiz;
+  if(ui.quiz&&!wasQ){back={tab:ui.tab,y:window.scrollY};passAt=[]}wasQ=!!ui.quiz;
   applyPrefs();
   if(!ui.quiz&&ui.full)keepFull(); // left part way: keep it so Today can offer the next section
   clearInterval(tick);snapQuiz();if(loaded)snapCars();drawnDay=day();
   // a "click again" that was not followed through does not wait for you on another screen
   const place=ui.quiz?'quiz '+ui.quiz.i:ui.tab;const same=place===lastPlace;if(!same){if(lastPlace!=null)disarm();lastPlace=place}
-  const folds=()=>[...$('#app').querySelectorAll('details')],open=same?folds().map(d=>d.open&&d.firstChild.textContent):[];
+  const folds=()=>[...$('#app').querySelectorAll('details:not(.noted details,.notefold)')],open=same?folds().map(d=>d.open&&d.firstChild.textContent):[],panes=()=>[...$('#app').querySelectorAll('.quiz .pane')],tops=same?panes().map(x=>x.scrollTop):[];
   clearTimeout(armT);if(ui.confirmDel||ui.confirmForget||ui.delPack||ui.confirmBak||ui.confirmReset)armT=setTimeout(()=>{disarm();if(!ui.edit&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName))render()},10000); // a forgotten first press must not make the next one final
-  const old=$('.passage');if(old)passAt=[old.textContent,old.scrollTop];
+  const old=$('.passage');if(old)passAt=[old.textContent,old.scrollTop,old.closest('.pane')?.scrollTop];
   const f=document.activeElement,named=e=>e.id||e.getAttribute('aria-label')||e.textContent,kept=!ui.quiz&&f&&$('#app').contains(f)&&f.matches('button:focus-visible,input[type=checkbox]:focus-visible,select:focus-visible,summary:focus-visible')&&[f.tagName,named(f)];
   $('#app').replaceChildren(header(),...(ui.quiz?[ui.quiz.paused?pausedView():quizView()]:[nav(),tabView()]),footer());
   folds().forEach((d,i)=>{if(open[i]&&d.firstChild.textContent===open[i])d.open=true}); // what you unfolded stays unfolded
-  const now=$('.passage');if(now&&now.textContent===passAt[0])now.scrollTop=passAt[1];
+  panes().forEach((x,i)=>{x.scrollTop=tops[i]||0});
+  const now=$('.passage');if(now&&now.textContent===passAt[0]){now.scrollTop=passAt[1];const x=now.closest('.quiz .pane');if(x)x.scrollTop=passAt[2]||0}
   if(kept&&kept[1]){const m=[...$('#app').querySelectorAll(kept[0])].filter(e=>named(e)===kept[1]);if(m.length===1)m[0].focus({preventScroll:true})} // never land on another item's button
 
   paintMarks();
@@ -4071,7 +4087,7 @@ function render(){
 const countdown=()=>{const days=daysLeft();return days==null?'Set your exam date to see the countdown.':days>0?days+' days to your exam':days===0?'Exam day. Good luck.':'Exam date has passed.'};
 function redrawAroundDate(){const top=$('.top');top.querySelector('.sub').textContent=countdown();if(ui.quiz)return;while(top.nextSibling)top.nextSibling.remove();top.after(nav(),tabView(),footer())}
 // Two panes: side by side in a wide window, one under the other in a narrow one.
-const cols=(a,b)=>h('div',{class:'cols'},h('div',{class:'pane'},a),h('div',{class:'pane'},b));
+const cols=(a,b)=>h('div',{class:b?'cols':'cols one'},h('div',{class:'pane'},a),b&&h('div',{class:'pane'},b));
 // Each heading stays with what follows it, so a wide window can set the parts side by side.
 function parts(list){
   const out=[];for(const x of [list].flat(Infinity))if(x){if(x.matches('h2,.pair'))out.push([]);(out.at(-1)||out).push(x)}
@@ -4460,7 +4476,7 @@ function browseView(){
   const opt=(v,l,c)=>h('option',{value:v,selected:c===v},l);
   const reset=()=>{B.page=0;B.sel={};B.cur=0;B.last=null;render()};
   const hd=(k,l)=>h('th',{},h('button',{'aria-label':'Sort by '+l,onclick:()=>{if(B.sort===k)B.rev=!B.rev;else{B.sort=k;B.rev=false}render()}},l+(B.sort===k?(B.rev?' ▴':' ▾'):'')));
-  const mine=chosen.filter(id=>isMine(byId(id))),showsSusp=B.st==='suspended'||/(^|\s)is:suspended/.test(fold(B.kw)),showsBur=B.st==='buried',study=chosen.length?chosen:rows.filter(q=>(showsSusp||!S.susp[q.id])&&(showsBur||!buried(q.id))).map(q=>q.id);
+  const mine=chosen.filter(id=>isMine(byId(id))),showsSusp=B.st==='suspended'||/(^|\s)is:suspended/.test(fold(B.kw)),showsBur=B.st==='buried'||/(^|\s)is:buried/.test(fold(B.kw)),study=chosen.length?chosen:rows.filter(q=>(showsSusp||!S.susp[q.id])&&(showsBur||!buried(q.id))).map(q=>q.id);
   return h('div',{class:'card'},
     h('input',{id:'bk','aria-label':'Search',placeholder:'Search. Try  is:due subject:bio  or  "cell cycle" -is:new',value:B.kw,style:'width:100%',
       ...liveInput(v=>{if(v===B.kw)return false;B.kw=v;B.page=0;B.sel={};B.cur=0;B.last=null},()=>{B.cur=0;render()})}),
@@ -4695,7 +4711,7 @@ function examsView(){
     h('h2',{},'Practice exam scores'),
     h('p',{class:'muted'},dl==null?'Set your exam date at the top for a countdown.':dl+' days to your exam.'),
     h('div',{class:'row'},
-      h('input',{id:'en','aria-label':'Exam name',list:'exl',value:E.name,oninput:e=>E.name=e.target.value}),h('datalist',{id:'exl'},EXAMS.map(x=>h('option',{value:x}))),
+      h('input',{id:'en',size:24,'aria-label':'Exam name',list:'exl',value:E.name,oninput:e=>E.name=e.target.value}),h('datalist',{id:'exl'},EXAMS.map(x=>h('option',{value:x}))),
       h('input',{id:'ed',type:'date','aria-label':'Exam date',value:E.date,oninput:e=>E.date=e.target.value})),
     h('div',{class:'row'},SCORE_SECS.map(([k,l])=>h('input',{id:'es'+k,type:'number',min:118,max:132,placeholder:l,'aria-label':l+' score',style:'width:9em',value:E.s[k]??'',oninput:e=>E.s[k]=e.target.value})),
       h('button',{class:'primary',onclick:saveScore},'Save score')),said('score'),
@@ -4705,7 +4721,7 @@ function examsView(){
     h('h2',{},'Log a missed question'),
     h('p',{class:'muted'},'Log each miss from a full length or Section Bank set by number. No question text is stored. Each miss returns on the repeat schedule.'),
     h('div',{class:'row'},
-      h('input',{id:'rx','aria-label':'Exam for this miss',list:'exl',value:E.name,oninput:e=>E.name=e.target.value}),
+      h('input',{id:'rx',size:24,'aria-label':'Exam for this miss',list:'exl',value:E.name,oninput:e=>E.name=e.target.value}),
       h('select',{id:'rs','aria-label':'Section',onchange:e=>{E.rs=e.target.value;E.rc=Object.keys(CATS).find(c=>catSec(c)===E.rs);render()}},Object.entries(SEC).map(([k,l])=>opt(k,l,E.rs))),
       h('input',{id:'rn','aria-label':'Question number',type:'number',min:1,placeholder:'Q #',style:'width:5em',value:E.n,oninput:e=>E.n=e.target.value})),
     h('div',{class:'row'},
@@ -4800,7 +4816,7 @@ function clean(r){
   return {id:newId(),pack:String(r.pack||'').slice(0,60)||undefined,cat:CATS[r.cat]?r.cat:undefined,section,topic:merged(section,String(r.topic||'General').slice(0,60)),passage:typeof r.passage==='string'?r.passage:'',q:r.q,choices:r.ai&&r.choices.every(c=>/^\s*[A-F][.)]\s+/.test(c))?r.choices.map(c=>c.replace(/^\s*[A-F][.)]\s+/,'')):r.choices,answer:r.answer,why:String(r.why||''),subj,lvl:[1,2,3].includes(r.lvl)?r.lvl:undefined,ex:Array.isArray(r.ex)&&r.ex.length===r.choices.length&&r.ex.every(x=>typeof x==='string')?r.ex:undefined,ai:!!r.ai,fc:Number.isInteger(r.fc)&&r.fc>=1&&r.fc<=10?r.fc:undefined};
 }
 // Anki marks its own text exports with #html:true; only then is a < certain to be markup and not part of the text.
-const tsvCards=t=>{const html=/^#html:true/m.test(t),plain=x=>{x=x.replace(html?/<br\s*\/?>|<\/?(div|p|li)\b[^>]*>/gi:/<br\s*\/?>/gi,'\n');return (html?new DOMParser().parseFromString(x,'text/html').body.textContent.replace(/\n{2,}/g,'\n'):x).trim()};
+const tsvCards=t=>{const html=/^#html:true/m.test(t),plain=x=>{if(html)x=x.replace(/<img\b[^>]*>/gi,'[picture]');x=x.replace(html?/<br\s*\/?>|<\/?(div|p|li)\b[^>]*>/gi:/<br\s*\/?>/gi,'\n');return (html?new DOMParser().parseFromString(x,'text/html').body.textContent.replace(/\n{2,}/g,'\n'):x).trim()};
   return t.split('\n').map(l=>l.split('\t')).filter(r=>r.length>=2&&r[0].trim()&&!/^front\tback$/i.test(r[0].trim()+'\t'+r[1].trim())).map(r=>({front:plain(r[0]),back:plain(r[1]),section:r[2]?.trim(),topic:r[3]?.trim()}))};
 // ---- spreadsheet-style banks: CSV or TSV with a header row
 function parseTable(t){
@@ -4929,7 +4945,7 @@ function cramAfter(q,o,ok,Q){
     h('p',{class:'why'},q.why||'No explanation was added for this question.'),
     q.ex&&(fold=>h(fold?'details':'div',{class:'exs'},h(fold?'summary':'p',{class:'muted'},'Why each choice is right or wrong'),o.map((idx,pos)=>h('p',{class:'muted',style:idx===q.answer?'font-weight:600':''},h('b',{},'ABCDEF'[pos]+(idx===q.answer?' ✓ ':' ✗ ')),q.ex[idx]||'This choice was edited, so its old reason was removed.'))))(P('each')==='fold'),picBlock(q),
     h('p',{class:'muted'},'Cram mode: this answer was not added to your review schedule.'),noteBox(q),
-    h('div',{class:'row'},h('button',{onclick:()=>toggleFlag(q.id)},S.flags[q.id]?'Saved for later ✓':'Save for later'),reportButton(q),h('button',{class:'primary',onclick:next},Q.i+1<Q.ids.length?'Next question':'Finish')));
+    h('div',{class:'row'},h('button',{onclick:()=>toggleFlag(q.id)},S.flags[q.id]?'Saved for later ✓':'Save for later'),reportButton(q)),h('div',{class:'row next'},h('button',{class:'primary',onclick:next},Q.i+1<Q.ids.length?'Next question':'Finish')));
 }
 function quizView(){
   const Q=ui.quiz;
@@ -4937,7 +4953,7 @@ function quizView(){
   if(Q.sim)return simView();
   const q=byId(Q.ids[Q.i]);if(q.card)return cardView(Q,q);
   const o=order(Q,q),ok=Q.picked===q.answer,a=ans(q.id);
-  if(!Q.done){const t0=Q.t0;tick=setInterval(()=>{nap();const e=$('#timer');if(!e||Q.paused)return;if(Q.timed){const r=Math.ceil((Q.deadline-Date.now())/1000);if(r<=0){if(Q.picked!=null&&!Q.done)submit();endTimed(Q);return}e.textContent=fmt(r)+' left';e.classList.toggle('over',r<60);return}const s=Math.floor((Date.now()-t0)/1000);e.textContent=fmt(s);e.classList.toggle('over',s>TARGET_S)},1000)}
+  if(!Q.done){tick=setInterval(()=>{nap();const e=$('#timer');if(!e||Q.paused)return;if(Q.timed){const r=Math.ceil((Q.deadline-Date.now())/1000);if(r<=0){if(Q.picked!=null&&!Q.done)submit();endTimed(Q);return}e.textContent=fmt(r)+' left';e.classList.toggle('over',r<60);return}const s=Math.floor((Date.now()-Q.t0)/1000);e.textContent=fmt(s);e.classList.toggle('over',s>TARGET_S)},1000)}
   const secs=Math.round(Q.ms/1000),nd=ans(q.id)?ans(q.id).due-day():0,rq=Q.res[Q.i]?.rq;
   const sk=Q.struck[Q.i]||(Q.struck[Q.i]={}),strike=idx=>{sk[idx]=!sk[idx];render()};
   const top=[(P('topic')==='y'||Q.done||q.ai)&&h('span',{class:'tag'},(P('topic')==='y'||Q.done?SUBJ[subjOf(q)]+' · '+q.topic+(q.lvl?' · '+LVL[q.lvl]:''):'')+(q.ai?' · AI-written, verify':'')),
@@ -4949,7 +4965,7 @@ function quizView(){
         h('button',{class:'choice'+(Q.done?(idx===q.answer?' good':idx===Q.picked?' bad':''):'')+(sk[idx]?' struck':''),role:'radio','aria-checked':Q.picked===idx,disabled:Q.done,onclick:()=>{Q.picked=idx;render()},oncontextmenu:e=>{e.preventDefault();if(!Q.done)strike(idx)}},
           h('b',{},'ABCDEF'[pos]),h('span',{},q.choices[idx])),
         !Q.done&&h('button',{class:'x','aria-label':'Cross out choice '+'ABCDEF'[pos],'aria-pressed':!!sk[idx],onclick:()=>strike(idx)},'✕'))))];
-  const split=q.passage||q.fig?rest=>cols(top,[ask,rest]):rest=>cols([top,ask],rest); // with a passage, the question sits beside it
+  const split=q.passage||q.fig?rest=>cols(top,[ask,rest]):rest=>Q.done?cols([top,ask],rest):cols([top,ask,rest]); // with a passage, the question sits beside it
   return h('div',{class:'card quiz'},
     h('div',{class:'qhead'},h('span',{},quizPlace(Q)),
       h('span',{},Q.i>0&&!Q.timed&&h('button',{onclick:()=>go(-1)},'← Back'),' ',(Q.timed||P('clock')==='y')&&h('span',{id:'timer',class:'timer'},Q.timed?fmt(Math.max(0,Math.ceil((Q.deadline-Date.now())/1000)))+' left':fmt(Q.done?secs:Math.floor((Date.now()-Q.t0)/1000))),' ',pauseButton(Q),' ',endButton(Q))),
@@ -4979,8 +4995,8 @@ function quizView(){
         h('button',{onclick:()=>{S.susp[q.id]?unsuspend(q.id):(S.susp[q.id]=true);save();render()}},S.susp[q.id]?'Unsuspend':'Suspend'),
         !S.susp[q.id]&&h('button',{onclick:()=>{buried(q.id)?delete S.bury[q.id]:(S.bury[q.id]=day()+1);save();render()}},buried(q.id)?'Unbury':'Bury until tomorrow'),
         S.custom.some(c=>c.id===q.id)&&h('button',{onclick:()=>{ui.edit=q.id;render()}},'Edit question'),
-        S.custom.some(c=>c.id===q.id)&&delButton(q,'Delete question'),
-        h('button',{class:'primary',onclick:next},Q.i+1<Q.ids.length?'Next question':'Finish'))))
+        S.custom.some(c=>c.id===q.id)&&delButton(q,'Delete question')),
+      h('div',{class:'row next'},h('button',{class:'primary',onclick:next},Q.i+1<Q.ids.length?'Next question':'Finish'))))
     :h('div',{class:'ai'},
       !Q.timed&&noteFold(Q,q),
       !Q.timed&&P('rate')==='y'&&h('div',{class:'row feel','role':'group','aria-label':'How good do you feel about your answer, 1 to 5'},h('span',{class:'muted'},'How good do you feel about it?'),[1,2,3,4,5].map(n=>h('button',{class:'chip','data-feel':n,'aria-pressed':Q.feel===n,onclick:()=>{setFeel(Q,n);render()}},n+' '+FEEL[n][0]))),
@@ -5073,7 +5089,7 @@ function cardView(Q,q){
   return h('div',{class:'card quiz'},
     h('div',{class:'qhead'},h('span',{},quizPlace(Q)),
       h('span',{},Q.i>0&&!Q.timed&&h('button',{onclick:()=>go(-1)},'← Back'),' ',endButton(Q))),
-    cols([h('span',{class:'tag'},(P('topic')==='y'||Q.picked!=null||Q.done?SEC[q.section]+' · '+q.topic+' · ':'')+(q.ext?'External question':'Flashcard')),
+    (shown?cols:(a,b)=>cols([a,b]))([h('span',{class:'tag'},(P('topic')==='y'||Q.picked!=null||Q.done?SEC[q.section]+' · '+q.topic+' · ':'')+(q.ext?'External question':'Flashcard')),
     quizTools(Q,q),
     h('p',{class:'stem'},q.q),
     q.ext&&!shown&&h('p',{class:'muted'},'Redo it where you found it, then show the answer and rate how it went.')],[

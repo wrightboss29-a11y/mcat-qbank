@@ -9,6 +9,13 @@ chk('sleep pauses the exam and gives the time back',await ev(()=>!!ui.quiz.pause
 await p.click('text=Resume');chk('the exam goes on after Resume',await ev(()=>ui.quiz.i===1&&!ui.quiz.paused));await ev(()=>{ui.quiz=null;render()});
 await ev(()=>{startQuiz([SAMPLE[0].id],'x');const now=Date.now;Date.now=()=>now()+72e5});await p.waitForTimeout(1500);
 chk('sleep is not counted as time on a question',await ev(()=>Date.now()-ui.quiz.t0<1e4));await ev(()=>{ui.quiz=null;render()});
+// waking the Mac by pressing a button, before any timer has run
+const wake=()=>ev(()=>{const now=Date.now;Date.now=()=>now()+72e5});
+await ev(()=>{startQuiz([SAMPLE[1].id,SAMPLE[2].id],'x');ui.quiz.picked=0;setFeel(ui.quiz,3);submit()});await wake();await p.keyboard.press('Enter');await p.waitForTimeout(300);await p.keyboard.press('1');await p.keyboard.press('3');await p.keyboard.press('Enter');
+chk('the first answer after waking has a sane time',await ev(()=>{const m=S.answers[SAMPLE[2].id].ms,t=S.hist.at(-1)[3];return m>=0&&m<2e4&&t>=0&&t<200}));
+await ev(()=>{ui.quiz=null;startSim('CP');pause()});await wake();await p.click('text=Resume');chk('a paused exam resumes at the first press after waking',await ev(()=>!ui.quiz.paused&&Math.abs(ui.quiz.deadline-Date.now()-95*6e4)<5e3));
+await ev(()=>{ui.quiz=null;ui.tab='practice';render()});await wake();await p.click('button:has-text("Chem/Phys (")');chk('an exam started after waking has its full time',await ev(()=>!ui.quiz.paused&&Math.abs(ui.quiz.deadline-Date.now()-95*6e4)<5e3));
+await ev(()=>{ui.quiz=null;startQuiz([SAMPLE[3].id],'x');ui.quiz.t0=Date.now()+36e5;ui.quiz.picked=0;setFeel(ui.quiz,3);submit()});chk('a clock set back never saves a negative time',await ev(()=>S.answers[SAMPLE[3].id].ms===0&&S.hist.at(-1)[3]===0));await ev(()=>{ui.quiz=null;render()});
 // back to the same place
 await ev(()=>{const Q=SAMPLE.filter(q=>!q.card);for(let i=0;i<30;i++)setNote(Q[i].id,'note '+i);setNote(Q[0].id,Array(25).fill('a line').join('\n'));ui.tab='notes';render();scrollTo(0,1200)});
 await ev(()=>startQuiz([SAMPLE[5].id],'Notes'));await p.click('text=End session');chk('End session returns to the same place',await ev(()=>ui.tab==='notes'&&Math.abs(scrollY-1200)<5));
@@ -17,6 +24,7 @@ chk('a long note is shown in more than two lines',await ev(()=>[...document.quer
 // a tag that no question has any more
 for(const t of ['browse','practice'])chk(t+' forgets a tag that is gone',await ev(t=>{const id=SAMPLE[0].id;addTag(id,'odd');ui.tab=t;render();const F=t==='browse'?ui.br:ui.pf;F.tag='odd';render();delTag(id,'odd');render();return F.tag===''},t));
 chk('buried questions stay out of Study these',await ev(()=>{ui.tab='browse';S.bury[SAMPLE[0].id]=day()+1;render();[...document.querySelectorAll('button')].find(b=>/^Study these/.test(b.textContent)).click();const r=!ui.quiz.ids.includes(SAMPLE[0].id);ui.quiz=null;S.bury={};render();return r}));
+chk('unless buried ones are asked for',await ev(()=>{S.bury[SAMPLE[0].id]=day()+1;ui.br.kw='is:buried';render();const r=/^Study these 1$/m.test(document.querySelector('#app').innerText);S.bury={};ui.br.kw='';render();return r}));
 chk('search tips stay open while typing',await ev(async()=>{document.querySelector('.card details summary').click();await new Promise(r=>setTimeout(r,50));ui.br.kw='cell';render();return document.querySelector('.card details').open}));
 // the printed page has the summary and nothing else, and its text is not squeezed
 await ev(()=>{for(let i=0;i<20;i++){grade(SAMPLE[i],false,900,'s');ans(SAMPLE[i].id).cause=CAUSES[i%3]}ui.tab='plan';ui.sheet=true;render()});
@@ -39,6 +47,8 @@ await ev(()=>{ui.quiz=null;ui.full=null;pendingF=null;render()});
 await ev(()=>{startQuiz([SAMPLE[200].id,SAMPLE[201].id],'x');ui.quiz.picked=0;setFeel(ui.quiz,3);submit()});await p.fill('#tg','mytag');
 const slow=async s=>{const r=await p.locator(s).last().boundingBox();await p.mouse.move(r.x+r.width/2,r.y+r.height/2);await p.mouse.down();await p.waitForTimeout(80);await p.mouse.up();await p.waitForTimeout(80)};
 await slow('text=Next question');chk('Next works at the first click after typing a tag',await ev(()=>ui.quiz.i===1&&S.tags[SAMPLE[200].id].includes('mytag')));
+await ev(()=>{ui.quiz=null;startQuiz([SAMPLE[202].id],'x');ui.quiz.picked=0;setFeel(ui.quiz,3);submit()});await p.fill('#tg','two');await p.click('#note');await p.keyboard.type('foo',{delay:40});
+chk('typing in the note right after a tag is kept',await ev(()=>S.notes[SAMPLE[202].id]==='foo'&&!S.flags[SAMPLE[202].id]));
 await ev(()=>{ui.quiz=null;ui.tab='practice';render()});await p.fill('#pk','enzyme');await p.waitForTimeout(300);await slow('text=Start practice');chk('Start works at the first click after typing a search',await ev(()=>!!ui.quiz&&ui.quiz.ids.every(id=>/enzym/i.test(JSON.stringify(byId(id))))));
 // messages appear by the button that was pressed
 await ev(()=>{ui.quiz=null;ui.pf.kw='';ui.tab='exams';render()});await p.click('text=Save score');chk('a score error shows on the screen',await ev(()=>{const r=document.querySelector('.msg').getBoundingClientRect(),s=[...document.querySelectorAll('button')].find(b=>b.textContent==='Save score').getBoundingClientRect();return r.top>s.top&&r.top-s.bottom<40}));
