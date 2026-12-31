@@ -58,9 +58,10 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .decks .nm{display:flex;align-items:center;gap:4px}.decks .nm .link{flex:1;padding:8px 2px}.decks .nm .link:hover{text-decoration:underline}.decks .kid .nm{padding-left:24px}.decks .tri{flex:none;width:22px;border:0;background:none;padding:6px 0;color:var(--muted)}.decks .gear{border:0;background:none;padding:4px 8px;font-size:17px;color:var(--muted)}
 @media(max-width:600px){.decks{font-size:14px}.decks .more{display:none}.decks td,.decks th{padding:2px}.decks td+td,.decks th+th{min-width:24px}.decks .gear{padding:4px 2px}.decks .nm{gap:0}.decks .tri{width:16px}.decks .kid .nm{padding-left:8px}}
 @media(max-width:360px){.decks .nm .link{min-width:0;overflow-wrap:anywhere}.decks .tri{width:12px}.decks .kid .nm{padding-left:4px}} /* biggest text on the smallest window: long names may break */
-.subjects>.decklist,.subjects>.run,.subjects>.folder{grid-column:1/-1}.decklist{width:min(100%,920px);justify-self:center}.folder{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+@media(max-width:600px){:root:is([data-view="comfort"],[data-view="large"],[data-view="focus"]) .decks{font-size:14px}:root:is([data-view="comfort"],[data-view="large"],[data-view="focus"]) .decks :is(td,th){padding:3px 2px}:root:is([data-view="comfort"],[data-view="large"],[data-view="focus"]) .decks .nm .link{min-width:0;overflow-wrap:anywhere}}
+.subjects>.decklist,.subjects>.run,.subjects>.folder{grid-column:1/-1}.folder{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
 .run{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px;align-items:start;grid-auto-flow:row dense}.run>.open{grid-column:1/-1}
-.ds{width:min(100%,720px);align-self:center}.ds input[type=number]{width:6.5em}.ds .err{flex-basis:100%;color:var(--bad)}.ds .err:empty{display:none}.ds [aria-invalid="true"]{border-color:var(--bad)}
+.ds{width:min(100%,720px);align-self:center}.ds input[type=number]{width:6.5em}.ds label>select{margin-left:8px}.ds .err{flex-basis:100%;color:var(--bad)}.ds .err:empty{display:none}.ds [aria-invalid="true"]{border-color:var(--bad)}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:14px;box-shadow:var(--shadow);min-width:0}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
 .tile{background:linear-gradient(180deg,var(--tint),var(--surface) 75%);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
@@ -193,7 +194,7 @@ textarea[id^=note]{field-sizing:content;min-height:4.4em;max-height:24em}
 :root[data-view="large"]{--sans:Verdana,"Atkinson Hyperlegible",system-ui,sans-serif;--serif:var(--sans)}
 :root[data-view="large"] :is(.sub,.muted,.msg,.item p,.qhead,.stat,.stat small,.tile span,.tile em,.chip,table,.pref small,.top label,.week div,.tag,.legend,footer,.pics figcaption,.pics small,.grid small,.cats small,.frame .y,.frame .x){font-size:16px}
 :root[data-view="large"]{
-  button:not(.pic,.link,th button,.cats button,.seg button,.tabs button){padding:12px 18px}.tabs button{padding:11px 9px}.choice b{width:30px;height:30px;font-size:15px}.feel .chip{padding:7px 10px}.choices{gap:14px}.card{padding:24px;gap:20px}
+  button:not(.pic,.link,.gear,.tri,th button,.cats button,.seg button,.tabs button){padding:12px 18px}.tabs button{padding:11px 9px}.choice b{width:30px;height:30px;font-size:15px}.feel .chip{padding:7px 10px}.choices{gap:14px}.card{padding:24px;gap:20px}
 }
 :root[data-view="focus"]{
   #app{gap:26px}#app>*{width:100%;max-width:900px;align-self:center}.card{padding:28px;gap:24px}.cols,.pane{gap:24px}.quiz .passage{max-height:none;overflow:visible;background:none}
@@ -4881,14 +4882,16 @@ function deckTable(all=counts()){
       ui.dry===name&&none&&h('tr',{},h('td',{colspan:7},h('div',{class:'row',role:'status'},h('span',{},'Nothing left today in '+name+'.'+(over()?' '+over()+' more are due, past the daily limit.':'')),
         h('button',{'aria-label':'Practice 10 in '+name,disabled:!extra().length,onclick:()=>practiceSet(extra(),name)},'Practice 10'))))];
   };
-  return h('table',{class:'decks'},
+  const D=Object.keys(SUBJ).map(deck),share=[D.filter(d=>d.new==null).length>1&&perDay()+' new questions',D.filter(d=>d.rev==null).length>1&&OPT().maxRev+' reviews'].filter(Boolean);
+  return [h('table',{class:'decks'},
     h('tr',{},h('th',{},'Deck'),h('th',{class:'t-new'},'New'),h('th',{class:'t-learn'},'Learn'),h('th',{class:'t-due'},'Due'),h('th',{class:'more'},'Young'),h('th',{class:'more'},'Mature'),h('th',{'aria-label':'Settings'})),
     row('All decks',null,{cls:'total',c:all}),
     FOLDERS.map(([name,keys])=>{
       if(keys.length<2)return row(SUBJ[keys[0]],keys,{gear:keys[0]});
       const open=!ui.shut?.[name];
       return [row(name,keys,{tri:h('button',{class:'tri','aria-label':name+' folder','aria-expanded':String(open),onclick:()=>{ui.shut={...ui.shut,[name]:open};render()}},open?'▾':'▸')}),
-        open&&keys.map(k=>row(SUBJ[k],[k],{cls:'kid',gear:k}))]}));
+        open&&keys.map(k=>row(SUBJ[k],[k],{cls:'kid',gear:k}))]})),
+    share.length>0&&h('p',{class:'muted'},'Subjects share '+share.join(' and ')+' a day, so the rows can add up to more than All decks. The gear gives a subject its own limits.')];
 }
 
 /* ---------- settings of one subject ---------- */
