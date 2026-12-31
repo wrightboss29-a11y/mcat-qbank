@@ -12,7 +12,7 @@ await p.waitForSelector('#save:text-is("Save")',{timeout:6000});
 await ev(()=>{startQuiz([SAMPLE[0].id],'x')});await p.click('#save');
 chk('there during a question',await ev(()=>!!ui.quiz&&!!document.querySelector('#save')&&document.activeElement.id!=='save'));
 // a Mac disk that refuses the write is never reported as saved
-await ev(()=>{window.mcatApp={persist:async()=>false,backup:async()=>false,snapshot:()=>{},badge:()=>{},ready:()=>{}};ui.quiz=null;render()});
+await ev(()=>{window.mcatApp={persist:async()=>false,backup:async()=>true,snapshot:()=>{},badge:()=>{},ready:()=>{}};ui.quiz=null;render()});
 await p.click('#save');await p.waitForSelector('#save:text-is("Not saved")');chk('says why',await ev(()=>!!document.querySelector('#nosave')));
 await ev(()=>{mcatApp.persist=async()=>true});await p.click('#save');await p.waitForSelector('#save:text-is("Saved ✓")');chk('clears once it works',await ev(()=>!document.querySelector('#nosave')));
 // updates: every installed copy accepts a new file only if it looks like this, and the Mac app finds your data by these names

@@ -13,6 +13,7 @@ for(const f of fs.readdirSync(fx).filter(f=>/^save-.*\.json$/.test(f))){
     const now=await p.evaluate(()=>JSON.parse(JSON.stringify(S)));
     for(const k of['answers','notes','flags','tags','susp','bury','log','opt','exams','cars','focus','exam','perDay','hist'])
       chk(when+' '+k,JSON.stringify(now[k])===JSON.stringify(old[k]));
+    chk(when+' settings',JSON.stringify(now.prefs)===JSON.stringify(old.prefs||{}));
     chk(when+' own questions',old.custom.every(q=>now.custom.some(c=>c.id===q.id&&c.q===q.q&&JSON.stringify(c.choices)===JSON.stringify(q.choices))));
     chk(when+' every answered question still exists',await p.evaluate(()=>Object.keys(S.answers).every(id=>byId(id))));
     if(when==='first open'){

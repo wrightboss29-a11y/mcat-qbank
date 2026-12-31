@@ -9,7 +9,8 @@ const size=o=>o?Object.keys(o.answers||{}).length+Object.keys(o.notes||{}).lengt
 const read=f=>{try{return fs.readFileSync(f,'utf8')}catch{return null}};
 // Atomic and flushed to disk, so a crash or power cut cannot leave half a file.
 function put(f,text){fs.mkdirSync(path.dirname(f),{recursive:true});const t=f+'.tmp',fd=fs.openSync(t,'w');try{fs.writeFileSync(fd,text);fs.fsyncSync(fd)}catch(e){fs.closeSync(fd);try{fs.unlinkSync(t)}catch{}throw e}fs.closeSync(fd);fs.renameSync(t,f)}
-const prune=(dir,re,n)=>fs.readdirSync(dir).filter(x=>re.test(x)).sort().slice(0,-n).forEach(x=>fs.unlinkSync(path.join(dir,x)));
+// The file just written is never the one removed, even if older names carry later dates from a wrong clock.
+const prune=(dir,re,n,just)=>fs.readdirSync(dir).filter(x=>re.test(x)&&x!==just).sort().slice(0,just?1-n:-n).forEach(x=>fs.unlinkSync(path.join(dir,x)));
 // The later of two saves by what is inside them. File names follow the computer's clock, which can be wrong.
 const later=(a,b)=>(a.epoch||0)-(b.epoch||0)||(a.ts||0)-(b.ts||0);
 // One file a day per folder, 30 kept. Only files with our own name pattern are ever removed.
@@ -34,12 +35,14 @@ function copyOutside(json){
   try{if(!fs.existsSync(dir))throw new Error('the folder is not there');writeInto(dir,'mcat-qbank-auto-'+macId()+'-',json);extraError=''}catch(e){extraError=e.message}
 }
 function writeBackup(json){
-  try{if(!size(parse(json)))return false; // never replace a good backup with an empty one
-    writeInto(bdir(),'mcatqb-',json);copyOutside(json);return true}catch{return false}
+  if(!size(parse(json)))return null; // never replace a good backup with an empty one; null means there was nothing to copy
+  let ok=true;try{writeInto(bdir(),'mcatqb-',json)}catch{ok=false}
+  copyOutside(json);return ok; // the extra folder still gets its copy when the first one fails
 }
-function writeSafety(json){try{if(!size(parse(json)))return false;put(path.join(bdir(),'safety-'+Date.now()+'.json'),json);prune(bdir(),/^safety-\d+\.json$/,20);return true}catch{return false}}
+// Copies taken before something is replaced. Those made before a whole reset or restore are counted apart, so small ones cannot push them out.
+function writeSafety(json,whole){try{if(!size(parse(json)))return false;const pre=whole?'replaced-':'safety-',name=pre+Date.now()+'.json';put(path.join(bdir(),name),json);prune(bdir(),new RegExp('^'+pre+'\\d+\\.json$'),whole?10:20,name);return true}catch{return false}}
 const fromPage=(e,j)=>fromApp(e)&&typeof j==='string'&&j.length<2e8;
-ipcMain.handle('snapshot',(e,j)=>fromPage(e,j)?writeSafety(j):false);
+ipcMain.handle('snapshot',(e,j,whole)=>fromPage(e,j)?writeSafety(j,whole===true):false);
 ipcMain.handle('backup',(e,j)=>fromApp(e)&&typeof j==='string'&&j.length<2e8?writeBackup(j):false);
 // Second copy of the progress, written by this process so a force-quit or crash cannot lose the last seconds (the page's own storage is flushed lazily).
 const progFile=()=>path.join(app.getPath('userData'),'progress.json');
@@ -55,7 +58,7 @@ ipcMain.handle('load-state',e=>{if(!fromApp(e))return null;
   const hurt=[progFile(),progFile()+'.prev'].filter(f=>read(f)!=null);
   hurt.forEach((f,i)=>{try{fs.mkdirSync(bdir(),{recursive:true});fs.copyFileSync(f,path.join(bdir(),'damaged-'+Date.now()+'-'+i+'.json'))}catch{}});
   let top=null,text=null;
-  try{for(const x of fs.readdirSync(bdir()).filter(x=>/^(mcatqb-\d{4}-\d\d-\d\d(-earlier)?|safety-\d+)\.json$/.test(x))){const t=read(path.join(bdir(),x)),o=parse(t);if(size(o)&&(!top||later(o,top)>0)){top=o;text=t}}}catch{}
+  try{for(const x of fs.readdirSync(bdir()).filter(x=>/^(mcatqb-\d{4}-\d\d-\d\d(-earlier)?|(safety|replaced)-\d+)\.json$/.test(x))){const t=read(path.join(bdir(),x)),o=parse(t);if(size(o)&&(!top||later(o,top)>0)){top=o;text=t}}}catch{}
   return text?{s:text,q:null,f:null}:hurt.length?{damaged:true}:null});
 // Window size and position are remembered between launches.
 const stateFile=()=>path.join(app.getPath('userData'),'window.json');
@@ -132,7 +135,7 @@ function open(){
   loadPage(w);
   w.webContents.setWindowOpenHandler(({url})=>{if(/^https?:/.test(url))shell.openExternal(url);return {action:'deny'}});
   w.webContents.on('context-menu',(e,p)=>contextMenu(w,p));
-  w.webContents.on('will-navigate',(e,u)=>{if(!u.startsWith('file:'))e.preventDefault()});
+  w.webContents.on('will-navigate',e=>e.preventDefault()); // a file dropped on the window must never take the app's place
   w.webContents.on('render-process-gone',()=>{if(!w.isDestroyed())w.reload()});
   // Closing first asks the page to save, then stores a backup file, so the last answer is never lost.
   w.on('close',async e=>{
@@ -155,7 +158,9 @@ const fileMenu={label:'File',submenu:[
   {label:'Import backup…',click:async()=>{if(!win)return;const r=await dialog.showOpenDialog(win,{properties:['openFile'],filters:[{name:'Backup',extensions:['json','txt']}]});
     if(r.canceled||!r.filePaths[0])return;const st=fs.statSync(r.filePaths[0]);if(st.size>2e8){dialog.showErrorBox('Import','That file is too large to be a backup.');return}
     const ok=await dialog.showMessageBox(win,{type:'warning',buttons:['Replace my progress','Cancel'],defaultId:1,cancelId:1,message:'Replace your current progress with this backup?',detail:'Your current progress is saved first as mcatqb-before-import.json in the backup folder.'});
-    if(ok.response!==0)return;const cur=await flushNow();if(cur)try{fs.mkdirSync(bdir(),{recursive:true});fs.writeFileSync(path.join(bdir(),'mcatqb-before-import.json'),cur)}catch{}
+    if(ok.response!==0)return;const cur=await flushNow();
+    try{if(!cur)throw new Error('The app could not hand over your progress.');put(path.join(bdir(),'mcatqb-before-import.json'),cur);writeSafety(cur,true)}
+    catch(e){dialog.showErrorBox('Import stopped','Your current progress could not be copied first, so nothing was changed. '+e.message);return}
     win.webContents.send('import-backup',fs.readFileSync(r.filePaths[0],'utf8'))}},
   {label:'Go back to the version that came with the app',click:revert}, // works even if an update broke the Settings screen
   {label:'Show backup folder',click:()=>{fs.mkdirSync(bdir(),{recursive:true});shell.openPath(bdir())}},
