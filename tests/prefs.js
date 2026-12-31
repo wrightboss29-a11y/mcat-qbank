@@ -9,7 +9,8 @@ await ev(()=>{ui.tab='settings';render()});
 for(const k of await ev(()=>Object.keys(PREFS))){const n=await ev(k=>PREFS[k][2].length,k),i=await ev(k=>PREFS[k][2].findIndex(c=>c[0]===PREFS[k][3]),k),j=(i+1)%n;
   await p.selectOption('#p-'+k,{index:j});chk('control '+k,await ev(([k,j])=>P(k)===PREFS[k][2][j][0],[k,j]))}
 await p.selectOption('#p-theme',{index:2});chk('theme from Settings',await ev(()=>theme()==='dark'&&document.querySelector('#theme').value==='dark'));
-await p.selectOption('#p-perday','20');await p.uncheck('#p-s-PSY');await p.uncheck('#p-s-SOC');chk('new per day and subjects',await ev(()=>perDay()===20&&offSubj().join()==='PSY,SOC'));
+await p.selectOption('#p-perday','20');for(const n of['Psychology','Sociology']){await p.click(`button[aria-label="Settings for ${n}"]`);await p.selectOption('#ds-new-how','own');await p.fill('#ds-new','0');await p.press('#ds-new','Tab');await p.click('button:text-is("← Back")')}
+chk('new per day and subjects',await ev(()=>perDay()===20&&deck('PSY').new===0&&deck('SOC').new===0));await ev(()=>{setting('off',['PSY','SOC']);for(const k of['PSY','SOC'])setting(k+'.new',null);render()});
 await p.click('button:text-is("Put these settings back to normal")');chk('back to normal',await ev(()=>Object.keys(PREFS).every(k=>P(k)===PREFS[k][3])&&!offSubj().length&&theme()===''));
 // look
 await ev(()=>{setting('size','xl');setting('accent','rose');setting('font','sans');setting('start','stats');ui.tab='today';render()});
@@ -29,7 +30,7 @@ chk('submits without a rating, no repeat, no pictures, reasons folded',await ev(
 await ev(()=>{setting('again',3);ui.quiz=null;for(const k of['rate','shuffle','clock','topic','pics','each','target'])setting(k,PREFS[k][3]);S.answers={};startQuiz([SAMPLE[1].id],'x');for(let i=0;i<8&&ui.quiz.i<ui.quiz.ids.length;i++){const q=byId(ui.quiz.ids[ui.quiz.i]);ui.quiz.picked=(q.answer+1)%4;setFeel(ui.quiz,2);submit();next()}});
 chk('comes back up to 3 times',await ev(()=>ui.quiz.ids.length===4));
 // study
-chk('unticked subjects never read as all seen',await ev(()=>{S=blank();setting('off',Object.keys(SUBJ));const a=pace();setting('off',[]);return /ticked in Settings/.test(a)&&/unseen/.test(pace())}));
+chk('unticked subjects never read as all seen',await ev(()=>{S=blank();setting('off',Object.keys(SUBJ));const a=pace();setting('off',[]);return /take new questions/.test(a)&&/unseen/.test(pace())}));
 chk('subjects off bring no new questions',await ev(()=>{ui.quiz=null;S=blank();setting('perDay',30);for(const k of Object.keys(SUBJ))if(k!=='BIO')setting('off',[...offSubj(),k]);const q=todayQueue();return q.length===30&&q.every(i=>subjOf(byId(i))==='BIO')}));
 chk('longest gap',await ev(()=>{S=blank();setting('maxivl',180);const id=SAMPLE[1].id;S.answers[id]={ivl:100,ease:2.5,right:5,wrong:0,ms:0,due:day(),last:'r',ld:day()-100};const a=grade(byId(id),true,900,'s',4).ivl;setting('maxivl',30);S.answers[id]={ivl:25,ease:2.5,right:5,wrong:0,ms:0,due:day(),last:'r',ld:day()-25};return a>45&&grade(byId(id),true,900,'s',4).ivl===30}));
 chk('longest gap also holds when reviewing early',await ev(()=>{S=blank();setting('maxivl',30);const id=SAMPLE[1].id;S.answers[id]={ivl:150,ease:2.5,right:5,wrong:0,ms:0,due:day()+100,last:'r',ld:day()-50};return grade(byId(id),true,900,'s',4).ivl===30}));

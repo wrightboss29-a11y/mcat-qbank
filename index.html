@@ -53,6 +53,14 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .stack{display:flex;flex-direction:column;gap:14px;min-width:0}progress{appearance:none;-webkit-appearance:none;height:10px;border:0;border-radius:5px;overflow:hidden;background:var(--line)}progress::-webkit-progress-bar{background:var(--line)}progress::-webkit-progress-value{background:linear-gradient(90deg,var(--accent),var(--accent2))}
 .feel .chip{min-width:44px}.feel [data-feel="1"]{border-bottom:3px solid #d9534f}.feel [data-feel="2"]{border-bottom:3px solid #e8893c}.feel [data-feel="3"]{border-bottom:3px solid #d9b32e}.feel [data-feel="4"]{border-bottom:3px solid #6fae4a}.feel [data-feel="5"]{border-bottom:3px solid #2f9e6e}
 .subjects{align-content:start;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px;align-items:start;grid-auto-flow:row dense}.subjects h2{color:var(--ink)}.subjects>p,.subjects>.all,.subjects>.open{grid-column:1/-1}.subjects .qhead h2{margin-right:auto}.subjects .row button{padding:8px 10px}button.link{border:0;background:none;padding:2px 0;text-align:left;color:var(--accent)}
+/* the deck list, the folder groups and one subject's settings */
+.decks{font-size:15px}.decks td,.decks th{vertical-align:middle;padding:2px 6px}.decks td+td,.decks th+th{width:1%;min-width:42px;text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.decks .muted{font-size:inherit}.decks .total{font-weight:600}
+.decks .nm{display:flex;align-items:center;gap:4px}.decks .nm .link{flex:1;padding:8px 2px}.decks .nm .link:hover{text-decoration:underline}.decks .kid .nm{padding-left:24px}.decks .tri{flex:none;width:22px;border:0;background:none;padding:6px 0;color:var(--muted)}.decks .gear{border:0;background:none;padding:4px 8px;font-size:17px;color:var(--muted)}
+@media(max-width:600px){.decks{font-size:14px}.decks .more{display:none}.decks td,.decks th{padding:2px}.decks td+td,.decks th+th{min-width:24px}.decks .gear{padding:4px 2px}.decks .nm{gap:0}.decks .tri{width:16px}.decks .kid .nm{padding-left:8px}}
+@media(max-width:360px){.decks .nm .link{min-width:0;overflow-wrap:anywhere}.decks .tri{width:12px}.decks .kid .nm{padding-left:4px}} /* biggest text on the smallest window: long names may break */
+.subjects>.decklist,.subjects>.run,.subjects>.folder{grid-column:1/-1}.decklist{width:min(100%,920px);justify-self:center}.folder{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.run{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));gap:12px;align-items:start;grid-auto-flow:row dense}.run>.open{grid-column:1/-1}
+.ds{width:min(100%,720px);align-self:center}.ds input[type=number]{width:6.5em}.ds .err{flex-basis:100%;color:var(--bad)}.ds .err:empty{display:none}.ds [aria-invalid="true"]{border-color:var(--bad)}
 .card{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:20px;display:flex;flex-direction:column;gap:14px;box-shadow:var(--shadow);min-width:0}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
 .tile{background:linear-gradient(180deg,var(--tint),var(--surface) 75%);border:1px solid var(--line);border-radius:14px;padding:14px 16px}
@@ -3535,9 +3543,9 @@ function settingsView(){
     card('Look',pick('p-theme','Light or dark',[['','Follow the Mac'],['light','Light'],['dark','Dark']],theme(),setTheme),rows('Look')),
     card('Answering questions',rows('Answering')),
     card('Study',pick('p-perday','New questions per day',[5,10,15,20,30].map(n=>[n,String(n)]),perDay(),v=>setting('perDay',v)),rows('Study'),
-      h('fieldset',{class:'ticks'},h('legend',{},'New questions in Today’s set come from'),Object.entries(SUBJ).map(([k,l])=>h('label',{for:'p-s-'+k},h('input',{id:'p-s-'+k,type:'checkbox',checked:!offSubj().includes(k),onchange:e=>{setting('off',e.target.checked?offSubj().filter(x=>x!==k):[...offSubj(),k]);render()}}),' '+l))),
       optionsBlock()),
-    h('div',{class:'row'},h('button',{onclick:()=>{for(const[k,p]of Object.entries(PREFS))setting(k,p[3]);setting('off',[]);setTheme('');ui.msg='Look, answering and study choices are back to normal. New questions per day and Study options were not changed.';render()}},'Put these settings back to normal'))],[
+    card('Subjects',h('p',{class:'muted'},'Each subject has its own settings, like a deck in Anki.'),FOLDERS.flatMap(f=>f[1]).map(k=>h('div',{class:'pref'},h('span',{},SUBJ[k],h('small',{},deckLine(k))),h('button',{'aria-label':'Settings for '+SUBJ[k],onclick:()=>openDeck(k)},'Change')))),
+    h('div',{class:'row'},h('button',{onclick:()=>{for(const[k,p]of Object.entries(PREFS))setting(k,p[3]);setting('off',[]);setTheme('');ui.msg='Look, answering and study choices are back to normal. New questions per day, Study options and the settings of each subject were not changed.';render()}},'Put these settings back to normal'))],[
     card('Update the app',h('p',{},'You have version '+VERSION+'.'),
       window.mcatApp&&mcatApp.installUpdate?[
         h('p',{class:'muted'},'When Claude sends you an update file (MCAT-update-….html), install it here. Your data is copied first, and if the new version does not start the previous one comes back. Only install files from your own Claude session.'),
@@ -3812,8 +3820,9 @@ function undo(){
 }
 // Endless study: more questions are queued just before the end is reached. Missed ones come first, then unseen, then due.
 // Once everything in scope has been asked, a new round starts.
+const scopeKeys=s=>FOLDERS.find(f=>f[0]===s)?.[1]||[s]; // a saved session names a subject, a folder or 'all'
 function moreEndless(Q){
-  const all=live().filter(q=>Q.endless==='all'||subjOf(q)===Q.endless);if(!all.length)return;
+  const all=live().filter(q=>Q.endless==='all'||scopeKeys(Q.endless).includes(subjOf(q)));if(!all.length)return;
   let pool=all.filter(q=>!Q.seen[q.id]);
   if(!pool.length){Q.round++;Q.seen={};for(const id of Q.ids.slice(-10))Q.seen[id]=1;pool=all.filter(q=>!Q.seen[q.id]);if(!pool.length)pool=all} // not the last ten again
   const add=groupPassages(pickSets(pool,20,g=>Math.min(...g.map(subjRank))).map(q=>q.id));
@@ -3822,7 +3831,7 @@ function moreEndless(Q){
 function startEndless(scope){
   const E={endless:scope,seen:{},round:1,ids:[],re:{}};moreEndless(E);
   if(!E.ids.length){ui.msg='No questions there right now. Suspended and buried ones are left out.';return render()}
-  startQuiz(E.ids,'Endless: '+(scope==='all'?'all subjects':SUBJ[scope]),false,{endless:scope,seen:E.seen,round:1});
+  startQuiz(E.ids,'Endless: '+(scope==='all'?'all subjects':SUBJ[scope]||'all of '+scope),false,{endless:scope,seen:E.seen,round:1});
 }
 const quizPlace=Q=>Q.title+' · '+(Q.endless?'question '+(Q.i+1)+(Q.round>1?' · round '+Q.round:'')+' · '+Q.res.filter(x=>x.ok).length+' right of '+Q.res.length:(Q.i+1)+' of '+Q.ids.length);
 // An endless session has no last question, so it gets a Finish button that shows the score.
@@ -4175,7 +4184,7 @@ function header(){
 }
 function nav(){
   const tabs=[['today','Today'],['subjects','Subjects'],['practice','Practice'],['saved','Saved ('+Object.keys(S.flags).length+')'],['notes','Notes ('+noteIds().length+')'],['plan','Plan'],['stats','Stats'],['browse','Browse'],['exams','Exams'],['bank','Bank'],['settings','Settings']];
-  return h('div',{class:'tabs',role:'tablist'},tabs.map(([k,l])=>h('button',{role:'tab','aria-selected':ui.tab===k,onclick:()=>{ui.tab=k;ui.msg='';render()}},l)));
+  return h('div',{class:'tabs',role:'tablist'},tabs.map(([k,l])=>h('button',{role:'tab','aria-selected':ui.tab===k,onclick:()=>{ui.tab=k;ui.msg='';ui.deck=ui.dry=null;render()}},l)));
 }
 function footer(){return h('footer',{},h('p',{id:'sync'},syncText()),h('p',{},'Version '+VERSION+'. Sample questions are original practice items. This app is not affiliated with the AAMC or UWorld.'))}
 const tile=(n,l)=>h('div',{class:'tile'},h('b',{},n),h('span',{},l));
@@ -4325,12 +4334,12 @@ function statsView(){
     sj&&h('p',{class:'muted'},SUBJ[sj]+' only. Counts come from graded answers, so repeats and cram are not in them.'),
     parts(({overview,accuracy,reviews,habits})[tab]()));
 }
-const tabView=()=>({settings:settingsView,today:todayView,subjects:subjectsView,practice:practiceView,saved:savedView,notes:notesView,plan:planView,stats:statsView,browse:browseView,exams:examsView,bank:bankView})[ui.tab]();
+const tabView=()=>ui.deck?.tab===ui.tab?deckView():({settings:settingsView,today:todayView,subjects:subjectsView,practice:practiceView,saved:savedView,notes:notesView,plan:planView,stats:statsView,browse:browseView,exams:examsView,bank:bankView})[ui.tab]();
 
 function pace(){
   const u=bank().filter(q=>!ans(q.id)&&inNew(q)).length,d=daysLeft();
-  const some=offSubj().length>0,n=newPerDay();
-  return u?u+' unseen'+(some?' in your ticked subjects':'')+(n?'. At '+n+'/day you finish in '+Math.ceil(u/n)+' days':'. New questions are off')+(d>0?' (exam in '+d+', and its last week brings no new ones).':'.'):some&&bank().some(q=>!ans(q.id))?'Nothing new is left in the subjects ticked in Settings.':'Every question has been seen.';
+  const some=Object.keys(SUBJ).some(k=>deck(k).new===0),n=newPerDay();
+  return u?u+' unseen'+(some?' in subjects that take new questions':'')+(n?'. At '+n+'/day you finish in '+Math.ceil(u/n)+' days':'. New questions are off')+(d>0?' (exam in '+d+', and its last week brings no new ones).':'.'):some&&bank().some(q=>!ans(q.id))?'Nothing new is left in the subjects that take new questions.':'Every question has been seen.';
 }
 // Weakest topics: 3+ attempts and under 75% accuracy. Drill their unseen, missed and due questions.
 function weakSet(){
@@ -4369,16 +4378,16 @@ function relearnBanner(){
 function optionsBlock(){
   const O=OPT(),set=(k,v)=>{setting(k,v);render()},sel=(id,label,key,opts,cur,cast=Number)=>h('label',{class:'muted',for:id},label+' ',h('select',{id,onchange:e=>set(key,cast(e.target.value))},opts.map(([v,l])=>h('option',{value:v,selected:String(cur)===String(v)},l))));
   return h('details',{class:'opts',open:!!ui.optOpen},h('summary',{onclick:e=>{ui.optOpen=!e.currentTarget.parentElement.open}},'Study options'),
-    h('div',{class:'row'},sel('o-ret','Desired retention','ret',[[.8,'80% (longer gaps)'],[.85,'85%'],[.9,'90% (default)'],[.95,'95% (shorter gaps)']],O.ret),
+    h('div',{class:'row'},sel('o-ret','Desired retention, all subjects','ret',[[.8,'80% (longer gaps)'],[.85,'85%'],[.9,'90% (default)'],[.95,'95% (shorter gaps)']],O.ret),
       sel('o-roll','New day starts at','roll',[0,1,2,3,4,5,6].map(n=>[n,n?n+' am':'midnight']),O.roll),
-      sel('o-rev','Reviews per day','maxRev',[15,30,50,100,200].map(n=>[n,n]),O.maxRev),
+      sel('o-rev','Reviews per day, shared','maxRev',[15,30,50,100,200].map(n=>[n,n]),O.maxRev),
       sel('o-leech','Suspend a question missed at least as often as right, after','leechAt',[[4,'4 misses'],[6,'6 misses'],[8,'8 misses'],[12,'12 misses'],[99,'never']],O.leechAt),
       sel('o-ord','New questions come','order',[['random','at random'],['category','by AAMC category'],['bank','in bank order']],O.order,String)),
     h('label',{class:'muted',for:'o-fuzz'},h('input',{id:'o-fuzz',type:'checkbox',checked:O.fuzz,onchange:e=>set('fuzz',e.target.checked)}),' Vary review gaps slightly so questions learned together do not always return together'),
-    h('p',{class:'muted'},'Higher retention means more reviews. Changes apply to the next answer you give.'));
+    h('p',{class:'muted'},'Higher retention means more reviews. A subject can have its own retention and daily limits: press the gear beside its name. Changes apply to the next answer you give.'));
 }
 function todayView(){
-  const ws=weakSet(),due=dueIds(),q=todayQueue();
+  const ws=weakSet(),due=dueIds(),q=todayQueue(),c=counts(),mine=Object.keys(SUBJ).filter(k=>deck(k).new!=null);
   const wk=[...Array(7)].map((_,i)=>{const d=day()+i+1,n=bank().filter(x=>!S.susp[x.id]&&ans(x.id)&&ans(x.id).due===d).length;
     return h('div',{},new Date((day()+i+1)*864e5).toLocaleDateString(undefined,{weekday:'short',timeZone:'UTC'}),h('b',{},n))});
   return h('div',{class:'card'},
@@ -4389,10 +4398,11 @@ function todayView(){
       h('div',{class:'row'},h('button',{class:'primary',onclick:resumeQ},'Resume'),askTwice('dropq','Discard','Click again to discard it',dropQ))),
     pendingF&&!pendingQ&&h('div',{class:'msg',role:'status'},h('p',{},'Full-length exam in progress: '+pendingF.res.length+' of 4 sections done.'),
       h('div',{class:'row'},h('button',{class:'primary',onclick:nextFull},'Start '+SEC[FULL[pendingF.res.length]]),askTwice('dropfull','Discard exam','Click again to discard the whole exam',dropFull))),
-    h('div',{class:'tiles'},tile(due.length,'Due for review'),tile(counts().new,'New left today'),tile(doneToday(),'Done today'),tile(streak(),'Day streak')),
+    h('div',{class:'tiles'},tile(h('b',{class:'t-new'},c.new),'New'),tile(h('b',{class:'t-learn'},c.learn),'Learn'),tile(h('b',{class:'t-due'},c.due),'Due'),tile(doneToday(),'Done today'),tile(streak(),'Day streak')),
     P('goal')>0&&h('p',{class:'muted','data-goal':1},'Daily goal: '+doneToday()+' of '+P('goal')+(doneToday()>=P('goal')?'. Reached.':'')),
     finalWeek()&&h('p',{class:'msg'},'Final week: no new questions. Today is due reviews plus redos of what you missed. Print your top misses from the Plan tab.'),
-    cols([h('div',{class:'row'},h('label',{class:'muted',for:'pd'},'New questions per day ',h('select',{id:'pd',onchange:e=>{setting('perDay',+e.target.value);render()}},[5,10,15,20,30].map(n=>h('option',{value:n,selected:perDay()===n},n)))),h('span',{class:'muted'},pace())),
+    cols([h('div',{class:'row'},h('label',{class:'muted',for:'pd'},'New questions per day ',h('select',{id:'pd',onchange:e=>{setting('perDay',+e.target.value);render()}},[5,10,15,20,30].map(n=>h('option',{value:n,selected:perDay()===n},n)))),h('span',{class:'muted'},pace()),
+      mine.length>0&&h('span',{class:'muted','data-own':1},'This number is shared. With their own: '+mine.map(k=>SUBJ[k]+' '+deck(k).new).join(', ')+'.')),
     q.length?h('button',{class:'primary',onclick:()=>startQuiz(q,'Today')},"Start today’s set ("+q.length+' questions)')
       :due.length?h('p',{},'Review limit reached for today. '+due.length+' still due. Raise the limit in Study options, or leave them for tomorrow.')
       :h('p',{},finalWeek()?'Nothing due and nothing to redo. Rest.':'Nothing due and no new questions left for today. Use Practice for extra questions or add more in Bank.'),
@@ -4402,11 +4412,12 @@ function todayView(){
     h('div',{class:'row'},
       h('button',{onclick:()=>{const a=pickSets(live().filter(x=>!x.card),P('quick')).map(x=>x.id);a.length&&startQuiz(a,'Quick '+P('quick'))}},'Quick '+P('quick')+' random'),
       h('button',{onclick:()=>startEndless('all')},'Endless: all subjects'),
-      (f=>f.length>0&&h('button',{onclick:()=>startQuiz(f,'Saved for later')},'Saved for later ('+f.length+')'))(Object.keys(S.flags).filter(k=>S.flags[k]&&byId(k)&&!S.susp[k])))],[
+      (f=>f.length>0&&h('button',{onclick:()=>startQuiz(f,'Saved for later')},'Saved for later ('+f.length+')'))(Object.keys(S.flags).filter(k=>S.flags[k]&&byId(k)&&!S.susp[k]))),
     (()=>{const t0=day(),d=new Set(S.hist.slice(-2000).filter(e=>tsDay(e[0]*1000)===t0).map(e=>e[1])).size,goal=q.length+d;return goal>0&&h('div',{},h('p',{class:'muted'},'Today’s set: '+Math.min(d,goal)+' of '+goal+' (repeats not counted)'),h('progress',{max:goal,value:Math.min(d,goal),'aria-label':'Today’s progress',style:'width:100%'}))})(),
     weakCatBlock(),
     h('h2',{},'Reviews coming up'),h('div',{class:'week'},wk),
-    h('p',{class:'muted'},'A missed question returns tomorrow. A right one returns by how sure you felt, then by the FSRS schedule Anki uses. Each subject has its own settings.')]));
+    h('p',{class:'muted'},'A missed question returns tomorrow. A right one returns by how sure you felt, then by the FSRS schedule Anki uses. Each subject has its own settings.')],
+    deckTable(c)));
 }
 
 /* ---------- Plan tab: dated blocks, CARS daily, Anki cloze export, printable summary ---------- */
@@ -4714,13 +4725,17 @@ function subjectsView(){
     h('p',{class:'muted'},'Each set starts with what you missed, then questions you have not seen. Endless keeps going until you press Finish.'),
     h('button',{class:'primary all',onclick:()=>startEndless('all')},'Endless: all subjects'),
     ui.msg&&h('p',{class:'msg',role:'status'},ui.msg),
-    Object.entries(SUBJ).map(([k,label])=>{
-      const whole=every.filter(q=>subjOf(q)===k),list=all.filter(q=>subjOf(q)===k);if(!whole.length)return null;
+    h('section',{class:'card decklist'},deckTable()),
+    // a folder of several subjects gets a heading; single subjects next to each other share one row of cards
+    FOLDERS.reduce((out,[name,keys])=>{const one=keys.length<2;if(one&&out.at(-1)?.one)out.at(-1).keys.push(...keys);else out.push({name,one,keys:[...keys]});return out},[]).map(g=>[!g.one&&h('div',{class:'folder'},h('h2',{},g.name),h('button',{onclick:()=>startEndless(g.name)},'Endless: all of '+g.name)),
+    h('div',{class:'run'},g.keys.map(k=>{
+      const label=SUBJ[k],whole=every.filter(q=>subjOf(q)===k),list=all.filter(q=>subjOf(q)===k);if(!whole.length)return null;
       const p=progress(whole),now=progress(list),open=ui.subj===k,go=(set,title)=>startQuiz(shuffle(set).map(q=>q.id),title);
       return h('section',{class:'card'+(open?' open':''),'data-subj':k},
         h('div',{class:'qhead'},h('h2',{},label),h('span',{},h('button',{class:'link','aria-label':'Endless '+label,onclick:()=>startEndless(k)},'Endless'),' · '),h('button',{class:'link','aria-expanded':String(open),'aria-label':'Topics in '+label,onclick:()=>{ui.subj=open?null:k;render()}},open?'Hide topics':'Topics')),
         meter(p.seen,p.n),
         h('p',{class:'muted'},p.n+' questions · '+p.seen+' seen'+(p.acc==null?'':' · '+p.acc+'% correct')),
+        (n=>h('p',{class:'muted','data-stages':1},PHASES.map((s,i)=>[i?' · ':'',s+' ',h('span',{class:n[s]?['t-new','t-learn','t-learn','t-due','t-due',''][i]:''},n[s]||0)])))(tally(whole)),
         h('div',{class:'row'},
           h('button',{class:'primary','aria-label':'Practice '+label,onclick:()=>practiceSet(list,label)},'Practice 10'),
           h('button',{disabled:!now.due.length,'aria-label':'Due in '+label,onclick:()=>go(now.due,label+': due')},'Due ('+now.due.length+')'),
@@ -4728,7 +4743,93 @@ function subjectsView(){
         open?[...new Set(whole.map(q=>q.topic))].sort().map(t=>{const set=list.filter(q=>q.topic===t),tp=progress(whole.filter(q=>q.topic===t));
           return h('div',{class:'stat'},h('button',{class:'link','aria-label':'Practice topic '+t,onclick:()=>practiceSet(set,label+': '+t)},t),meter(tp.seen,tp.n),
             h('span',{},tp.seen+'/'+tp.n+(tp.acc==null?'':' · '+tp.acc+'%')))}):null);
-    }));
+    }))]));
+}
+
+/* ---------- decks: the subjects in their folders, like Anki's deck list ---------- */
+const tally=list=>list.reduce((n,q)=>{const s=phase(ans(q.id));n[s]=(n[s]||0)+1;return n},{}); // how many questions are at each stage
+// counts() scans the whole bank, so each row asks once. Rows that share a daily limit can add up to more than the total.
+function deckTable(all=counts()){
+  const by={};for(const q of bank())(by[subjOf(q)]||(by[subjOf(q)]=[])).push(q);
+  const num=(n,c,more)=>h('td',{class:(n?c:'muted')+(more?' more':'')},n);
+  const row=(name,keys,{cls,tri,gear,c=counts(keys)}={})=>{
+    const mine=q=>!keys||keys.includes(subjOf(q)),n=tally((keys||Object.keys(SUBJ)).flatMap(k=>by[k]||[])),none=!(c.new+c.learn+c.due);
+    const study=()=>{const ids=todayQueue(keys);if(ids.length)return startQuiz(ids,name);ui.dry=name;render()};
+    const over=()=>dueIds().filter(id=>mine(byId(id))).length,extra=()=>live().filter(mine);
+    return [h('tr',{class:cls,'data-deck':name},h('td',{},h('div',{class:'nm'},tri||h('span',{class:'tri'}),h('button',{class:'link',title:'Study today’s cards',onclick:study},name))),
+        num(c.new,'t-new'),num(c.learn,'t-learn'),num(c.due,'t-due'),num(n.Young||0,'',true),num(n.Mature||0,'',true),
+        h('td',{},gear&&h('button',{class:'gear','aria-label':'Settings for '+name,title:'Settings for '+name,onclick:()=>openDeck(gear)},'⚙'))),
+      ui.dry===name&&none&&h('tr',{},h('td',{colspan:7},h('div',{class:'row',role:'status'},h('span',{},'Nothing left today in '+name+'.'+(over()?' '+over()+' more are due, past the daily limit.':'')),
+        h('button',{'aria-label':'Practice 10 in '+name,disabled:!extra().length,onclick:()=>practiceSet(extra(),name)},'Practice 10'))))];
+  };
+  return h('table',{class:'decks'},
+    h('tr',{},h('th',{},'Deck'),h('th',{class:'t-new'},'New'),h('th',{class:'t-learn'},'Learn'),h('th',{class:'t-due'},'Due'),h('th',{class:'more'},'Young'),h('th',{class:'more'},'Mature'),h('th',{'aria-label':'Settings'})),
+    row('All decks',null,{cls:'total',c:all}),
+    FOLDERS.map(([name,keys])=>{
+      if(keys.length<2)return row(SUBJ[keys[0]],keys,{gear:keys[0]});
+      const open=!ui.shut?.[name];
+      return [row(name,keys,{tri:h('button',{class:'tri','aria-label':name+' folder','aria-expanded':String(open),onclick:()=>{ui.shut={...ui.shut,[name]:open};render()}},open?'▾':'▸')}),
+        open&&keys.map(k=>row(SUBJ[k],[k],{cls:'kid',gear:k}))]}));
+}
+
+/* ---------- settings of one subject ---------- */
+function openDeck(k){ui.deck={k,tab:ui.tab,y:ui.deck?.y??window.scrollY,to:{}};render();window.scrollTo(0,0);$('#ds-subj')?.focus({preventScroll:true})}
+function closeDeck(){const y=ui.deck.y;ui.deck=null;render();window.scrollTo(0,y)}
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!ui.quiz&&ui.deck?.tab===ui.tab&&!$('dialog[open]')){document.activeElement?.blur();closeDeck()}}); // leaving the field first saves what was typed
+// A number of new questions of its own also takes the subject off the old "no new questions" list, so only one of the two ever speaks.
+function setDeck(k,f,v){if(f==='new'&&offSubj().includes(k))setting('off',offSubj().filter(x=>x!==k));setting(k+'.'+f,v)}
+const deckLine=(k,d=deck(k))=>(d.new==null?'New: shared':d.new?'New: '+d.new+' a day':'No new questions')+' · '+(d.rev==null?'reviews: shared':'reviews: '+d.rev+' a day')+' · retention '+Math.round(d.ret*100)+'% · longest gap '+d.max+' days';
+// Saving a field never redraws the page, so tabbing on keeps its place and a refused value stays there to be fixed.
+function deckView(){
+  const k=ui.deck.k,name=SUBJ[k],to=ui.deck.to,d=deck(k);
+  const ex=h('p',{class:'muted','data-ex':1}),paint=ret=>{const now=deck(k),f=fsrs(now.w),mine=Math.round((ret??now.ret)*1000)/10;
+    ex.textContent='A question due in 30 days at 90% waits '+[...new Set([80,85,90,95,mine])].sort((a,b)=>a-b).map(p=>Math.min(now.max,Math.max(1,Math.round(f.days(30,p/100))))+' days at '+p+'%'+(p===mine?' (yours)':'')).join(', ')+'.'};
+  const put=(f,v)=>{setDeck(k,f,v);ui.deck.said='';paint()};
+  // A number box that stores only a number inside its limits.
+  const num=(id,label,val,lo,hi,store,{whole=true,hidden,oninput}={})=>{
+    const err=h('small',{class:'err',role:'alert'}),box=h('input',{id,type:'number',inputmode:'decimal',min:lo,max:hi,step:whole?1:'any',value:val,hidden,'aria-label':label,oninput,onchange:e=>{const t=e.target.value.trim(),v=+t,ok=t!==''&&v>=lo&&v<=hi&&(!whole||Number.isInteger(v));
+      e.target.setAttribute('aria-invalid',String(!ok));err.textContent=ok?'':'Not saved. Type a '+(whole?'whole ':'')+'number from '+lo+' to '+hi+'.';if(ok)store(v)}});
+    return {box,err};
+  };
+  const field=(label,hint,...controls)=>h('div',{class:'pref'},h('span',{},label,hint&&h('small',{},hint)),controls);
+  const limit=(f,label,shared,hi,hint)=>{
+    const n=num('ds-'+f,label+', own number',d[f]??shared,0,hi,v=>put(f,v),{hidden:d[f]==null});
+    return field(label,hint,h('select',{id:'ds-'+f+'-how','aria-label':label,onchange:e=>{const own=e.target.value==='own';n.box.hidden=!own;n.box.value=shared;n.box.removeAttribute('aria-invalid');n.err.textContent='';put(f,own?shared:null)}},
+      h('option',{value:'shared',selected:d[f]==null},'Shared ('+shared+' a day over all subjects)'),h('option',{value:'own',selected:d[f]!=null},'Its own number')),n.box,n.err);
+  };
+  const ret=num('ds-ret','Desired retention in percent',Math.round(d.ret*1000)/10,70,97,v=>put('ret',v/100),{whole:false,oninput:e=>{const v=+e.target.value;if(v>=70&&v<=97)paint(v/100)}});
+  const max=num('ds-max','Longest gap in days',d.max,1,3650,v=>put('max',v));
+  const gaps=[1,2,3,4,5].map(r=>{const i=r-1,set=v=>{const g=[...deck(k).gaps];g[i]=v;put('gaps',g)};
+    const n=num('ds-gap'+r,'Days after rating '+r+', '+FEEL[r][0],d.gaps[i]||'',1,3650,set,{hidden:!d.gaps[i]});
+    return field(r+' '+FEEL[r][0],null,n.box,r>1&&h('label',{for:'ds-never'+r},h('input',{id:'ds-never'+r,type:'checkbox',checked:!d.gaps[i],onchange:e=>{const v=e.target.checked?0:deckDefault(k).gaps[i]||60;n.box.hidden=!v;n.box.value=v||'';n.box.removeAttribute('aria-invalid');n.err.textContent='';set(v)}}),' never'),n.err)});
+  const werr=h('small',{class:'err',role:'alert'}),wbox=h('textarea',{id:'ds-w',rows:4,'aria-label':'FSRS parameters',spellcheck:'false',onchange:e=>{
+    const w=e.target.value.replace(/[\[\]]/g,' ').split(/[\s,]+/).filter(Boolean).map(Number),ok=goodW(w),bad=w.findIndex((x,i)=>!(x>=FSRS_MIN[i]&&x<=FSRS_MAX[i]));
+    e.target.setAttribute('aria-invalid',String(!ok));werr.textContent=ok?'':'Not saved. '+(w.length!==21?'FSRS needs 21 numbers and this has '+w.length+'.':'Number '+(bad+1)+' must be from '+FSRS_MIN[bad]+' to '+FSRS_MAX[bad]+'.');if(ok)put('w',w)}},d.w.join(', '));
+  const others=Object.keys(SUBJ).filter(x=>x!==k),picked=others.filter(x=>to[x]);
+  const batch=work=>{holdSave=true;try{work()}finally{holdSave=false}save()}; // many settings, one save
+  paint();
+  return h('div',{class:'card ds'},
+    h('div',{class:'row'},h('button',{onclick:closeDeck},'← Back'),h('h2',{},'Settings for '+name),h('label',{class:'muted',for:'ds-subj'},'Subject ',h('select',{id:'ds-subj',onchange:e=>openDeck(e.target.value)},FOLDERS.flatMap(f=>f[1]).map(x=>h('option',{value:x,selected:x===k},SUBJ[x]))))),
+    ui.deck.said&&h('p',{class:'msg',role:'status'},ui.deck.said),
+    limit('new','New questions a day',perDay(),999,'0 means none'),
+    limit('rev','Reviews a day',OPT().maxRev,9999),
+    field('Desired retention (%)','The chance you still remember a question when it comes back. Higher means shorter gaps and more reviews.',ret.box,ret.err),
+    ex,
+    field('Longest gap (days)','Nothing waits longer than this.',max.box,max.err),
+    h('h2',{},'When you get it right the first time, it comes back after'),
+    h('div',{},gaps),
+    h('p',{class:'muted'},'Days, by the rating you give. A miss always returns tomorrow.'),
+    field('Slow questions wait longer','Up to 40% longer when a question usually takes you over a minute.',h('input',{id:'ds-slow',type:'checkbox','aria-label':'Slow questions wait longer',checked:d.slow,onchange:e=>put('slow',e.target.checked)})),
+    h('details',{},h('summary',{},'Advanced: FSRS parameters'),h('div',{class:'stack'},h('p',{class:'muted'},'The 21 numbers Anki shows under FSRS in deck options. Paste yours to schedule like your Anki deck.'),wbox,werr,
+      h('div',{class:'row'},h('button',{onclick:()=>{wbox.value=FSRS_W.join(', ');wbox.removeAttribute('aria-invalid');werr.textContent='';put('w',null)}},'Use the default parameters')))),
+    h('details',{},h('summary',{},'Use these settings for other subjects'),h('div',{class:'stack'},
+      h('fieldset',{class:'ticks'},h('legend',{},'Copy to'),others.map(x=>h('label',{for:'ds-to-'+x},h('input',{id:'ds-to-'+x,type:'checkbox',checked:!!to[x],onchange:e=>{to[x]=e.target.checked;render()}}),' '+SUBJ[x]))),
+      h('div',{class:'row'},h('button',{onclick:()=>{const all=picked.length<others.length;for(const x of others)to[x]=all;render()}},picked.length<others.length?'Tick all':'Untick all'),
+        askTwice('dscopy'+k+picked,'Copy to '+picked.length+' subject'+(picked.length===1?'':'s'),'Click again to replace their settings',()=>{const from=deck(k);
+          batch(()=>{for(const t of picked){const std=deckDefault(t);for(const f in std)setDeck(t,f,JSON.stringify(from[f])===JSON.stringify(std[f])?null:from[f])}});
+          ui.deck.said='Copied to '+picked.map(x=>SUBJ[x]).join(', ')+'.';ui.deck.to={};render()},{disabled:!picked.length})))),
+    h('div',{class:'row'},askTwice('dsreset'+k,'Back to the defaults for this subject','Click again to reset '+name,()=>{batch(()=>{for(const f in deckDefault(k))setDeck(k,f,null)});ui.deck.said=name+' is back to the defaults.';render()})),
+    h('p',{class:'muted'},'Saved as you change them. Gaps also stay within half the days left to your exam, when an exam date is set. Changes count from your next answer: dates already set do not move.'));
 }
 
 function coverage(){
