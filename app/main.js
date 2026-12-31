@@ -61,7 +61,7 @@ const keepDamaged=f=>{try{fs.mkdirSync(bdir(),{recursive:true});fs.copyFileSync(
 function putFull(f,text){
   const now=parse(text)?.data;if(!now)throw new Error('not a backup');
   const old=read(f),was=old&&parse(old)?.data;
-  if(was){fs.copyFileSync(f,f+'.prev');if(size(now)<size(was)&&size(was)>size(parse(read(fuller(f)))?.data))put(fuller(f),old)}
+  if(was){put(f+'.prev',old);if(size(now)<size(was)&&size(was)>size(parse(read(fuller(f)))?.data))put(fuller(f),old)}
   else if(old)keepDamaged(f);
   put(f,text);
   if(read(f)!==text)throw new Error('the backup did not read back'); // the same text that parsed above
@@ -79,7 +79,7 @@ const fromProgress=f=>{const o=parse(read(f)),s=o&&parse(o.s);return s?{o:s,f,r:
 const fromFull=f=>{const o=parse(read(f)),s=o?.data;return s&&typeof s==='object'?{o:s,f,r:{s:JSON.stringify(s),q:o.session?.q??null,f:o.session?.f??null}}:null};
 const fromDated=f=>{const t=read(f),o=parse(t);return size(o)?{o,f,r:{s:t,q:null,f:null}}:null};
 const answered=o=>Object.keys(o.answers||{}).length;
-const emptier=(a,b)=>(a.epoch||0)===(b.epoch||0)&&answered(a)<answered(b)/2;
+const emptier=(a,b)=>(a.epoch||0)===(b.epoch||0)&&answered(a)<answered(b)/2&&(a.hist||[]).length<(b.hist||[]).length; // removing answers on purpose never shortens the history
 const newestOf=l=>l.filter(Boolean).reduce((top,c)=>!top||later(c.o,top.o)>0?c:top,null);
 // The progress file. If it cannot be read, the newest readable copy of all the others, by what is inside them.
 ipcMain.handle('load-state',e=>{if(!fromApp(e))return null;
@@ -87,7 +87,7 @@ ipcMain.handle('load-state',e=>{if(!fromApp(e))return null;
   if(main){
     const b=newestOf(fulls.slice(0,2).map(fromFull));
     if(b&&emptier(main.o,b.o)){keepDamaged(progFile());return {...main.r,b:b.r.s,join:true,note:'The progress file on this Mac had far less in it than the full backup, so the two were joined. Both were kept.'}}
-    if(b&&(b.o.epoch||0)>(main.o.epoch||0)){keepDamaged(progFile());return {...main.r,b:b.r.s,note:'The full backup was from a later restore than the progress file, so it was used. Both were kept.'}}
+    if(b&&later(b.o,main.o)>0){keepDamaged(progFile());return {...b.r,note:'The full backup was newer than the progress file, so it was used. Both were kept.'}}
     return main.r}
   const hurt=[...[progFile(),progFile()+'.prev'].filter(f=>read(f)!=null&&!fromProgress(f)),...[fullFile(),fullFile()+'.prev'].filter(f=>read(f)!=null&&!fromFull(f))];
   hurt.forEach(keepDamaged);

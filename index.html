@@ -3468,7 +3468,7 @@ async function push(){
 // Before anything that replaces progress: take in what the other device did, but never wait long for it.
 const seeOther=()=>cloud?Promise.race([(async()=>{while(pushing)await new Promise(r=>setTimeout(r,100));await push()})(),timeout(8000)]).catch(()=>{}):Promise.resolve();
 const clock=t=>new Date(t).toLocaleTimeString([],{hour:'numeric',minute:'2-digit'});
-const syncText=()=>!backupOk||!fullOk?'Saved, but the backup copies could NOT be written. Check the disk, then press Save.':!macOk?'NOT saved to the disk. Free some space and keep the app open.':(sync==='account'?'Progress is saved to your account.':lsOk?'Progress is saved on this device only.':mirrorOk?"The browser's main storage is full, so progress is saved to its backup store. Download a backup file from the Bank tab to be safe.":'Progress is not being saved. Download a backup from the Bank tab before you leave.')+((lsOk||mirrorOk)&&lastSave?' Last saved '+clock(lastSave)+'.':'')+(autoSaid?' '+autoLine():'');
+const syncText=()=>!macOk?'NOT saved to the disk. Free some space and keep the app open.':!backupOk||!fullOk?'Saved, but the backup copies could NOT be written. Check the disk, then press Save.':(sync==='account'?'Progress is saved to your account.':lsOk?'Progress is saved on this device only.':mirrorOk?"The browser's main storage is full, so progress is saved to its backup store. Download a backup file from the Bank tab to be safe.":'Progress is not being saved. Download a backup from the Bank tab before you leave.')+((lsOk||mirrorOk)&&lastSave?' Last saved '+clock(lastSave)+'.':'')+(autoSaid?' '+autoLine():'');
 /* ---------- the full backup and autosave. Every answer is already kept at once; on a timer both full copies are written: the progress file and, beside it, one file holding everything. ---------- */
 const questionOut=q=>JSON.stringify({id:q.id,subject:SUBJ[subjOf(q)],section:q.section,topic:q.topic,passage:q.passage,question:q.q,choices:q.choices,answer:q.answer,explanation:q.why,choiceReasons:q.ex,back:q.back});
 let builtIn; // the built-in questions never change, so they are written out once
@@ -3481,7 +3481,7 @@ function fullParts(){
   const head={app:'MCAT QBank',format:1,version:VERSION,savedAt:new Date().toISOString(),
     note:'Everything needed to move: open MCAT QBank, choose File, Import backup (or add this file in the Bank tab). Pictures are not in this file; the app has them.',
     summary:{answered:Object.keys(S.answers).length,history:S.hist.length,notes:Object.keys(S.notes).length,ownQuestions:S.custom.length,stages,dueNow,dueByDay:Object.fromEntries(Object.keys(due).sort().map(d=>[d,due[d]]))}};
-  const rows=S.hist.map(e=>{const q=byId(e[1]);return JSON.stringify({when:new Date(e[0]*1000).toISOString(),id:e[1],right:!!e[2],chosen:q?.choices?.[e[9]]??null,rating:e[7]||null,seconds:e[3]/10})});
+  const rows=S.hist.map(e=>{const q=byId(e[1]);return JSON.stringify({when:Math.abs(e[0])<8e12?new Date(e[0]*1000).toISOString():null,id:e[1],right:!!e[2],chosen:q?.choices?.[e[9]]??null,rating:e[7]||null,seconds:e[3]/10})});
   return [JSON.stringify(head).slice(0,-1)+',"data":'+JSON.stringify(S)+',"session":'+JSON.stringify({q:qStr,f:fStr})+',"questions":[\n',
     S.custom.map(q=>',\n'+questionOut(q)).join('')+'\n],"history":[\n'+rows.join(',\n')+'\n]}'];
 }
@@ -3586,7 +3586,7 @@ function takeSession(){
 // A full backup: everything comes back, and the unfinished session too unless one is already here.
 function restoreFull(v){
   if(!(v.format<=1))return 'This backup was made by a newer version of the app, so nothing was changed. Update the app, then import it.';
-  const busy=ui.quiz||ui.full||pendingQ||pendingF,m=restore(v.data);
+  const busy=ui.full||pendingQ||pendingF,m=restore(v.data);
   if(!busy&&/^Backup restored/.test(m)){const{q,f}=v.session||{};if(typeof q==='string')qStr=q;if(typeof f==='string')fStr=f;takeSession();snapQuiz();autosave()}
   return m;
 }
@@ -3661,7 +3661,7 @@ function settingsView(){
     card('Saving',rows('Saving'),h('p',{id:'autoline',class:'muted'},autoLine()),
       savedFiles(),
       h('div',{class:'row'},h('button',{class:'primary',onclick:saveNow},'Save now'),h('button',{onclick:downloadBackup},'Download full backup'))),
-    card('Your data',h('p',{},'Export everything: one file with your progress, history, notes, every question, exam scores, study options and a session you are in the middle of. Importing it on any computer brings all of that back.'),
+    card('Your data',h('p',{},'Export everything: one file with your progress, history, notes, every question, exam scores, study options and a session you are in the middle of. Importing it on any computer brings all of that back. Only light or dark and the AI settings stay on this computer.'),
       h('div',{class:'row'},h('button',{class:'primary',onclick:downloadBackup},'Export everything'),h('button',{onclick:()=>{ui.tab='bank';ui.msg='';render()}},'Restore or import in Bank')),
       h('p',{class:'muted'},'Spreadsheets open in Numbers or Excel. The answer history holds your newest '+HIST_MAX+' answers; daily totals are kept for good.'),
       h('div',{class:'row'},h('button',{onclick:exportHistory},'History spreadsheet'),h('button',{onclick:()=>saveFile('mcat-qbank-days-'+iso()+'.csv','\ufeff'+daysCSV())},'Day-by-day spreadsheet'),

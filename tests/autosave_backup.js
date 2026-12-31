@@ -65,5 +65,6 @@ for(const x of fs.readdirSync(dir).filter(x=>/^save-.*\.json$/.test(x))){const o
   const one=await state(g),full=await g.evaluate(()=>window.__full());const h=await page();await h.evaluate(t=>importText(t),full);chk(x+' moves on',await state(h)===one);
   await g.context().close();await h.context().close()}
 chk('data and report still imports',await f.evaluate(()=>/^Backup restored/.test(importText(JSON.stringify({report:'r',data:S})))));
+chk('an impossible time in the history does not stop the backup',await f.evaluate(()=>{S.hist.push([1e20,'x',1,1,'',0,0,0]);try{return JSON.parse(window.__full()).history.at(-1).when===null}catch(x){return false}finally{S.hist.pop()}}));
 fs.unlinkSync(file);
 console.log(JSON.stringify({fail,R,errs}));await b.close();process.exit(fail.length||errs.length?1:0)})();

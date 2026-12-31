@@ -68,6 +68,11 @@ for(const[name,hurt]of[['truncated',good.main.slice(0,500)],['garbage','\u0000\u
   chk(name+': says so',/progress file/.test(await w.evaluate(()=>ui.msg)));
   if(hurt)chk(name+': damaged file kept',fs.readdirSync(bk).some(f=>/^damaged-/.test(f)&&read(path.join(bk,f))===hurt));
   await quit(e);chk(name+': written back',Object.keys(JSON.parse(J(main).s).answers).length===12)}
+// a readable progress file that is older loses to the full backup; one that is newer with answers removed on purpose stays as it is
+for(const[name,left,dt,hist,want]of[['older copy put back',8,-5000,8,12],['most answers forgotten',3,5000,99,3]]){
+  for(const x of fs.readdirSync(ud))if(x!=='backup-folder.json')fs.rmSync(path.join(ud,x),{recursive:true,force:true});for(const x of fs.readdirSync(extra))fs.rmSync(path.join(extra,x));
+  const m=JSON.parse(good.main),s=JSON.parse(m.s);s.answers=Object.fromEntries(Object.entries(s.answers).slice(0,left));s.hist=s.hist.slice(0,hist);s.ts+=dt;
+  fs.writeFileSync(full,good.full);fs.writeFileSync(main,JSON.stringify({...m,s:JSON.stringify(s)}));[e,w]=await launch(ud);const n=await count(w);chk(name+': '+n,n===want);await quit(e)}
 // both main files bad
 const bad=()=>{for(const x of fs.readdirSync(ud))if(x!=='backup-folder.json')fs.rmSync(path.join(ud,x),{recursive:true,force:true});fs.writeFileSync(main,'{x');fs.writeFileSync(full,'{y');for(const x of fs.readdirSync(extra))fs.rmSync(path.join(extra,x))};
 bad();fs.writeFileSync(full+'.prev',good.full);[e,w]=await launch(ud);chk('both bad: the one before the full backup',await state(w)===before);await quit(e);
