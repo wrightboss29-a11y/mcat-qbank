@@ -122,6 +122,8 @@ async function chooseFolder(){
   put(folderFile(),JSON.stringify({...folderInfo(),folder:r.filePaths[0]}));extraError='';
   const j=await flushNow();if(j&&size(parse(j)))copyOutside(j);command('folder');
 }
+// Escape, when there is nothing else to get out of.
+ipcMain.handle('leave-full',e=>{if(fromApp(e)&&win)win.setFullScreen(false)});
 // Reviews due, shown on the Dock icon while the app is open.
 ipcMain.handle('badge',(e,n)=>{if(fromApp(e)&&app.dock)app.dock.setBadge(Number.isInteger(n)&&n>0?String(n):'')});
 // Right-click: spelling, cut, copy and paste.

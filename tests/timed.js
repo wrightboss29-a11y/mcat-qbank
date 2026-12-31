@@ -10,8 +10,8 @@ const end=await p.evaluate(()=>[document.body.innerText.includes('Timed block co
 await p.click('text=/^Back to /');
 // untimed: retire
 await p.click('role=tab[name^="Practice"]');await p.uncheck('#ptm');await p.click('text=Start practice');
-await p.keyboard.press('1');await p.keyboard.press('s');await p.keyboard.press('Enter');await p.click('text=Stop reviewing');
-const r=await p.evaluate(()=>{const id=ui.quiz.ids[0];return [ans(id).due-day(),document.body.innerText.includes('in 365 days')]});
+await p.keyboard.press('1');await p.keyboard.press('s');await p.keyboard.press('Enter');await p.click('text=Never show again');
+const r=await p.evaluate(()=>{const id=ui.quiz.ids[0];return [ans(id).fin,document.body.innerText.includes('will not come back')]});
 // timeout path
 await p.evaluate(()=>{ui.quiz.timed=true;ui.quiz.deadline=Date.now()+1500;ui.quiz.i=1;ui.quiz.done=false;render()});
 await p.waitForTimeout(2600);

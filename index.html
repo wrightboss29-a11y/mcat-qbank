@@ -12,21 +12,21 @@
   --bg:#f4f6fa; --surface:#ffffff; --ink:#14202e; --muted:#586779; --line:#e1e6ee;
   --shadow:0 1px 2px rgba(16,32,56,.05),0 6px 20px rgba(16,32,56,.05); --tint:#e8f4f4; --accent2:#3b5bcc;
   --accent:#0d6b73; --accent-ink:#ffffff; --good:#1b7f4a; --good-bg:#e3f4ea; --bad:#b83227; --bad-bg:#fbe7e4;
-  --c0:#0090a3; --c1:#d9722e; --c2:#c3ccd8;
+  --c0:#0090a3; --c1:#d9722e; --c2:#c3ccd8; --new:#1f5fc4; --learn:#b83227; --due:#1b7f4a;
   --serif:"Newsreader",Georgia,serif; --sans:"IBM Plex Sans",system-ui,sans-serif;
 }
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#0c1117; --surface:#151d26; --ink:#e7eef5; --muted:#95a5b5; --line:#263241;
   --shadow:0 1px 2px rgba(0,0,0,.4); --tint:#12282c; --accent2:#8aa2ff;
-  --accent:#4cc2c9; --accent-ink:#06191b; --good:#58c98a; --good-bg:#12301f; --bad:#f08a80; --bad-bg:#3a1a17; --c0:#2ba3ab; --c1:#d9722e; --c2:#465466; color-scheme:dark}}
+  --accent:#4cc2c9; --accent-ink:#06191b; --good:#58c98a; --good-bg:#12301f; --bad:#f08a80; --bad-bg:#3a1a17; --c0:#2ba3ab; --c1:#d9722e; --c2:#465466; --new:#82aaff; --learn:#f08a80; --due:#58c98a; color-scheme:dark}}
 :root[data-theme="dark"]{
   --bg:#0c1117; --surface:#151d26; --ink:#e7eef5; --muted:#95a5b5; --line:#263241;
   --shadow:0 1px 2px rgba(0,0,0,.4); --tint:#12282c; --accent2:#8aa2ff;
-  --accent:#4cc2c9; --accent-ink:#06191b; --good:#58c98a; --good-bg:#12301f; --bad:#f08a80; --bad-bg:#3a1a17; --c0:#2ba3ab; --c1:#d9722e; --c2:#465466; color-scheme:dark}
+  --accent:#4cc2c9; --accent-ink:#06191b; --good:#58c98a; --good-bg:#12301f; --bad:#f08a80; --bad-bg:#3a1a17; --c0:#2ba3ab; --c1:#d9722e; --c2:#465466; --new:#82aaff; --learn:#f08a80; --due:#58c98a; color-scheme:dark}
 *{box-sizing:border-box}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 var(--sans)}
 #app{padding:22px clamp(16px,2vw,40px) 24px;min-height:calc(100vh/var(--z,1));display:flex;flex-direction:column;gap:18px}
-#app>.card,#app>.stack,#app>.subjects{flex:1 0 auto}
+footer{margin-top:auto}
 h1,h2,h3,p{margin:0;text-wrap:balance}p{text-wrap:pretty;max-width:110ch} h1{font:600 27px/1.2 var(--serif);letter-spacing:-.01em} h2{font-size:15px;font-weight:600}
 .sub,.muted{color:var(--muted);font-size:14px}
 .top{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:16px 18px;border-radius:18px;background:linear-gradient(120deg,var(--tint),var(--surface) 70%);border:1px solid var(--line);box-shadow:var(--shadow)}.top .sub{font-weight:500;color:var(--accent)}ul{margin:0;padding-left:20px}
@@ -128,7 +128,7 @@ footer{font-size:12px;color:var(--muted)}
 .cols,.pane,.duo{display:flex;flex-direction:column;gap:14px;min-width:0}.parts>*+*,.part>*+*{margin-top:14px}
 :root[data-wide]{
   .cols{display:grid;grid-template-columns:1fr 1fr;gap:40px;flex:1}.stack>.cols{gap:18px;flex:none}
-  .cols.one{grid-template-columns:1fr}.card>button,.subjects>.all{align-self:flex-start;justify-self:start;min-width:320px}
+  .cols.one{grid-template-columns:1fr}.card>button,.subjects>.all{align-self:flex-start;justify-self:start;min-width:320px}.card:not(.quiz) .pane>button{max-width:560px}
   .quiz .pane+.pane>.after:first-child{border-top:0;padding-top:0}.quiz .pane+.pane{border-left:1px solid var(--line);padding-left:20px;margin-left:-20px}
 }
 /* a question fills the window exactly: each pane scrolls by itself, so passage, figure, choices and Next never push each other off the screen */
@@ -137,11 +137,14 @@ footer{font-size:12px;color:var(--muted)}
   .quiz .pane:first-child{background:linear-gradient(transparent,var(--surface) 70%) bottom/100% 40px no-repeat local,linear-gradient(transparent,color-mix(in srgb,var(--ink) 22%,transparent)) bottom/100% 14px no-repeat scroll} /* more below */
   .quiz .next{position:sticky;bottom:0;z-index:2;background:var(--surface);border-top:1px solid var(--line);padding:10px 0}
   #app:has(.quiz .cols){height:calc(100vh/var(--z,1));min-height:0;padding-top:12px;padding-bottom:12px;gap:12px}#app>.quiz{flex:1 1 0;min-height:0}#app:has(.quiz)>footer{display:none}
+}
+:root[data-wide][data-tall][data-short]{
   #app:has(.quiz)>.top{padding:6px 18px}#app:has(.quiz)>.top>div:first-child{display:flex;align-items:baseline;gap:14px}#app:has(.quiz)>.top h1{font-size:19px}#app:has(.quiz)>.top label{flex-direction:row;align-items:center;gap:6px}#app:has(.quiz) #save{align-self:center;padding:6px 14px}
+  #app:has(.quiz)>.tabs{padding:2px}#app:has(.quiz)>.tabs button{padding:4px 10px}
 }
 :root[data-wide]{
   .parts{columns:2;column-gap:40px}.part{break-inside:avoid;margin:0 0 26px!important}.parts>.lead{column-span:all;margin-bottom:14px}
-  .duo{display:grid;grid-template-columns:1fr 1fr;gap:14px 40px;align-items:start}
+  .duo{display:grid;grid-template-columns:1fr 1fr;gap:14px 40px;align-items:start}.duo>.item:first-child{border-top:1px solid var(--line)}
 }
 div.next:not(.row){display:flex;flex-direction:column;gap:10px}
 .exs p+p{margin-top:8px}.exs p:not(:first-child){color:color-mix(in srgb,var(--ink) 82%,transparent)} /* the reasons are full sentences now, so they need room and contrast */
@@ -160,6 +163,24 @@ textarea[id^=note]{field-sizing:content;min-height:4.4em;max-height:24em}
 .seg{flex-wrap:wrap}.seg button{min-width:max-content}.pair{grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr))}
 :root[data-accent]:not([data-accent="teal"]){--tint:color-mix(in srgb,var(--accent) 10%,var(--surface))}
 .crow .choice,.choice span{min-width:0}.choice span{overflow-wrap:anywhere}
+/* words that mean something: new blue, learning red, due green, like Anki. The word itself always says it too. */
+:root :is(.t-new,span.t-new){color:var(--new);font-weight:600}:root :is(.t-learn,span.t-learn){color:var(--learn);font-weight:600}:root :is(.t-due,span.t-due){color:var(--due);font-weight:600}
+/* reading modes (applyPrefs sets data-view and makes each a bit bigger): size, weight and space, never colour. Standard has no rules. */
+:root:is([data-view="comfort"],[data-view="large"],[data-view="focus"]) :is(.sub,.muted,.msg,.item p,.qhead,.stat,.stat small,.tile span,.tile em,.chip,table,.pref small,.top label,.week div,.tag,.legend,footer,.pics figcaption,.pics small,.grid small,.cats small,.frame .y,.frame .x){font-size:15px;font-weight:500}
+:root:is([data-view="comfort"],[data-view="large"],[data-view="focus"]){
+  body{line-height:1.65}.stem,.passage{line-height:1.8}.choices{gap:12px}.choice{padding:16px}.card{gap:18px}.item{padding:14px 0}td,th{padding:7px 8px}.why,.exs p+p{margin-top:12px}
+  .stat.two{grid-template-columns:minmax(0,40%) minmax(24px,1fr) 6.5em}
+}
+/* Next stays in reach in one column too. Only that button: the taller Submit block would cover the choices. */
+@media(min-width:700px){:root:is([data-view="comfort"],[data-view="large"],[data-view="focus"]) .quiz .after>.next{position:sticky;bottom:0;z-index:2;background:var(--surface);border-top:1px solid var(--line);padding:10px 0}}
+:root[data-view="large"]{--sans:Verdana,"Atkinson Hyperlegible",system-ui,sans-serif;--serif:var(--sans)}
+:root[data-view="large"] :is(.sub,.muted,.msg,.item p,.qhead,.stat,.stat small,.tile span,.tile em,.chip,table,.pref small,.top label,.week div,.tag,.legend,footer,.pics figcaption,.pics small,.grid small,.cats small,.frame .y,.frame .x){font-size:16px}
+:root[data-view="large"]{
+  button:not(.pic,.link,th button,.cats button,.seg button,.tabs button){padding:12px 18px}.tabs button{padding:11px 9px}.choice b{width:30px;height:30px;font-size:15px}.feel .chip{padding:7px 10px}.choices{gap:14px}.card{padding:24px;gap:20px}
+}
+:root[data-view="focus"]{
+  #app{gap:26px}#app>*{width:100%;max-width:900px;align-self:center}.card{padding:28px;gap:24px}.cols,.pane{gap:24px}.quiz .passage{max-height:none;overflow:visible;background:none}
+}
 </style>
 </head>
 <body>
@@ -3074,6 +3095,7 @@ const PREFS={
   size:['Look','Text size',[['s','Small'],['m','Normal'],['l','Large'],['xl','Extra large']],'m'],
   accent:['Look','Colour',[['teal','Teal'],['blue','Blue'],['violet','Violet'],['green','Green'],['rose','Rose']],'teal'],
   font:['Look','Question and passage text',[['serif','Book style'],['sans','Plain']],'serif'],
+  view:['Look','Reading mode',[['standard','Standard'],['comfort','Comfortable'],['large','Large print'],['focus','Focus']],'standard','Comfortable: a bit bigger, more space between lines. Large print: much bigger text and buttons, a plain font. Focus: one centred column, nothing small.'],
   start:['Look','Open the app on',[['today','Today'],['subjects','Subjects'],['practice','Practice'],['stats','Stats'],['browse','Browse']],'today'],
   week:['Look','Week starts on',[['mon','Monday'],['sun','Sunday']],'mon'],
   rate:['Answering','Ask how sure you are before you submit',YN,'y','No also removes the 1 to 5 rating that helps time your reviews'],
@@ -3345,7 +3367,8 @@ function deck(k){
 }
 addEventListener('resize',()=>applyPrefs());
 // Text grows a little on a large screen, so a full-screen window is filled and not just stretched.
-function applyPrefs(){const d=document.documentElement;d.dataset.accent=P('accent');d.dataset.font=P('font');const a=$('#app');if(a){const z=Math.round({s:.9,m:1,l:1.15,xl:1.3}[P('size')]*Math.min(1.25,Math.max(1,innerWidth/1600))*100)/100;a.style.zoom=z;a.style.setProperty('--z',z);d.toggleAttribute('data-wide',innerWidth/z>=1040);d.toggleAttribute('data-tall',innerHeight/z>=480)}MAX_IVL=P('maxivl');TARGET_S=P('target')}
+function applyPrefs(){const d=document.documentElement;d.dataset.accent=P('accent');d.dataset.font=P('font');const view=d.dataset.view=P('view'),a=$('#app');if(a){const base={s:.9,m:1,l:1.15,xl:1.3}[P('size')]*Math.min(1.25,Math.max(1,Math.min(innerWidth/1440,innerHeight/860))),z=Math.round(Math.max(base,Math.min(base*({comfort:1.1,large:1.3,focus:1.12}[view]||1),innerWidth/320))*100)/100; // a reading mode never leaves less than a small phone's width
+  a.style.zoom=z;a.style.setProperty('--z',z);d.toggleAttribute('data-wide',view!=='focus'&&innerWidth/z>=1040);d.toggleAttribute('data-tall',innerHeight/z>=480);d.toggleAttribute('data-short',innerHeight/z<=860)}MAX_IVL=P('maxivl');TARGET_S=P('target')}
 function setting(k,v){S.setT[k]=Math.max(Date.now(),(S.setT[k]||0)+1);if(k==='exam'||k==='perDay'||k==='focus')S[k]=v;else if(k in PREFS||k==='off'||k.includes('.'))S.prefs={...S.prefs,[k]:v};else S.opt[k]=v;save();applyPrefs()}
 const mineTs=new Set(); // every version this window wrote or took over
 let holdSave=false;
@@ -3473,7 +3496,7 @@ function mend(Q){
   if(!Q.sim||Q.res?.length)return false;
   Q.ids=Q.ids.filter(byId);Q.i=Math.min(Q.i,Q.ids.length-1);Q.orders={};Q.struck={};return Q.ids.length>0;
 }
-function resumeQ(){const p=pendingQ;if(!p)return;if(!mend(p.Q)){const gone='That session used questions that are no longer in your bank.';dropQ();ui.msg=gone;return render()}pendingQ=null;ui.msg='';ui.quiz=p.Q;if(pendingF&&p.Q.sim&&p.Q.full!==false&&p.Q.sec===FULL[pendingF.res.length]){ui.full=pendingF;pendingF=null}if(p.Q.deadline)p.Q.deadline=Date.now()+p.left;delete p.Q.paused;p.Q.t0=Date.now();render()}
+function resumeQ(){const p=pendingQ;if(!p)return;if(!mend(p.Q)){const gone='That session used questions that are no longer in your bank.';dropQ();ui.msg=gone;return render()}pendingQ=null;ui.msg='';ui.quiz=p.Q;if(pendingF&&p.Q.sim&&p.Q.full!==false&&p.Q.sec===FULL[pendingF.res.length]){ui.full=pendingF;pendingF=null}if(p.Q.deadline)p.Q.deadline=Date.now()+p.left;delete p.Q.paused;p.Q.t0=Date.now()-(p.Q.so||0);delete p.Q.so;render()}
 function dropQ(){pendingQ=null;ui.msg='';try{localStorage.removeItem(QKEY);localStorage.removeItem(QKEY+'2')}catch{}render()}
 function nextFull(){const f=pendingF;pendingF=null;ui.full=f;startSim(FULL[f.res.length],true)}
 function dropFull(){pendingF=null;ui.full=null;ui.msg='';render()}
@@ -3771,9 +3794,19 @@ function todayQueue(keys){
 /* ---------- quiz ---------- */
 // Questions sharing a passage stay together, in the order the passage first appears.
 const groupPassages=ids=>{const first={},pas=id=>byId(id).passage;ids.forEach((id,i)=>{const k=pas(id);if(k&&!(k in first))first[k]=i});return ids.map((id,i)=>[pas(id)?first[pas(id)]:i,i,id]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2])};
-// Starting something new would overwrite a session saved from last time, so send Wright to resume or discard it first.
+// Leaving part way keeps the session as it stands (what snapQuiz writes and resumeQ reads), then shows a tab. A finished one just closes.
+function park(tab){
+  const Q=ui.quiz;
+  if(Q.i<Q.ids.length){
+    const now=Q.paused||Date.now();
+    if(Q.sim){if(!Q.review){const id=Q.ids[Q.i];Q.spent[id]=(Q.spent[id]||0)+now-Q.t0;Q.t0=now}}else if(!Q.done)Q.so=now-Q.t0; // time already spent on the question in front
+    snapQuiz();pendingQ=JSON.parse(qStr);
+  }
+  ui.tab=tab||exitTab();ui.quiz=null;ui.edit=null;ui.msg='';render();window.scrollTo(0,back.tab===ui.tab?back.y:0);
+}
+// A timed block or simulation waiting to be resumed is not overwritten: resume or discard it first. An untimed one has every answer saved, so a new session just takes its place.
 function unfinished(also){
-  if(!pendingQ&&!also)return false;
+  if(!pendingQ?.Q.timed&&!also)return false;
   ui.quiz=null;ui.tab='today';ui.msg='Resume or discard your unfinished session first.';render();window.scrollTo(0,0);return true;
 }
 function startQuiz(ids,title,timed,mode){
@@ -3948,8 +3981,20 @@ function resched(q){
 const rate=(q,r)=>{const a=ans(q.id);a.rate={h:3,g:4,e:5}[r]||r;a.feel=a.rate;resched(q)};
 const reason=(q,r)=>{ans(q.id).reason=r;resched(q)};
 function toggleFlag(id){S.flags[id]?delete S.flags[id]:(S.flags[id]=true);save();render()}
+// Which choice a key picks: 1-6, A-D, or Q W E R T under the left hand.
+const choiceKey=k=>k.length===1?Math.max('123456'.indexOf(k),'qwert'.indexOf(k.toLowerCase()),'abcd'.indexOf(k.toLowerCase())):-1;
+// Escape gets out one step at a time: out of a text box, then Browse's preview, then the session, and last out of full screen. An open dialog closes by itself.
+function escapeKey(e){
+  if(typingIn(e.target))e.target.blur();
+  else if(!ui.quiz&&ui.tab==='browse'&&(ui.br?.info||ui.edit)){ui.br.info=ui.edit=null;render()}
+  else if(ui.quiz)park();
+  else if(window.mcatApp?.leaveFull)mcatApp.leaveFull();
+  else return;
+  e.preventDefault(); // or the Mac would leave full screen as well
+}
 document.addEventListener('keydown',e=>{
   if($('#keys')?.open||$('#zoom')?.open)return;
+  if(e.key==='Escape'){if(!e.repeat&&!e.isComposing&&!e.ctrlKey&&!e.metaKey&&!e.altKey)escapeKey(e);return}
   if(e.altKey&&!e.ctrlKey&&!e.metaKey&&!typingIn(e.target)&&/^Digit[1-4]$/.test(e.code)){ // Option 1-4: coloured flag on the question in front of you
     const id=ui.quiz?!ui.quiz.sim&&ui.quiz.ids[ui.quiz.i]:ui.tab==='browse'&&ui.br?.shown?.[ui.br.cur];
     if(id&&byId(id)){e.preventDefault();setFlag(id,+e.code[5]);render()}return}
@@ -3959,12 +4004,12 @@ document.addEventListener('keydown',e=>{
   const Q=ui.quiz;if(!Q||Q.paused||Q.i>=Q.ids.length||e.ctrlKey||e.metaKey||e.altKey||(e.key==='Enter'&&/BUTTON|SUMMARY/.test(e.target.tagName))||/TEXTAREA|SELECT/.test(e.target.tagName)||(e.target.tagName==='INPUT'&&e.target.type!=='checkbox'))return;
   if(e.key.toLowerCase()==='h'&&$('.passage')){addMark();return}
   if(['PageDown','PageUp',' '].includes(e.key)&&!/BUTTON|SUMMARY|INPUT/.test(e.target.tagName)&&!e.target.closest?.('.passage')){const x=[...document.querySelectorAll('.quiz .pane')].at(-1);if(x&&x.scrollHeight>x.clientHeight+1){e.preventDefault();x.scrollBy(0,(e.key==='PageUp'||e.shiftKey?-.8:.8)*x.clientHeight)}return}
-  if(Q.sim){ // simulation keys: 1-4 or A-D pick (again to clear), arrows move, F flags
-    if(Q.review)return;const id=Q.ids[Q.i],k=e.key,j=k.length===1?Math.max('123456'.indexOf(k),'abcde'.indexOf(k.toLowerCase())):-1;
+  if(Q.sim){ // simulation keys: 1-4, A-D or Q W E R pick (again to clear), arrows move, F flags
+    if(Q.review)return;const id=Q.ids[Q.i],k=e.key,j=choiceKey(k);
     if(k==='ArrowRight'&&Q.i+1<Q.ids.length)simGo(Q.i+1);
     else if(k==='ArrowLeft'&&Q.i>0)simGo(Q.i-1);
     else if(k.toLowerCase()==='f'){Q.flags[id]?delete Q.flags[id]:(Q.flags[id]=true);render()}
-    else if(j>=0&&k.length===1){const idx=order(Q,byId(id))[j];if(idx===undefined)return;Q.picks[id]===idx?delete Q.picks[id]:(Q.picks[id]=idx);render()}
+    else if(j>=0){const idx=order(Q,byId(id))[j];if(idx===undefined)return;Q.picks[id]===idx?delete Q.picks[id]:(Q.picks[id]=idx);render()}
     return;
   }
   if(byId(Q.ids[Q.i]).card){ // cards: Enter shows the answer; 1-5 rate how you feel
@@ -3980,7 +4025,7 @@ document.addEventListener('keydown',e=>{
   const low=e.key.toLowerCase();
   if(!Q.timed&&!Q.done&&P('rate')==='y'&&e.key.length===1&&'gus'.includes(low)){setFeel(Q,feelOf(low));render();return}
   if(!Q.timed&&!Q.done&&P('rate')==='y'&&Q.picked!=null&&e.key.length===1&&'12345'.includes(e.key)){setFeel(Q,+e.key);render();return} // once a choice is picked, numbers rate it
-  const k=e.key.length===1?Math.max('123456'.indexOf(e.key),'abcde'.indexOf(e.key.toLowerCase())):-1;
+  const k=choiceKey(e.key);
   if(k>=0&&!Q.done){const o=order(Q,byId(Q.ids[Q.i]));const idx=o[k];if(idx!==undefined){Q.picked=idx;render()}}
 });
 
@@ -4047,20 +4092,22 @@ function addMark(){
 const markBar=(Q,q)=>q.passage&&window.Highlight&&h('div',{class:'row'},h('button',{class:'chip',onmousedown:e=>e.preventDefault(),onclick:addMark},'Highlight selection (H)'),
   Q.hl&&Object.keys(Q.hl).length>0&&h('button',{class:'chip',onclick:()=>{const p=$('.passage');if(p)delete Q.hl[passKey(p)];render()}},'Clear highlights'));
 const breakText=()=>{const r=Math.ceil((ui.breakEnd-Date.now())/1000);return r>0?'Break: '+fmt(r)+' left':'Break is over. Start the next section when you are ready.'};
-const SHORTCUTS=[['1–4 or A–D','Pick an answer'],['1–5','Rate how you feel, after picking'],['Enter','Submit, then next question'],['F','Save for later, or flag'],['H','Highlight the selected passage text'],['← →','Move in a simulation'],['⌘1 – ⌘9','Today, Subjects, Practice, Saved, Plan, Stats, Browse, Exams, Bank'],['⌘,','Settings'],['⌘F','Find a question'],['⌘E','Export everything'],['⌘S','Save now'],['⌘+ and ⌘−','Bigger or smaller text'],['@','Suspend this question'],['⌥1 – ⌥4','Red, orange, green or blue flag'],['↑ ↓ Space Enter','Browse: move, select, preview'],['⌘/ or ?','This list']];
+const SHORTCUTS=[['Q W E R, 1–4 or A–D','Pick an answer (T or 5 for a fifth)'],['Esc','Leave a session or close what is open. In the Mac app, leave full screen'],['1–5','Rate how you feel, after picking'],['Enter','Submit, then next question'],['F','Save for later, or flag'],['H','Highlight the selected passage text'],['← →','Move in a simulation'],['⌘1 – ⌘9','Today, Subjects, Practice, Saved, Plan, Stats, Browse, Exams, Bank'],['⌘,','Settings'],['⌘F','Find a question'],['⌘E','Export everything'],['⌘S','Save now'],['⌘+ and ⌘−','Bigger or smaller text'],['@','Suspend this question'],['⌥1 – ⌥4','Red, orange, green or blue flag'],['↑ ↓ Space Enter','Browse: move, select, preview'],['⌘/ or ?','This list']];
 function showKeys(){
   let d=$('#keys');
   if(!d){d=h('dialog',{id:'keys'},h('h2',{},'Keyboard shortcuts'),h('p',{class:'muted'},'The ⌘ shortcuts are in the Mac app.'),h('table',{},SHORTCUTS.map(([k,v])=>h('tr',{},h('td',{},h('b',{},k)),h('td',{},v)))),h('form',{method:'dialog'},h('button',{class:'primary'},'Close')));document.body.append(d)}
   if(!d.open)d.showModal();
 }
-// The Mac app's menus call this. A running session is never left by a shortcut.
+// The Mac app's menus call this. A tab command parks a running session; a running simulation is never left by one.
 window.__menu=cmd=>{
   nap();
   if(cmd==='folder'){ui.folder=null;if(!ui.quiz)render();return}
   if(cmd==='help')return showKeys();
   if(cmd==='history')return exportHistory();
-  if(ui.quiz)return;
-  ui.tab=cmd==='find'?'browse':cmd;ui.msg='';render();if(cmd==='find')$('#bk')?.focus();
+  const tab=cmd==='find'?'browse':cmd,Q=ui.quiz;
+  if(Q?.sim&&Q.i<Q.ids.length)return;
+  if(Q)park(tab);else{ui.tab=tab;ui.msg='';render()}
+  if(cmd==='find')$('#bk')?.focus();
 };
 // Extra backup copies in a folder of your choice (Mac app).
 function folderRows(){
@@ -4122,8 +4169,7 @@ function searchFilter(text){
 function browseKeys(e){
   const B=ui.br;if(!B||ui.edit||typingIn(e.target)||(/BUTTON|SUMMARY|INPUT/.test(e.target.tagName)&&(e.key==='Enter'||e.key===' ')))return;
   const ids=B.shown||[],id=ids[B.cur];
-  if(e.key==='Escape'){B.info=null;ui.edit=null}
-  else if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();B.cur=Math.max(0,Math.min(ids.length-1,B.cur+(e.key==='ArrowDown'?1:-1)));if(B.info)B.info=ids[B.cur]}
+  if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();B.cur=Math.max(0,Math.min(ids.length-1,B.cur+(e.key==='ArrowDown'?1:-1)));if(B.info)B.info=ids[B.cur]}
   else if(!id)return;
   else if(e.key===' '){e.preventDefault();B.sel[id]=!B.sel[id]}
   else if(e.key==='Enter'){e.preventDefault();B.info=B.info===id?null:id}
@@ -4147,7 +4193,8 @@ function render(){
   clearTimeout(armT);if(ui.confirmDel||ui.confirmForget||ui.delPack||ui.confirmBak||ui.confirmReset)armT=setTimeout(()=>{disarm();if(!ui.edit&&!/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName))render()},10000); // a forgotten first press must not make the next one final
   const old=$('.passage');if(old)passAt=[old.textContent,old.scrollTop,old.closest('.pane')?.scrollTop];
   const f=document.activeElement,named=e=>e.id||e.getAttribute('aria-label')||e.textContent,kept=!ui.quiz&&f&&$('#app').contains(f)&&f.matches('button:focus-visible,input[type=checkbox]:focus-visible,select:focus-visible,summary:focus-visible')&&[f.tagName,named(f)];
-  $('#app').replaceChildren(header(),...(ui.quiz?[ui.quiz.paused?pausedView():quizView()]:[nav(),tabView()]),footer());
+  const examBar=ui.quiz?.sim&&ui.quiz.i<ui.quiz.ids.length; // a simulation keeps the exam's own bar
+  $('#app').replaceChildren(header(),...(examBar?[]:[nav()]),ui.quiz?ui.quiz.paused?pausedView():quizView():tabView(),footer());
   folds().forEach((d,i)=>{if(open[i]&&d.firstChild.textContent===open[i])d.open=true}); // what you unfolded stays unfolded
   panes().forEach((x,i)=>{x.scrollTop=tops[i]||0});
   const now=$('.passage');if(now&&now.textContent===passAt[0]){now.scrollTop=passAt[1];const x=now.closest('.quiz .pane');if(x)x.scrollTop=passAt[2]||0}
@@ -4175,7 +4222,7 @@ function header(){
 }
 function nav(){
   const tabs=[['today','Today'],['subjects','Subjects'],['practice','Practice'],['saved','Saved ('+Object.keys(S.flags).length+')'],['notes','Notes ('+noteIds().length+')'],['plan','Plan'],['stats','Stats'],['browse','Browse'],['exams','Exams'],['bank','Bank'],['settings','Settings']];
-  return h('div',{class:'tabs',role:'tablist'},tabs.map(([k,l])=>h('button',{role:'tab','aria-selected':ui.tab===k,onclick:()=>{ui.tab=k;ui.msg='';render()}},l)));
+  return h('div',{class:'tabs',role:'tablist'},tabs.map(([k,l])=>h('button',{role:'tab','aria-selected':!ui.quiz&&ui.tab===k,onclick:()=>{if(ui.quiz)return park(k);ui.tab=k;ui.msg='';render()}},l)));
 }
 function footer(){return h('footer',{},h('p',{id:'sync'},syncText()),h('p',{},'Version '+VERSION+'. Sample questions are original practice items. This app is not affiliated with the AAMC or UWorld.'))}
 const tile=(n,l)=>h('div',{class:'tile'},h('b',{},n),h('span',{},l));
@@ -4362,7 +4409,7 @@ function relearnBanner(){
   const ids=relearnIds();if(!ids.length)return null;
   const ready=relearnReady(),wait=ids.map(id=>ans(id).rl).filter(t=>t>Date.now());
   return h('div',{class:'msg',role:'status','data-relearn':1},
-    h('p',{},ready?ready+' of the questions you missed are ready to try again.':ids.length+' missed question'+(ids.length===1?'':'s')+' will be ready to try again in about '+Math.max(1,Math.ceil((Math.min(...wait)-Date.now())/6e4))+' minutes.'),
+    h('p',{},ready?[ready+' of the questions you ',h('span',{class:'t-learn'},'missed'),' are ready to try again.']:[ids.length+' ',h('span',{class:'t-learn'},'missed'),' question'+(ids.length===1?'':'s')+' will be ready to try again in about '+Math.max(1,Math.ceil((Math.min(...wait)-Date.now())/6e4))+' minutes.']),
     h('div',{class:'row'},h('button',{class:ready?'primary':'',onclick:()=>startQuiz(ids,'Missed, try again',false,{relearn:true,cram:true})},'Try missed again ('+ids.length+')'),
       h('button',{onclick:()=>{for(const id of ids)delete ans(id).rl;save();render()}},'Not now')));
 }
@@ -4510,7 +4557,7 @@ function customStudy(){
     h('div',{class:'row'},h('span',{class:'muted'},'Missed earlier today, ten minutes or more ago:'),h('button',{disabled:!R.length,onclick:()=>startQuiz(R,'Missed, try again',false,{relearn:true,cram:true})},'Try again now ('+R.length+')')));
 }
 /* ---------- Browse: Anki-style card browser with bulk actions ---------- */
-const BSTATES={all:()=>true,new:q=>!ans(q.id),due:q=>ans(q.id)&&ans(q.id).due<=day()&&!S.susp[q.id]&&!buried(q.id),missed:q=>ans(q.id)?.last==='w',suspended:q=>S.susp[q.id],buried:q=>buried(q.id),flagged:q=>S.flags[q.id],leech:q=>S.tags[q.id]?.includes('leech')||leech(ans(q.id)),tagged:q=>tagsOf(q.id).length>0,reported:q=>tagsOf(q.id).includes(REPORT),mine:q=>isMine(q)};
+const BSTATES={all:()=>true,new:q=>!ans(q.id),due:q=>ans(q.id)&&ans(q.id).due<=day()&&!S.susp[q.id]&&!buried(q.id),missed:q=>ans(q.id)?.last==='w',suspended:q=>S.susp[q.id],buried:q=>buried(q.id),learning:q=>inLearn(ans(q.id)),young:q=>phase(ans(q.id))==='Young',mature:q=>phase(ans(q.id))==='Mature',finished:q=>!!ans(q.id)?.fin,flagged:q=>S.flags[q.id],leech:q=>S.tags[q.id]?.includes('leech')||leech(ans(q.id)),tagged:q=>tagsOf(q.id).length>0,reported:q=>tagsOf(q.id).includes(REPORT),mine:q=>isMine(q)};
 const BSORT={due:(a,b)=>(ans(a.id)?ans(a.id).due:1e9)-(ans(b.id)?ans(b.id).due:1e9),interval:(a,b)=>(ans(b.id)?.ivl||0)-(ans(a.id)?.ivl||0),ease:(a,b)=>(ans(a.id)?.ease||9)-(ans(b.id)?.ease||9),misses:(a,b)=>(ans(b.id)?.wrong||0)-(ans(a.id)?.wrong||0),subject:(a,b)=>String(subjOf(a)).localeCompare(String(subjOf(b)))||a.topic.localeCompare(b.topic),topic:(a,b)=>a.topic.localeCompare(b.topic),flag:(a,b)=>(flagOf(a.id)||9)-(flagOf(b.id)||9),bank:()=>0};
 const stateOf=q=>{const a=ans(q.id);return S.susp[q.id]?'Suspended':buried(q.id)?'Buried':!a?'New':a.due<=day()?'Due':phase(a)};
 // Everything about one question: what it asks, why each answer is right or wrong, your note and your history.
@@ -4524,9 +4571,10 @@ function cardInfo(q){
     ui.edit===q.id?editForm(q):[passageView(q),h('p',{class:'stem'},q.q),
       q.card?h('p',{class:'why'},q.back):[h('p',{class:'why'},q.why),q.choices.map((c,i)=>h('p',{class:i===q.answer?'':'muted'},h('b',{},(i===q.answer?'✓ ':'✗ ')+c),q.ex?.[i]?' — '+q.ex[i]:'')),picBlock(q)]],
     noteBox(q,'bnote'),
-    h('p',{class:'muted'},a?(a.due<day()?'Overdue by '+(day()-a.due)+(day()-a.due===1?' day':' days'):a.due===day()?'Due today':'Due in '+(a.due-day())+(a.due-day()===1?' day':' days'))+' · interval '+a.ivl+'d · ease '+(a.ease||2.5).toFixed(2)+' · '+a.right+' right, '+a.wrong+' wrong · '+stateOf(q):'Not seen yet · '+stateOf(q)),
+    a?.fin&&nextSeen(q.id),
+    h('p',{class:'muted'},a?[a.fin?'Finished':a.due<day()?'Overdue by '+(day()-a.due)+(day()-a.due===1?' day':' days'):a.due===day()?'Due today':'Due in '+(a.due-day())+(a.due-day()===1?' day':' days'),' · interval '+a.ivl+'d · ease '+(a.ease||2.5).toFixed(2)+' · ',h('span',{class:'verdict good'},a.right+' right'),', ',h('span',{class:'verdict bad'},a.wrong+' wrong'),' · ',stateWord(stateOf(q))]:['Not seen yet · ',stateWord(stateOf(q))]),
     h('p',{class:'muted'},'ID: '+q.id),
-    H.length?H.map(e=>h('p',{class:'muted'},new Date(e[0]*1000).toLocaleDateString()+' · '+(e[2]?'right':'wrong')+' · '+(e[3]/10).toFixed(1)+' s'+(e[4]?' · '+{g:'guess',u:'unsure',s:'sure'}[e[4]]:'')+' · interval before '+e[5]+'d')):h('p',{class:'muted'},'No history yet.'));
+    H.length?H.map(e=>h('p',{class:'muted'},new Date(e[0]*1000).toLocaleDateString()+' · ',h('span',{class:'verdict '+(e[2]?'good':'bad')},e[2]?'right':'wrong'),' · '+(e[3]/10).toFixed(1)+' s'+(e[4]?' · '+{g:'guess',u:'unsure',s:'sure'}[e[4]]:'')+' · interval before '+e[5]+'d')):h('p',{class:'muted'},'No history yet.'));
 }
 let searchWait;
 function runSearch(el,apply){
@@ -4553,7 +4601,7 @@ function browseView(){
     h('input',{id:'bk','aria-label':'Search',placeholder:'Search. Try  is:due subject:bio  or  "cell cycle" -is:new',value:B.kw,style:'width:100%',
       ...liveInput(v=>{if(v===B.kw)return false;B.kw=v;B.page=0;B.sel={};B.cur=0;B.last=null},()=>{B.cur=0;render()})}),
     badFilters(B.kw).length>0&&h('p',{class:'msg',role:'status'},'Unknown filter: '+badFilters(B.kw).join(', ')),
-    h('details',{},h('summary',{class:'muted'},'Search tips'),h('p',{class:'muted'},'Words must all match. Put a phrase in quotes and a - in front to leave something out. is:new, due, missed, suspended, flagged, leech, reported, mine · flag:red, orange, green, blue, any, none · subject:bio · topic:enzymes · cat:1A · tag:hard · wrong:>2 · ivl:<7 · id:r6bio227')),
+    h('details',{},h('summary',{class:'muted'},'Search tips'),h('p',{class:'muted'},'Words must all match. Put a phrase in quotes and a - in front to leave something out. is:new, due, learning, young, mature, finished, missed, suspended, flagged, leech, reported, mine · flag:red, orange, green, blue, any, none · subject:bio · topic:enzymes · cat:1A · tag:hard · wrong:>2 · ivl:<7 · id:r6bio227')),
     h('div',{class:'row'},
       h('label',{class:'muted',for:'bs'},'Show ',h('select',{id:'bs',onchange:e=>{B.st=e.target.value;reset()}},Object.keys(BSTATES).map(k=>opt(k,k[0].toUpperCase()+k.slice(1),B.st)))),
       h('label',{class:'muted',for:'bsubj'},'Subject ',h('select',{id:'bsubj',onchange:e=>{B.subj=e.target.value;reset()}},opt('','Any subject',B.subj||''),Object.entries(SUBJ).map(([k,l])=>opt(k,l,B.subj||'')))),
@@ -4578,7 +4626,7 @@ function browseView(){
         h('td',{},h('input',{type:'checkbox','aria-label':'Select '+q.id,checked:!!B.sel[q.id],onclick:e=>{const on=e.target.checked; // Shift-click fills the range
           if(e.shiftKey&&B.last!=null){for(let k=Math.min(B.last,i);k<=Math.max(B.last,i);k++)if(show[k])B.sel[show[k].id]=on}else B.sel[q.id]=on;B.last=i;render()}})),
         h('td',{},h('button',{class:'flag f'+f,'aria-label':'Change flag '+q.id,title:f?FLAGS[f]+' flag':'No flag',onclick:()=>{f===4?delete S.flags[q.id]:(S.flags[q.id]=f?f+1:true);save();render()}},f?'⚑':'⚐')),
-        h('td',{},h('button',{class:'link',onclick:open},q.q.slice(0,240))),h('td',{},subjOf(q)||''),h('td',{},q.topic),h('td',{},stateOf(q)),h('td',{},a?(a.due-day())+'d':'–'),h('td',{},a?a.ivl+'d':'–'),h('td',{},a?(a.ease||2.5).toFixed(1):'–'),h('td',{},a?a.wrong:'–'),
+        h('td',{},h('button',{class:'link',onclick:open},q.q.slice(0,240))),h('td',{},subjOf(q)||''),h('td',{},q.topic),h('td',{},stateWord(stateOf(q))),h('td',{},a?a.fin?'never':(a.due-day())+'d':'–'),h('td',{},a?a.ivl+'d':'–'),h('td',{},a?(a.ease||2.5).toFixed(1):'–'),h('td',{},a?a.wrong:'–'),
         h('td',{},tagsOf(q.id).join(', ')),h('td',{},h('button',{'aria-label':'Info '+q.id,onclick:open},'Info')))})))),
     h('div',{class:'row'},h('button',{disabled:B.page===0,onclick:()=>{B.page--;B.cur=0;B.last=null;render()}},'← Previous'),h('button',{disabled:B.page+1>=pages,onclick:()=>{B.page++;B.cur=0;B.last=null;render()}},'Next →')));
 }
@@ -4588,7 +4636,7 @@ function bulk(ids,op,arg){
     if(op==='suspend')S.susp[id]=true;else if(op==='unsuspend')unsuspend(id);
     else if(op==='bury')S.bury[id]=day()+1;else if(op==='unbury')delete S.bury[id];
     else if(op==='forget'){delete S.answers[id]} // back to New; the review history stays in the log
-    else if(op==='due'&&ans(id)){ans(id).due=day()+arg;ans(id).t=Math.max(Date.now(),(ans(id).t||0)+1)}
+    else if(op==='due'&&ans(id)){delete ans(id).fin;ans(id).due=day()+arg;ans(id).t=Math.max(Date.now(),(ans(id).t||0)+1)}
     else if(op==='unflag')delete S.flags[id];
     else if(op==='flag')S.flags[id]?delete S.flags[id]:(S.flags[id]=true);
     else if(op==='tag')addTag(id,arg);else if(op==='untag')delTag(id,arg);
@@ -4621,7 +4669,7 @@ function practiceView(){
     h('button',{class:'primary',disabled:!pool.length,onclick:()=>startQuiz(pickSets(pool,P.n).map(q=>q.id),P.timed?'Timed block':P.cram?'Cram':'Practice',P.timed,P.cram?{cram:true}:undefined)},'Start practice'),
     customStudy()],[
     h('h2',{},'Section simulation'),
-    h('p',{class:'muted'},'Exam conditions: one timer, move freely, flag and review, nothing graded until you finish. Keys: 1–4 pick, arrows move, F flags. Real length is 59 questions in 95 minutes (CARS 53 in 90); with fewer questions in your bank it scales down.'),
+    h('p',{class:'muted'},'Exam conditions: one timer, move freely, flag and review, nothing graded until you finish. Keys: Q W E R or 1–4 pick, arrows move, F flags. Real length is 59 questions in 95 minutes (CARS 53 in 90); with fewer questions in your bank it scales down.'),
     ui.msg&&h('p',{class:'msg',role:'status'},ui.msg),
     h('div',{class:'row'},h('button',{class:'primary',onclick:startFull},'Full-length exam (all 4 sections, about 6 hours)')),
     h('div',{class:'row'},Object.keys(SIM).map(k=>{const n=Math.min(SIM[k][0],simPool(k).length);return h('button',{onclick:()=>startSim(k)},SEC[k]+' ('+n+' q, '+Math.max(1,Math.round(SIM[k][1]*n/SIM[k][0]))+' min)')})),periodicTable(),sheetBlock2()]));
@@ -4694,9 +4742,9 @@ function savedView(){
     h('button',{class:'primary',disabled:!open(ids).length,onclick:()=>startQuiz(shuffle(open(ids)),'Saved')},'Practice all saved ('+open(ids).length+')'),
     Object.entries(SUBJ).map(([k,label])=>{const g=ids.filter(id=>subjOf(byId(id))===k);
       return g.length>0?[h('div',{class:'row'},h('h2',{},label+' ('+g.length+')'),h('button',{'aria-label':'Practice saved '+label,disabled:!open(g).length,onclick:()=>startQuiz(shuffle(open(g)),'Saved: '+label)},'Practice')),
-        g.map(id=>{const q=byId(id);return h('div',{class:'item'},
+        h('div',{class:'duo'},g.map(id=>{const q=byId(id);return h('div',{class:'item'},
           h('div',{},h('span',{class:'flag f'+flagOf(id)},'⚑ '),h('span',{class:'tag'},q.topic),h('p',{},q.q.length>140?q.q.slice(0,140)+'…':q.q),S.notes[id]&&h('p',{class:'muted'},'Note: '+S.notes[id])),
-          h('div',{class:'row'},h('button',{onclick:()=>startQuiz([id],'Saved')},'Open'),h('button',{onclick:()=>toggleFlag(id)},'Remove')))})]:null}));
+          h('div',{class:'row'},h('button',{onclick:()=>startQuiz([id],'Saved')},'Open'),h('button',{onclick:()=>toggleFlag(id)},'Remove')))}))]:null}));
 }
 
 // Study one subject as a unit: missed questions first, then new ones, then those due, then the rest.
@@ -4807,10 +4855,9 @@ function examsView(){
 function bankView(){
   const gen=()=>{const g=ui.gen||(ui.gen={subj:'BIO',lvl:2,topic:'',n:3,busy:false});return g};
   const g=gen(),opt=(v,l,c)=>h('option',{value:v,selected:c===v},l);
-  return h('div',{class:'card'},cols([
-    h('p',{},bank().length+' questions in your bank ('+S.custom.length+' added by you).'),
-    h('datalist',{id:'tl'},TOPICS.map(t=>h('option',{value:t}))),
-    h('h2',{},'Coverage by AAMC Foundational Concept'),coverage(),
+  return h('div',{class:'card'},parts([
+    h('p',{class:'lead'},bank().length+' questions in your bank ('+S.custom.length+' added by you).'),
+    h('h2',{},'Coverage by AAMC Foundational Concept'),h('datalist',{id:'tl'},TOPICS.map(t=>h('option',{value:t}))),coverage(),
     h('h2',{},'Write questions with the local model'),
     aiOn()?h('div',{class:'row'},
       h('select',{id:'gs','aria-label':'Subject',onchange:e=>g.subj=e.target.value},Object.entries(SUBJ).map(([k,l])=>opt(k,l,g.subj))),
@@ -4822,7 +4869,7 @@ function bankView(){
     h('p',{class:'muted'},'Small models make more mistakes than large ones. AI-written questions are tagged; treat every explanation as a draft and check it against your prep books.'),
     aiSettings(),
     h('h2',{},'Log an external question'),extForm(),
-    h('h2',{},'Add a flashcard'),cardForm()],[
+    h('h2',{},'Add a flashcard'),cardForm(),
     h('h2',{},'Import your question banks'),
     h('p',{class:'muted'},'Choose a CSV, TSV or JSON file. A table needs a header row with: question, A, B, C, D, answer (a letter), and optionally explanation, section, topic, category (like 1A), passage and bank. Each file becomes a named bank you can remove later. Your own questions only, please.'),
     h('div',{class:'row'},
@@ -5012,6 +5059,14 @@ async function generate(){
 
 /* ---------- quiz view ---------- */
 // After an answer in cram mode on a question that has never been scheduled: no history or interval exists, so show the explanation only.
+// A state of a question as a word in its colour.
+const stateWord=w=>h('span',{class:{New:'t-new',Due:'t-due',Learning:'t-learn',Relearning:'t-learn',Suspended:'t-learn'}[w]||''},w);
+// When a studied question returns, or that it never will, with the way back.
+function nextSeen(id){
+  const a=ans(id);if(!a)return null;
+  if(a.fin)return h('p',{class:'muted'},'This one will not come back. ',h('button',{class:'chip',onclick:()=>{bringBack(id);render()}},'Bring it back'));
+  const n=a.due-day();return n>0&&h('p',{class:'muted'},'You will see this again in ',h('span',{class:'t-due'},n+(n===1?' day':' days')),'.');
+}
 function cramAfter(q,o,ok,Q){
   return h('div',{class:'after'},h('p',{class:'verdict '+(ok?'good':'bad')},ok?'Correct':'Incorrect. The answer is '+'ABCDEF'[o.indexOf(q.answer)]+'.'),
     h('p',{class:'why'},q.why||'No explanation was added for this question.'),
@@ -5026,7 +5081,7 @@ function quizView(){
   const q=byId(Q.ids[Q.i]);if(q.card)return cardView(Q,q);
   const o=order(Q,q),ok=Q.picked===q.answer,a=ans(q.id);
   if(!Q.done){tick=setInterval(()=>{nap();const e=$('#timer');if(!e||Q.paused)return;if(Q.timed){const r=Math.ceil((Q.deadline-Date.now())/1000);if(r<=0){if(Q.picked!=null&&!Q.done)submit();endTimed(Q);return}e.textContent=fmt(r)+' left';e.classList.toggle('over',r<60);return}const s=Math.floor((Date.now()-Q.t0)/1000);e.textContent=fmt(s);e.classList.toggle('over',s>TARGET_S)},1000)}
-  const secs=Math.round(Q.ms/1000),nd=ans(q.id)?ans(q.id).due-day():0,rq=Q.res[Q.i]?.rq;
+  const secs=Math.round(Q.ms/1000),rq=Q.res[Q.i]?.rq;
   const sk=Q.struck[Q.i]||(Q.struck[Q.i]={}),strike=idx=>{sk[idx]=!sk[idx];render()};
   const top=[(P('topic')==='y'||Q.done||q.ai)&&h('span',{class:'tag'},(P('topic')==='y'||Q.done?SUBJ[subjOf(q)]+' · '+q.topic+(q.lvl?' · '+LVL[q.lvl]:''):'')+(q.ai?' · AI-written, verify':'')),
     quizTools(Q,q),passageView(q),markBar(Q,q)];
@@ -5046,16 +5101,16 @@ function quizView(){
       h('p',{class:'why'},q.why||'No explanation was added for this question.'),
       q.ex&&(fold=>h(fold?'details':'div',{class:'exs'},h(fold?'summary':'p',{class:'muted'},'Why each choice is right or wrong'),o.map((idx,pos)=>h('p',{class:'muted',style:idx===q.answer?'font-weight:600':''},h('b',{},'ABCDEF'[pos]+(idx===q.answer?' ✓ ':' ✗ ')),q.ex[idx]||'This choice was edited, so its old reason was removed.'))))(P('each')==='fold'),picBlock(q),
       (!ok||Q.conf==='g')&&h('div',{class:'row'},h('span',{class:'muted'},'Why?'),CAUSES.map(c=>h('button',{class:'chip','aria-pressed':ans(q.id).cause===c,onclick:()=>{ans(q.id).cause=ans(q.id).cause===c?null:c;save();render()}},c))),
-      nd>0&&h('p',{class:'muted'},'You will see this again in '+nd+(nd===1?' day.':' days.')),
-      h('p',{class:'muted'},'History: '+a.right+' right, '+a.wrong+' wrong'+(a.ms?' · average '+fmt(Math.round(a.ms/Math.max(1,a.right+a.wrong)/1000)):'')),
-      h('p',{class:'muted'},'Stage: '+phase(a)+(a.relearned?' · relearned '+a.relearned+'×':'')),
+      nextSeen(q.id),
+      h('p',{class:'muted'},'History: ',h('span',{class:'verdict good'},a.right+' right'),', ',h('span',{class:'verdict bad'},a.wrong+' wrong'),(a.ms?' · average '+fmt(Math.round(a.ms/Math.max(1,a.right+a.wrong)/1000)):'')),
+      h('p',{class:'muted'},'Stage: ',stateWord(phase(a)),a.relearned?' · relearned '+a.relearned+'×':''),
       !ok&&Q.conf==='s'&&h('p',{class:'muted'},'You were sure and it was wrong. Confident mistakes are the ones worth revisiting, so it returns tomorrow'+(rq?' and again later in this session.':'.')),
       !ok&&Q.conf!=='s'&&rq&&h('p',{class:'muted'},'It comes back later in this session.'),
-      Q.res[Q.i]?.re&&h('p',{class:'muted'},ok?'Relearned. Good.':'Still missing it.'),
+      Q.res[Q.i]?.re&&h('p',{class:'muted'},ok?[h('span',{class:'verdict good'},'Relearned'),'. Good.']:['Still ',h('span',{class:'verdict bad'},'missing'),' it.']),
       Q.cram&&h('p',{class:'muted'},'This answer did not change your review schedule.'),
-      ok&&!Q.cram&&Q.conf!=='g'&&h('div',{class:'row feel'},h('span',{class:'muted'},'How did it feel?'),[2,3,4,5].map(n=>h('button',{class:'chip','aria-pressed':feelNow(a)===n,title:'Next review in '+inDays(nextDays(q,a,n)),onclick:()=>rate(q,n)},n+' '+FEEL[n][0]+' · '+inDays(nextDays(q,a,n))))),
+      ok&&!Q.cram&&Q.conf!=='g'&&h('div',{class:'row feel'},h('span',{class:'muted'},'How did it feel?'),[2,3,4,5].map(n=>{const d=inDays(nextDays(q,a,n)),never=d==='never';return h('button',{class:'chip','aria-pressed':feelNow(a)===n,title:never?'Never comes back':'Next review in '+d,onclick:()=>rate(q,n)},n+' '+FEEL[n][0]+' · '+(never?'never again':d))})),
       ok&&!Q.cram&&h('div',{class:'row'},h('span',{class:'muted'},'Right reason?'),[['y','Yes'],['p','Partly'],['n','No, lucky']].map(([k,l])=>h('button',{class:'chip','aria-pressed':a.reason===k,onclick:()=>reason(q,k)},l))),
-      S.susp[q.id]&&h('p',{class:'muted'},a.leeched?'Missed '+a.wrong+' times, so it was suspended as a leech. Unsuspend it in Browse when you are ready.':'This question is suspended and will not be scheduled.'),
+      S.susp[q.id]&&h('p',{class:'muted'},a.leeched?['Missed '+a.wrong+' times, so it was ',h('span',{class:'t-learn'},'suspended'),' as a leech. Unsuspend it in Browse when you are ready.']:['This question is ',h('span',{class:'t-learn'},'suspended'),' and will not be scheduled.']),
       h('div',{class:'row'},h('span',{class:'muted'},'Tags'),tagsOf(q.id).map(t=>h('button',{class:'chip','aria-label':'Remove tag '+t,onclick:()=>{delTag(q.id,t);save();render()}},t+' ×')),
         h('input',{id:'tg','aria-label':'Add a tag',placeholder:'Add tag, Enter',size:12,onchange:e=>{addTag(q.id,e.target.value);save();renderAfterClick()}})),
       leech(a)&&h('p',{class:'muted'},'Missed '+a.wrong+' times, so it keeps coming back. '+(aiOn()?'Try the AI explanation or new variants.':'Write a note in your own words.')),
@@ -5063,7 +5118,7 @@ function quizView(){
       noteBox(q),
       h('div',{class:'row'},h('button',{onclick:()=>toggleFlag(q.id)},S.flags[q.id]?'Saved for later ✓':'Save for later'),reportButton(q),
         Q.undo?.id===q.id&&Q.res.length===Q.i+1&&h('button',{onclick:undo},'Undo answer'),
-        nd<365&&h('button',{onclick:()=>{const a=ans(q.id);a.due=day()+365;a.t=Math.max(Date.now(),(a.t||0)+1);save();render()}},'Stop reviewing'),
+        !a.fin&&h('button',{onclick:()=>{finish(q.id);render()}},'Never show again'),
         h('button',{onclick:()=>{S.susp[q.id]?unsuspend(q.id):(S.susp[q.id]=true);save();render()}},S.susp[q.id]?'Unsuspend':'Suspend'),
         !S.susp[q.id]&&h('button',{onclick:()=>{buried(q.id)?delete S.bury[q.id]:(S.bury[q.id]=day()+1);save();render()}},buried(q.id)?'Unbury':'Bury until tomorrow'),
         S.custom.some(c=>c.id===q.id)&&h('button',{onclick:()=>{ui.edit=q.id;render()}},'Edit question'),
@@ -5072,7 +5127,7 @@ function quizView(){
     :h('div',{class:'ai'},
       !Q.timed&&noteFold(Q,q),
       h('div',{class:'next'},!Q.timed&&P('rate')==='y'&&h('div',{class:'row feel','role':'group','aria-label':'How good do you feel about your answer, 1 to 5'},h('span',{class:'muted'},'How good do you feel about it?'),[1,2,3,4,5].map(n=>h('button',{class:'chip','data-feel':n,'aria-pressed':Q.feel===n,onclick:()=>{setFeel(Q,n);render()}},n+' '+FEEL[n][0]))),
-      h('div',{class:'row'},h('button',{class:'primary',disabled:Q.picked==null||(!Q.timed&&!Q.conf&&P('rate')==='y'),onclick:submit},'Submit answer'),h('button',{onclick:()=>toggleFlag(q.id)},S.flags[q.id]?'Saved for later ✓':'Save for later'))),h('p',{class:'muted'},'Keys: 1–4 or A–D pick, '+(P('rate')==='y'?'then 1–5 for how you feel, ':'')+'Enter submits, F saves'))));
+      h('div',{class:'row'},h('button',{class:'primary',disabled:Q.picked==null||(!Q.timed&&!Q.conf&&P('rate')==='y'),onclick:submit},'Submit answer'),h('button',{onclick:()=>toggleFlag(q.id)},S.flags[q.id]?'Saved for later ✓':'Save for later'))),h('p',{class:'muted'},'Keys: Q W E R, 1–4 or A–D pick, '+(P('rate')==='y'?'then 1–5 for how you feel, ':'')+'Enter submits, F saves, Esc leaves'))));
 }
 /* ---------- Local model: explain a mistake, or write new variants of the concept ---------- */
 // A reply can arrive mid-sentence; redrawing then would lose the text and turn the next keys into shortcuts.
@@ -5157,7 +5212,7 @@ function cardAnswer(r){
 }
 const aiExt=q=>aiCall(q.id,async()=>(await chat('You are a concise MCAT tutor. A student missed a practice question in another question bank.\nSource: '+q.q+'\nAnswer key: '+q.key+(q.stem?'\nQuestion text: '+q.stem:'')+'\nStudent’s takeaway: '+(q.back||'(none)')+'\nIn under 120 words of plain text: explain the underlying concept and why that key is likely correct, then give one short memory hook. If you cannot know what the question asked, say what you are assuming.')).trim());
 function cardView(Q,q){
-  const shown=Q.done||Q.picked!=null,nd=ans(q.id)?ans(q.id).due-day():0,e=ui.ai[q.id]||{};
+  const shown=Q.done||Q.picked!=null,e=ui.ai[q.id]||{};
   return h('div',{class:'card quiz'},
     h('div',{class:'qhead'},h('span',{},quizPlace(Q)),
       h('span',{},Q.i>0&&!Q.timed&&h('button',{onclick:()=>go(-1)},'← Back'),' ',endButton(Q))),
@@ -5165,7 +5220,7 @@ function cardView(Q,q){
     quizTools(Q,q),
     h('p',{class:'stem'},q.q),
     q.ext&&!shown&&h('p',{class:'muted'},'Redo it where you found it, then show the answer and rate how it went.')],[
-    shown&&h('div',{class:'after'},h('p',{class:'why'},q.back),Q.done&&nd>0&&h('p',{class:'muted'},'You will see this again in '+nd+(nd===1?' day.':' days.'))),
+    shown&&h('div',{class:'after'},h('p',{class:'why'},q.back),Q.done&&nextSeen(q.id)),
     shown?noteBox(q):!Q.timed&&noteFold(Q,q),
     shown&&q.ext&&aiOn()&&h('div',{class:'ai'},h('button',{disabled:e.busy,onclick:()=>aiExt(q)},e.busy?'Thinking…':'Explain the concept'),e.text&&h('p',{class:'why'},e.text)),
     Q.done?h('div',{class:'row'},delButton(q,'Delete card'),h('button',{class:'primary',onclick:next},Q.i+1<Q.ids.length?'Next':'Finish'))
@@ -5176,10 +5231,10 @@ function summary(){
   const Q=ui.quiz,F=Q.res.filter(x=>!x.re),r=F.filter(x=>x.ok).length,back=Q.res.filter(x=>x.re&&x.ok).length;
   return h('div',{class:'card'},
     Q.sim&&fullBlock(),
-    h('h2',{},Q.title+' complete'),hidBar(Q),h('div',{class:'tiles'},tile(r+' / '+(Q.timed?Q.ids.length:F.length),'Correct first time'),tile(fmt((l=>Math.round(l.reduce((t,x)=>t+x.ms,0)/Math.max(1,l.length)/1000))(Q.res.filter(x=>!x.un))),'Average time (target '+fmt(TARGET_S)+')'),Q.res.some(x=>x.re)&&tile(back,'Recovered after a miss'),Q.sim&&tile(Math.round(100*r/Q.ids.length)+'%','Score ('+(Q.ids.length-Q.res.filter(x=>x.un).length)+' answered, '+Q.mins+' min allowed)')),
+    h('h2',{},Q.title+' complete'),hidBar(Q),h('div',{class:'tiles'},tile(r+' / '+(Q.timed?Q.ids.length:F.length),[h('span',{class:'verdict good'},'Correct'),' first time']),tile(fmt((l=>Math.round(l.reduce((t,x)=>t+x.ms,0)/Math.max(1,l.length)/1000))(Q.res.filter(x=>!x.un))),'Average time (target '+fmt(TARGET_S)+')'),Q.res.some(x=>x.re)&&tile(back,['Recovered after a ',h('span',{class:'verdict bad'},'miss')]),Q.sim&&tile(Math.round(100*r/Q.ids.length)+'%','Score ('+(Q.ids.length-Q.res.filter(x=>x.un).length)+' answered, '+Q.mins+' min allowed)')),
     (m=>m.length>1?[h('h2',{},'By subject'),m.map(([k,o])=>h('div',{class:'stat'},h('span',{},SUBJ[k]),meter(o.r,o.n),h('span',{},o.r+' / '+o.n)))]:null)(Object.entries((Q.timed?[...new Set(Q.ids)].map(id=>F.find(x=>x.id===id)||{id,ok:false}):F).reduce((m,x)=>{const q=byId(x.id);if(q){const o=m[subjOf(q)]||(m[subjOf(q)]={r:0,n:0});o.n++;o.r+=x.ok?1:0}return m},{}))),
-    Q.timed?Q.res.map(x=>{const q=byId(x.id);return h('div',{class:'item'},h('div',{},h('span',{class:'verdict '+(x.ok?'good':'bad')},x.ok?'Correct':x.un?'Unanswered':'Incorrect'),h('p',{},q.q),h('p',{class:'muted'},'You chose: '+(x.picked!=null?q.choices[x.picked]:'nothing')),h('p',{class:'muted'},'Answer: '+q.choices[q.answer]),h('p',{class:'why'},q.why),
-      h('details',{},h('summary',{},'Passage and every choice'),passageView(q),q.choices.map((c,i)=>h('p',{class:'muted'},h('b',{},(i===q.answer?'✓ ':'✗ ')+c),q.ex?.[i]?' — '+q.ex[i]:'')),picBlock(q),noteBox(q,'note-'+q.id),reportButton(q))))}):F.filter(x=>!x.ok).length?[h('h2',{},Q.cram?'Missed':'Missed (they return tomorrow)'),F.filter(x=>!x.ok).map(x=>{const q=byId(x.id);return h('div',{class:'item'},h('div',{},h('p',{},q.q),h('p',{class:'muted'},'Answer: '+(q.card?q.back:q.choices[q.answer])),q.why&&h('p',{class:'why'},q.why)))})]:h('p',{},'No misses.'),
+    Q.timed?h('div',{class:'duo'},Q.res.map(x=>{const q=byId(x.id);return h('div',{class:'item'},h('div',{},h('span',{class:'verdict '+(x.ok?'good':'bad')},x.ok?'Correct':x.un?'Unanswered':'Incorrect'),h('p',{},q.q),h('p',{class:'muted'},'You chose: '+(x.picked!=null?q.choices[x.picked]:'nothing')),h('p',{class:'muted'},'Answer: '+q.choices[q.answer]),h('p',{class:'why'},q.why),
+      h('details',{},h('summary',{},'Passage and every choice'),passageView(q),q.choices.map((c,i)=>h('p',{class:'muted'},h('b',{},(i===q.answer?'✓ ':'✗ ')+c),q.ex?.[i]?' — '+q.ex[i]:'')),picBlock(q),noteBox(q,'note-'+q.id),reportButton(q))))})):F.filter(x=>!x.ok).length?[h('h2',{},h('span',{class:'t-learn'},'Missed'),Q.cram?'':' (they return tomorrow)'),h('div',{class:'duo'},F.filter(x=>!x.ok).map(x=>{const q=byId(x.id);return h('div',{class:'item'},h('div',{},h('p',{},q.q),h('p',{class:'muted'},'Answer: '+(q.card?q.back:q.choices[q.answer])),q.why&&h('p',{class:'why'},q.why)))}))]:h('p',{},'No ',h('span',{class:'verdict good'},'misses'),'.'),
     (m=>m.length>0&&h('button',{onclick:()=>startQuiz(m,'Retry missed',false,Q.cram?{cram:true}:undefined)},'Retry missed ('+m.length+')'))([...new Set(F.filter(x=>!x.ok).map(x=>x.id))].filter(byId)),
     h('button',{class:'primary',onclick:leaveQuiz},'Back to '+exitTab()[0].toUpperCase()+exitTab().slice(1)));
 }
