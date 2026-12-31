@@ -3,7 +3,7 @@ Saved progress exists only on the user's device, so a change that loses it canno
 
 ## Check your own work
 - CI runs `sh tests/run.sh` and `sh tests/run.sh mac` on every pull request. `/verify` is the by-hand check.
-- Only `fixes`, `identity`, `answer_length`, `long_use`, `endless`, `subject_tab`, `anki`, `autosave`, `data_safety`, `layout`, `wide`, `daily`, `stress` and the Electron ones fail on wrong behaviour. The others only fail on page errors: read their printed values, or add an assertion.
+- Only `fixes`, `identity`, `answer_length`, `bank_tool`, `long_use`, `endless`, `subject_tab`, `anki`, `autosave`, `data_safety`, `layout`, `wide`, `daily`, `stress` and the Electron ones fail on wrong behaviour. The others only fail on page errors: read their printed values, or add an assertion.
 - Changed one behaviour: `sh tests/run.sh <the matching test names>`.
 - Before delivering a code change: `sh tests/run.sh` once; `sh tests/run.sh mac` only if `app/` or saving changed.
 - Question or wording edit: `sh tests/run.sh fixes` only. No Mac build.
@@ -22,7 +22,8 @@ Saved progress exists only on the user's device, so a change that loses it canno
 ## Content
 - Science questions: one right answer, per-choice reasons, no "choice B" or "previous question" (order is shuffled).
 - Keep the right answer from being the longest choice, or it can be guessed by length (`tests/answer_length.js` checks). New psych or soc questions only if asked.
-
+- To correct questions, use `node tests/lib/bank.js` (`split` to read them in batches, `apply` to write corrections); do not edit those long lines by hand.
+- A weekly scheduled check puts its corrections on branch `claude/question-check` and logs them in `data/question-check.md`. Merge that branch before building a release.
 - Pictures: real ones from Wikimedia Commons only, never drawn or generated. `PICS` holds each with author, licence and source; `PIC_OF` maps question ids to the concept picture, then a wider one (`tests/pictures.js` checks).
 
 ## Adding features without losing anyone's history
