@@ -103,7 +103,8 @@ tr.cur{outline:2px solid var(--accent);outline-offset:-2px}button.link{border:0;
 dialog{border:1px solid var(--line);border-radius:14px;background:var(--surface);color:var(--ink);max-width:min(520px,92vw);padding:20px}dialog::backdrop{background:rgba(0,0,0,.45)}dialog td{padding:4px 12px 4px 0;vertical-align:top}
 .passage{white-space:normal}.passage p{margin:0 0 10px;white-space:pre-wrap;text-wrap:pretty}.passage table{font:14px var(--sans);margin:4px 0 12px}.passage th,.passage td{border:1px solid var(--line);padding:5px 8px}
 .fig{width:100%;max-width:460px;height:auto;font:11px var(--sans);fill:var(--ink)}.fig .t{font-weight:600;font-size:12px}.fig .axis{fill:none;stroke:var(--muted)}
-.ptable{display:grid;grid-template-columns:repeat(18,minmax(34px,1fr));gap:2px;min-width:640px;font-size:11px;text-align:center}.ptable div{border:1px solid var(--line);border-radius:4px;padding:2px 0;line-height:1.2}.ptable small{display:block;color:var(--muted);font-size:9px}
+.ptable{display:grid;grid-template-columns:repeat(18,minmax(34px,1fr));gap:2px;min-width:640px;font-size:11px;text-align:center}.ptable div{border:1px solid var(--line);border-radius:4px;padding:2px 0;line-height:1.2}.quiz .scroll:has(.ptable){container-type:inline-size}@container (max-width:645px){.quiz .ptable{min-width:0;grid-template-columns:repeat(18,minmax(0,1fr));gap:1px;font-size:10px}.quiz .ptable small{font-size:7.5px}}
+.ptable small{display:block;color:var(--muted);font-size:9px}
 .choices{display:flex;flex-direction:column;gap:8px}
 .choice{display:flex;gap:12px;text-align:left;align-items:flex-start;padding:13px 14px;border-radius:12px}
 .choice:disabled{opacity:1;color:var(--ink);cursor:default}
@@ -132,7 +133,7 @@ footer{font-size:12px;color:var(--muted)}
 }
 /* a question fills the window exactly: each pane scrolls by itself, so passage, figure, choices and Next never push each other off the screen */
 :root[data-wide][data-tall]{
-  .quiz .cols{min-height:0;grid-template-rows:minmax(0,1fr)}.quiz .pane{overflow:auto;padding:4px 12px 0 4px}.quiz .pane>*{flex:none}.quiz .pane .passage{max-height:none;overflow:visible;background:none}
+  .quiz .cols{min-height:0;grid-template-rows:minmax(0,1fr)}.quiz .pane{overflow:auto;padding:4px 12px 0 4px}.quiz .pane+.pane{padding-left:20px}.quiz .pane>.ai{display:contents}.quiz .pane>*{flex:none}.quiz .pane .passage{max-height:none;overflow:visible;background:none}
   .quiz .pane:first-child{background:linear-gradient(transparent,var(--surface) 70%) bottom/100% 40px no-repeat local,linear-gradient(transparent,color-mix(in srgb,var(--ink) 22%,transparent)) bottom/100% 14px no-repeat scroll} /* more below */
   .quiz .next{position:sticky;bottom:0;z-index:2;background:var(--surface);border-top:1px solid var(--line);padding:10px 0}
   #app:has(.quiz .cols){height:calc(100vh/var(--z,1));min-height:0;padding-top:12px;padding-bottom:12px;gap:12px}#app>.quiz{flex:1 1 0;min-height:0}#app:has(.quiz)>footer{display:none}
@@ -142,6 +143,7 @@ footer{font-size:12px;color:var(--muted)}
   .parts{columns:2;column-gap:40px}.part{break-inside:avoid;margin:0 0 26px!important}.parts>.lead{column-span:all;margin-bottom:14px}
   .duo{display:grid;grid-template-columns:1fr 1fr;gap:14px 40px;align-items:start}
 }
+div.next:not(.row){display:flex;flex-direction:column;gap:10px}
 textarea[id^=note]{field-sizing:content;min-height:4.4em;max-height:24em}
 /* preferences */
 :root[data-accent="blue"]{--accent:light-dark(#1f56c4,#7fb0ff);--accent2:light-dark(#5a3ec8,#b3a0ff);--c0:light-dark(#2f6fe0,#4d8df0)}
@@ -3846,7 +3848,7 @@ function simView(){
     h('div',{class:'choices',role:'radiogroup','aria-label':'Answer choices'},o.map((idx,pos)=>{const sk=Q.struck[id]||(Q.struck[id]={}),strike=()=>{sk[idx]=!sk[idx];render()};return h('div',{class:'crow'},
       h('button',{class:'choice'+(sk[idx]?' struck':''),role:'radio','aria-checked':Q.picks[id]===idx,oncontextmenu:e=>{e.preventDefault();strike()},onclick:()=>{Q.picks[id]=Q.picks[id]===idx?null:idx;if(Q.picks[id]==null)delete Q.picks[id];render()}},h('b',{},'ABCDEF'[pos]),h('span',{},q.choices[idx])),
       h('button',{class:'x','aria-label':'Cross out choice '+'ABCDEF'[pos],'aria-pressed':!!sk[idx],onclick:strike},'✕'))})),
-    h('div',{class:'row'},
+    h('div',{class:'row next'},
       h('button',{disabled:Q.i===0,onclick:()=>simGo(Q.i-1)},'← Previous'),
       h('button',{'aria-pressed':!!Q.flags[id],class:'chip',onclick:()=>{Q.flags[id]?delete Q.flags[id]:(Q.flags[id]=true);render()}},Q.flags[id]?'Flagged ⚑':'Flag for review'),
       Q.i+1<n?h('button',{class:'primary',onclick:()=>simGo(Q.i+1)},'Next →'):h('button',{class:'primary',onclick:()=>{Q.spent[id]=(Q.spent[id]||0)+Date.now()-Q.t0;Q.review=true;render()}},'Review all'))],
@@ -4960,7 +4962,7 @@ function quizView(){
     quizTools(Q,q),passageView(q),markBar(Q,q)];
   const ask=[
     h('p',{class:'stem'},q.q),
-    h('div',{class:'choices',role:'radiogroup','aria-label':'Answer choices'},o.map((idx,pos)=>
+    ui.edit!==q.id&&h('div',{class:'choices',role:'radiogroup','aria-label':'Answer choices'},o.map((idx,pos)=>
       h('div',{class:'crow'},
         h('button',{class:'choice'+(Q.done?(idx===q.answer?' good':idx===Q.picked?' bad':''):'')+(sk[idx]?' struck':''),role:'radio','aria-checked':Q.picked===idx,disabled:Q.done,onclick:()=>{Q.picked=idx;render()},oncontextmenu:e=>{e.preventDefault();if(!Q.done)strike(idx)}},
           h('b',{},'ABCDEF'[pos]),h('span',{},q.choices[idx])),
@@ -4999,8 +5001,8 @@ function quizView(){
       h('div',{class:'row next'},h('button',{class:'primary',onclick:next},Q.i+1<Q.ids.length?'Next question':'Finish'))))
     :h('div',{class:'ai'},
       !Q.timed&&noteFold(Q,q),
-      !Q.timed&&P('rate')==='y'&&h('div',{class:'row feel','role':'group','aria-label':'How good do you feel about your answer, 1 to 5'},h('span',{class:'muted'},'How good do you feel about it?'),[1,2,3,4,5].map(n=>h('button',{class:'chip','data-feel':n,'aria-pressed':Q.feel===n,onclick:()=>{setFeel(Q,n);render()}},n+' '+FEEL[n][0]))),
-      h('div',{class:'row'},h('button',{class:'primary',disabled:Q.picked==null||(!Q.timed&&!Q.conf&&P('rate')==='y'),onclick:submit},'Submit answer'),h('button',{onclick:()=>toggleFlag(q.id)},S.flags[q.id]?'Saved for later ✓':'Save for later'),h('span',{class:'muted'},'Keys: 1–4 or A–D pick, '+(P('rate')==='y'?'then 1–5 for how you feel, ':'')+'Enter submits, F saves')))));
+      h('div',{class:'next'},!Q.timed&&P('rate')==='y'&&h('div',{class:'row feel','role':'group','aria-label':'How good do you feel about your answer, 1 to 5'},h('span',{class:'muted'},'How good do you feel about it?'),[1,2,3,4,5].map(n=>h('button',{class:'chip','data-feel':n,'aria-pressed':Q.feel===n,onclick:()=>{setFeel(Q,n);render()}},n+' '+FEEL[n][0]))),
+      h('div',{class:'row'},h('button',{class:'primary',disabled:Q.picked==null||(!Q.timed&&!Q.conf&&P('rate')==='y'),onclick:submit},'Submit answer'),h('button',{onclick:()=>toggleFlag(q.id)},S.flags[q.id]?'Saved for later ✓':'Save for later'))),h('p',{class:'muted'},'Keys: 1–4 or A–D pick, '+(P('rate')==='y'?'then 1–5 for how you feel, ':'')+'Enter submits, F saves'))));
 }
 /* ---------- Local model: explain a mistake, or write new variants of the concept ---------- */
 // A reply can arrive mid-sentence; redrawing then would lose the text and turn the next keys into shortcuts.
@@ -5066,7 +5068,7 @@ function editForm(q){
     f('ew','Explanation',q.why,4),
     h('p',{class:'muted'},'Edits apply to future attempts. This attempt keeps its result.'),
     h('p',{id:'emsg',class:'msg',role:'status'}),
-    h('div',{class:'row'},
+    h('div',{class:'row next'},
       h('button',{class:'primary',onclick:()=>{
         const t=id=>$('#'+id).value.trim(),cs=q.choices.map((_,i)=>t('ec'+i));
         if(!t('eq')||cs.some(c=>!c)){$('#emsg').textContent='The question and every choice need text.';return}
@@ -5097,7 +5099,7 @@ function cardView(Q,q){
     shown?noteBox(q):!Q.timed&&noteFold(Q,q),
     shown&&q.ext&&aiOn()&&h('div',{class:'ai'},h('button',{disabled:e.busy,onclick:()=>aiExt(q)},e.busy?'Thinking…':'Explain the concept'),e.text&&h('p',{class:'why'},e.text)),
     Q.done?h('div',{class:'row'},delButton(q,'Delete card'),h('button',{class:'primary',onclick:next},Q.i+1<Q.ids.length?'Next':'Finish'))
-    :shown?h('div',{class:'row feel'},h('span',{class:'muted'},'How good do you feel about it?'),[1,2,3,4,5].map(n=>h('button',{class:n===4?'primary':'',onclick:()=>cardAnswer(n)},CARD_FEEL[n]+' ('+n+')')))
+    :shown?h('div',{class:'row feel next'},h('span',{class:'muted'},'How good do you feel about it?'),[1,2,3,4,5].map(n=>h('button',{class:n===4?'primary':'',onclick:()=>cardAnswer(n)},CARD_FEEL[n]+' ('+n+')')))
     :h('button',{class:'primary',onclick:()=>{Q.picked=1;render()}},'Show answer')]));
 }
 function summary(){
