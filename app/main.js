@@ -160,6 +160,8 @@ async function chooseFolder(){
   const t=read(fullFile());if(t&&extraFull())try{putFull(extraFull(),t)}catch(e){extraError=e.message}
   command('folder');
 }
+// Escape, when there is nothing else to get out of.
+ipcMain.handle('leave-full',e=>{if(fromApp(e)&&win)win.setFullScreen(false)});
 // Reviews due, shown on the Dock icon while the app is open.
 ipcMain.handle('badge',(e,n)=>{if(fromApp(e)&&app.dock)app.dock.setBadge(Number.isInteger(n)&&n>0?String(n):'')});
 // Right-click: spelling, cut, copy and paste.

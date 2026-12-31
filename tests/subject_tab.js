@@ -32,7 +32,7 @@ await ev(()=>{ui.quiz=null;render()});
 await ev(()=>{const q=SAMPLE.find(q=>q.id==='r4c21');if(q.topic!=='Electrochemistry')throw new Error('retag')});
 chk('suspending keeps history',await ev(()=>{const q=SAMPLE.find(q=>subjOf(q)==='SOC'&&!ans(q.id));grade(q,false,1000,'s');S.susp[q.id]=true;ui.tab='subjects';render();const t=document.querySelector('[data-subj="SOC"]').textContent;delete S.susp[q.id];return t.includes('1 seen · 0% correct')&&t.includes('Missed (0)')}));
 chk('timed out counts per subject',await ev(()=>{startQuiz(['BC','PSY'].map(k=>SAMPLE.find(q=>subjOf(q)===k&&!q.passage).id),'t',true);ui.quiz.i=ui.quiz.ids.length;render();const t=document.body.innerText.split('By subject')[1]||'';return t.includes('Biochemistry')&&t.includes('Psychology')&&t.includes('0 / 1')}));
-await ev(()=>{ui.quiz=null;startQuiz([SAMPLE[0].id,SAMPLE[1].id],'Keep me')});await p.reload();await ready();
+await ev(()=>{ui.quiz=null;startQuiz([SAMPLE[0].id,SAMPLE[1].id],'Keep me',true)});await p.reload();await ready();
 await p.click('role=tab[name="Subjects"]');await p.click('button[aria-label="Practice Biology"]');
 chk('unfinished session kept',await ev(()=>!ui.quiz&&pendingQ&&pendingQ.Q.title==='Keep me'&&ui.tab==='today'));
 await ev(()=>startSim('CP'));chk('simulation blocked too',await ev(()=>!ui.quiz&&!!pendingQ));
