@@ -13,6 +13,6 @@ await p.keyboard.press('g');await p.keyboard.press('1');await p.keyboard.press('
 const g=await p.evaluate(()=>[ans('cX1')?.stage,ans('cX1')?.right,document.querySelector('.verdict').textContent]);
 await p.click('text=Delete question');await p.click('text=Click again to delete');
 const del=await p.evaluate(()=>[S.custom.length,!!ans('cX1'),document.body.innerText.includes('complete')]);
-await p.click('text=Back to Today');
+await p.click('text=/^Back to /');
 const streak=await p.evaluate(()=>streak());
 console.log(JSON.stringify({pace,left,match,g,del,streak,errs}));await b.close()})();

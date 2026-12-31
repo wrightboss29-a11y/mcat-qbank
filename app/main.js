@@ -1,4 +1,4 @@
-const {app,BrowserWindow,Menu,shell,ipcMain,dialog}=require('electron');
+const {app,BrowserWindow,Menu,shell,ipcMain,dialog,nativeTheme,screen}=require('electron');
 const path=require('path'),fs=require('fs');
 let win=null,closing=false;
 const fromApp=e=>e.senderFrame&&String(e.senderFrame.url).startsWith('file:');
@@ -60,9 +60,9 @@ ipcMain.handle('load-state',e=>{if(!fromApp(e))return null;
   let top=null,text=null;
   try{for(const x of fs.readdirSync(bdir()).filter(x=>/^(mcatqb-\d{4}-\d\d-\d\d(-earlier)?|(safety|replaced)-\d+)\.json$/.test(x))){const t=read(path.join(bdir(),x)),o=parse(t);if(size(o)&&(!top||later(o,top)>0)){top=o;text=t}}}catch{}
   return text?{s:text,q:null,f:null}:hurt.length?{damaged:true}:null});
-// Window size and position are remembered between launches.
+// Window size, position, full screen and maximised are remembered between launches. A position no screen shows any more is dropped.
 const stateFile=()=>path.join(app.getPath('userData'),'window.json');
-const readBounds=()=>{try{const b=JSON.parse(fs.readFileSync(stateFile(),'utf8'));return ['width','height'].every(k=>Number.isInteger(b[k])&&b[k]>=380)?b:{}}catch{return {}}};
+const readBounds=()=>{try{const b=JSON.parse(fs.readFileSync(stateFile(),'utf8'));return ['width','height'].every(k=>Number.isInteger(b[k])&&b[k]>=380)?(screen.getAllDisplays().some(({workArea:a})=>b.x<a.x+a.width-80&&b.x+b.width>a.x+80&&b.y<a.y+a.height-40&&b.y>=a.y-40)?b:{width:b.width,height:b.height,full:b.full,max:b.max}):{}}catch{return {}}};
 // AI requests go through the main process so a local model server (Ollama, Magnitude, LM Studio) needs no CORS setting.
 ipcMain.handle('ai-fetch',async(e,{url,opts})=>{
   if(!e.senderFrame||!String(e.senderFrame.url).startsWith('file:'))return {status:0,error:'blocked'};
@@ -131,7 +131,8 @@ function contextMenu(w,p){
   if(items.length)Menu.buildFromTemplate(items).popup({window:w});
 }
 function open(){
-  const w=win=new BrowserWindow({width:1100,height:850,...readBounds(),minWidth:380,title:'MCAT Question Bank',webPreferences:{contextIsolation:true,sandbox:true,preload:path.join(__dirname,'preload.js')}});
+  const {full,max,...bounds}=readBounds(),w=win=new BrowserWindow({width:1100,height:850,...bounds,...(full?{fullscreen:true}:{}),backgroundColor:nativeTheme.shouldUseDarkColors?'#0c1117':'#f4f6fa',minWidth:380,title:'MCAT Question Bank',webPreferences:{contextIsolation:true,sandbox:true,preload:path.join(__dirname,'preload.js')}});
+  if(max)w.maximize();
   loadPage(w);
   w.webContents.setWindowOpenHandler(({url})=>{if(/^https?:/.test(url))shell.openExternal(url);return {action:'deny'}});
   w.webContents.on('context-menu',(e,p)=>contextMenu(w,p));
@@ -139,7 +140,7 @@ function open(){
   w.webContents.on('render-process-gone',()=>{if(!w.isDestroyed())w.reload()});
   // Closing first asks the page to save, then stores a backup file, so the last answer is never lost.
   w.on('close',async e=>{
-    try{fs.writeFileSync(stateFile(),JSON.stringify(w.getNormalBounds()))}catch{}
+    try{fs.writeFileSync(stateFile(),JSON.stringify({...w.getNormalBounds(),full:w.isFullScreen(),max:w.isMaximized()}))}catch{}
     if(closing)return;e.preventDefault();closing=true;
     try{const j=await Promise.race([w.webContents.executeJavaScript('window.__flush?window.__flush():null'),new Promise(r=>setTimeout(r,3000))]);if(typeof j==='string')writeBackup(j)}catch{}
     if(!savedOk){const r=await dialog.showMessageBox(w,{type:'warning',buttons:['Go back','Close and lose them'],defaultId:0,cancelId:0,message:'Your last answers are not saved.',detail:'The disk may be full. Go back, free some space, and close again. You can also use File, Export everything to save to another disk.'});

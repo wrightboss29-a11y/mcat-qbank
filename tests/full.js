@@ -15,6 +15,6 @@ for(let k=0;k<4;k++){
 }
 const fin=await p.evaluate(()=>[ui.full.res.map(r=>r.sec),document.body.innerText.match(/Rough total ≈ \d+/)?.[0]]);
 // a normal section sim clears the full-length state
-await p.click('text=Back to Today');await p.click('role=tab[name^="Practice"]');await p.click('button:has-text("Chem/Phys (")');
+await p.click('text=/^Back to /');await p.click('role=tab[name^="Practice"]');await p.click('button:has-text("Chem/Phys (")');
 const cleared=await p.evaluate(()=>ui.full===null);
 console.log(JSON.stringify({out,fin,cleared,errs}));await b.close()})();

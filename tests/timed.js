@@ -7,7 +7,7 @@ await p.keyboard.press('1');await p.keyboard.press('Enter');
 const mid=await p.evaluate(()=>[ui.quiz.i,!!document.querySelector('.verdict'),document.querySelector('#timer').textContent,!![...document.querySelectorAll('button')].find(b=>b.textContent.includes('Back'))]);
 for(let i=0;i<4;i++){await p.keyboard.press('2');await p.keyboard.press('Enter')}
 const end=await p.evaluate(()=>[document.body.innerText.includes('Timed block complete'),document.querySelectorAll('.item').length]);
-await p.click('text=Back to Today');
+await p.click('text=/^Back to /');
 // untimed: retire
 await p.click('role=tab[name^="Practice"]');await p.uncheck('#ptm');await p.click('text=Start practice');
 await p.keyboard.press('1');await p.keyboard.press('s');await p.keyboard.press('Enter');await p.click('text=Stop reviewing');

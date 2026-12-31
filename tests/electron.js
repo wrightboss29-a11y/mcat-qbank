@@ -11,6 +11,7 @@ R.api=await w.evaluate(()=>[typeof window.mcatApp.backup,typeof window.mcatAI.fe
 R.menus=await e.evaluate(({Menu})=>Menu.getApplicationMenu().items.map(i=>i.label));chk('File menu',R.menus.includes('File'));
 await w.evaluate(()=>{startQuiz(bank().filter(q=>!q.card).slice(0,5).map(q=>q.id),'Practice');ui.quiz.picked=0;ui.quiz.conf='g';submit();go(1);S.notes.close='last-answer';save()});
 // close the window the way a user does; the app must flush and write a backup before exiting
+await e.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].setFullScreen(true));await new Promise(r=>setTimeout(r,800));
 await e.evaluate(({BrowserWindow})=>BrowserWindow.getAllWindows()[0].close());
 await new Promise(r=>e.process().on('exit',r));
 const bdir=path.join(ud,'backups'),files=fs.existsSync(bdir)?fs.readdirSync(bdir):[];
@@ -18,10 +19,12 @@ R.backup=files;chk('backup file written',files.length===1&&/^mcatqb-\d{4}-\d\d-\
 const bj=files.length?JSON.parse(fs.readFileSync(path.join(bdir,files[0]),'utf8')):{};
 chk('backup has the last note',bj.notes&&bj.notes.close==='last-answer');chk('backup has the answer',Object.keys(bj.answers||{}).length===1);
 R.bounds=fs.existsSync(path.join(ud,'window.json'))&&JSON.parse(fs.readFileSync(path.join(ud,'window.json'),'utf8'));chk('window size saved',R.bounds&&R.bounds.width>=380);
+chk('full screen saved',R.bounds.full===true);fs.writeFileSync(path.join(ud,'window.json'),JSON.stringify({...R.bounds,x:9000,y:9000})); // as if the second monitor is gone
 // relaunch: progress and the unfinished session are still there
 e=await launch();w=await e.firstWindow();w.on('pageerror',x=>errs.push(String(x)));await w.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
 R.again=await w.evaluate(()=>[Object.keys(S.answers).length,S.notes.close,/unfinished session/.test(document.body.innerText)]);
 chk('progress kept after relaunch',R.again[0]===1&&R.again[1]==='last-answer');chk('resume offered',R.again[2]);
+R.win=await e.evaluate(({BrowserWindow})=>{const w=BrowserWindow.getAllWindows()[0];return [w.isFullScreen(),w.getNormalBounds().x]});chk('opens in full screen again',R.win[0]);chk('never on a screen that is gone',R.win[1]<5000);
 // a second launch hands over to the first instance instead of opening a second copy
 const second=_electron.launch({executablePath:bin,args:['--no-sandbox','--user-data-dir='+ud,app],timeout:15000}).catch(()=>null);
 await new Promise(r=>setTimeout(r,4000));

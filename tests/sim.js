@@ -21,11 +21,11 @@ await p.click('text=Finish and grade');const still=await p.evaluate(()=>!!ui.qui
 await p.click('text=Really finish and grade?');
 const end=await p.evaluate(()=>[document.body.innerText.includes('simulation complete'),Object.keys(S.answers).length,S.hist.length,document.body.innerText.includes('Unanswered'),ui.quiz.res.length]);
 // timeout path
-await p.click('text=Back to Today');await p.click('role=tab[name^="Practice"]');await p.click('button:has-text("Psych/Soc (")');
+await p.click('text=/^Back to /');await p.click('role=tab[name^="Practice"]');await p.click('button:has-text("Psych/Soc (")');
 await p.evaluate(()=>{ui.quiz.deadline=Date.now()+1500});
 await p.waitForTimeout(2800);
 const to=await p.evaluate(()=>document.body.innerText.includes('simulation complete'));
 // too-few-questions message
-await p.click('text=Back to Today');await p.evaluate(()=>{SAMPLE.length=0;render()});await p.click('role=tab[name^="Practice"]');await p.click('button:has-text("CARS (")');
+await p.click('text=/^Back to /');await p.evaluate(()=>{SAMPLE.length=0;render()});await p.click('role=tab[name^="Practice"]');await p.click('button:has-text("CARS (")');
 const few=await p.evaluate(()=>[!!ui.quiz,document.body.innerText.includes('needs at least 8')]);
 console.log(JSON.stringify({keys,label,n,noGrade,rev,back,still,end,to,few,errs}));await b.close()})();
