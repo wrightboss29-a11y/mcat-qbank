@@ -8,7 +8,7 @@ const ref=[[[1,6.4,1,0],[0.35504029,8.80193285]],[[1,6.4,1,1],[0.31200391,8.8019
 const got=await ev(l=>l.map(([s,d,g,t])=>{const m=fsrs(FSRS_W).next({s,d},g,t);return [m.s,m.d]}),ref.map(r=>r[0]));
 ref.forEach(([i,o],k)=>chk('formula '+i,Math.abs(got[k][0]-o[0])<=2e-4*Math.max(1,o[0])&&Math.abs(got[k][1]-o[1])<2e-3,[got[k],o]));
 chk('90% gives the stability itself',await ev(()=>Math.abs(fsrs(FSRS_W).days(20,.9)-20)<1e-9&&fsrs(FSRS_W).days(20,.8)>20&&fsrs(FSRS_W).days(20,.95)<20));
-await ev(()=>{window.of=k=>SAMPLE.filter(q=>subjOf(q)===k);window.first=(k,feel,ms=3e4)=>{const q=of(k)[feel];delete S.answers[q.id];const a=grade(q,feel>0,ms,undefined,feel||1);return a.fin?'never':a.due-day()}});
+await ev(()=>{window.of=k=>SAMPLE.filter(q=>subjOf(q)===k);window.dayIso=n=>new Date(n*864e5).toISOString().slice(0,10);window.first=(k,feel,ms=3e4)=>{const q=of(k)[feel];delete S.answers[q.id];const a=grade(q,feel>0,ms,undefined,feel||1);return a.fin?'never':a.due-day()}});
 const psy=await ev(()=>[1,2,3,4,5].map(n=>first('PSY',n)));chk('psychology, first try, rated 1 to 5',JSON.stringify(psy)==='[1,5,14,30,"never"]',psy);
 const oc=await ev(()=>[1,2,3,4,5].map(n=>first('OC',n,12e4)));chk('a slow subject waits longer',JSON.stringify(oc)==='[1,5,20,42,84]',oc);
 chk('a miss returns tomorrow',await ev(()=>first('PSY',0)===1));
@@ -25,4 +25,8 @@ const ph=await ev(()=>[null,{last:'w',right:0,wrong:1,ivl:1},{last:'w',right:2,w
 chk('stages',ph.join()==='New,Learning,Relearning,Young,Mature,Finished',ph);
 chk('the choice taken is in the history',await ev(()=>{S=blank();const q=of('PSY')[1];startQuiz([q.id],'t');ui.quiz.picked=2;setFeel(ui.quiz,3);submit();return S.hist.at(-1)[9]===2&&!S.hist.at(-1)[8]}));
 chk('folders hold every subject once',await ev(()=>FOLDERS.flatMap(f=>f[1]).sort().join()===Object.keys(SUBJ).sort().join()&&of('EQ').length>100&&of('PHY').length>100));
+chk('exam near: checked once more, then left alone, and it says so',await ev(()=>{S=blank();S.exam=dayIso(day()+16);if(daysLeft()!==16)return ['days',daysLeft()];const q=of('PSY')[2];startQuiz([q.id],'t');ui.quiz.picked=q.answer;setFeel(ui.quiz,4);submit();const a=ans(q.id);if(a.due-day()!==8||!$('.quiz').textContent.includes('kept short for your exam'))return a;a.due=day();a.ld=day()-8;grade(q,true,1e4,undefined,4);const ok=a.due-day()>16;ui.quiz=null;return ok||a})===true);
+chk('retry of a missed new question still counts as one new',await ev(()=>{S=blank();setting('PSY.new',3);const l=of('PSY').slice(0,3);for(const q of l)grade(q,false,1e3);for(const q of l)grade(q,true,1e3,undefined,3);return JSON.stringify([counts(['PSY']).new,counts(['BIO']).new])==='[0,10]'||[counts(['PSY']),counts(['BIO'])]})===true);
+chk('finished, then only lucky: it returns tomorrow',await ev(()=>{S=blank();const q=of('PSY')[3];grade(q,true,1e3,undefined,5);if(!ans(q.id).fin)return false;grade(q,true,1e3,undefined,5);reason(q,'n');return !ans(q.id).fin&&ans(q.id).due===day()+1}));
+chk('no rating asked: shown as it was scheduled',await ev(()=>{S=blank();const q=of('PSY')[4];grade(q,true,1e3);return feelNow(ans(q.id))===3&&ans(q.id).due===day()+14}));
 console.log(JSON.stringify({fail,errs}));await b.close();process.exit(fail.length||errs.length?1:0)})();

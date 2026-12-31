@@ -165,7 +165,7 @@ footer{font-size:12px;color:var(--muted)}
   .duo{display:grid;grid-template-columns:1fr 1fr;gap:14px 40px;align-items:start}.duo>.item:first-child{border-top:1px solid var(--line)}
 }
 div.next:not(.row){display:flex;flex-direction:column;gap:10px}
-.exs p+p{margin-top:8px}.exs p:not(:first-child){color:color-mix(in srgb,var(--ink) 82%,transparent)} /* the reasons are full sentences now, so they need room and contrast */
+.exs p.muted{font-size:15px}.exs p+p{margin-top:8px}.exs p:not(:first-child){color:color-mix(in srgb,var(--ink) 82%,transparent)} /* the reasons are full sentences now, so they need room and contrast */
 textarea[id^=note]{field-sizing:content;min-height:4.4em;max-height:24em}
 /* preferences */
 :root[data-accent="blue"]{--accent:light-dark(#1f56c4,#7fb0ff);--accent2:light-dark(#5a3ec8,#b3a0ff);--c0:light-dark(#2f6fe0,#4d8df0)}
@@ -177,14 +177,14 @@ textarea[id^=note]{field-sizing:content;min-height:4.4em;max-height:24em}
 .stat>.split{min-width:0;overflow:hidden}
 .ticks{border:0;margin:10px 0;padding:0;display:flex;flex-wrap:wrap;gap:6px 16px}.ticks legend{padding:0 0 6px}
 .pref small{display:block;font-size:12px;color:var(--muted)}.pref{flex-wrap:wrap}.pref>span{flex:1 1 140px}
-.stat.two{grid-template-columns:minmax(0,44%) minmax(24px,1fr) 48px}.pair .stat,.pair .stat.two{grid-template-columns:minmax(0,44%) minmax(24px,1fr) 48px}[data-progress] .stat.two{grid-template-columns:minmax(0,40%) 1fr 66px}.stats .m0,.stats .legend .m0{background:color-mix(in srgb,var(--c2) 45%,var(--surface))}
+.stat.two{grid-template-columns:minmax(0,44%) minmax(24px,1fr) 48px}.pair .stat,.pair .stat.two{grid-template-columns:minmax(0,44%) minmax(24px,1fr) 48px}[data-progress] .stat.two{grid-template-columns:minmax(0,40%) 1fr 66px}.stats .tiles{grid-template-columns:repeat(auto-fit,minmax(105px,1fr))}[data-progress]{display:grid;gap:10px}.subjects .decks{max-width:860px}.stats .m0,.stats .legend .m0{background:color-mix(in srgb,var(--c2) 45%,var(--surface))}
 .seg{flex-wrap:wrap}.seg button{min-width:max-content}.pair{grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr))}
 :root[data-accent]:not([data-accent="teal"]){--tint:color-mix(in srgb,var(--accent) 10%,var(--surface))}
 .crow .choice,.choice span{min-width:0}.choice span{overflow-wrap:anywhere}
 /* words that mean something: new blue, learning red, due green, like Anki. The word itself always says it too. */
 :root :is(.t-new,span.t-new){color:var(--new);font-weight:600}:root :is(.t-learn,span.t-learn){color:var(--learn);font-weight:600}:root :is(.t-due,span.t-due){color:var(--due);font-weight:600}
 /* reading modes (applyPrefs sets data-view and makes each a bit bigger): size, weight and space, never colour. Standard has no rules. */
-:root:is([data-view="comfort"],[data-view="large"],[data-view="focus"]) :is(.sub,.muted,.msg,.item p,.qhead,.stat,.stat small,.tile span,.tile em,.chip,table,.pref small,.top label,.week div,.tag,.legend,footer,.pics figcaption,.pics small,.grid small,.cats small,.frame .y,.frame .x){font-size:15px;font-weight:500}
+:root:is([data-view="comfort"],[data-view="large"],[data-view="focus"]) :is(.sub,.muted,.msg,.item p,.qhead,.stat,.stat small,.tile span,.tile em,.chip,table,.pref small,td small,.top label,.week div,.tag,.legend,footer,.pics figcaption,.pics small,.grid small,.cats small,.frame .y,.frame .x){font-size:15px;font-weight:500}
 :root:is([data-view="comfort"],[data-view="large"],[data-view="focus"]){
   body{line-height:1.65}.stem,.passage{line-height:1.8}.choices{gap:12px}.choice{padding:16px}.card{gap:18px}.item{padding:14px 0}td,th{padding:7px 8px}.why,.exs p+p{margin-top:12px}
   .stat.two{grid-template-columns:minmax(0,40%) minmax(24px,1fr) 6.5em}
@@ -192,16 +192,18 @@ textarea[id^=note]{field-sizing:content;min-height:4.4em;max-height:24em}
 /* Next stays in reach in one column too. Only that button: the taller Submit block would cover the choices. */
 @media(min-width:700px){:root:is([data-view="comfort"],[data-view="large"],[data-view="focus"]) .quiz .after>.next{position:sticky;bottom:0;z-index:2;background:var(--surface);border-top:1px solid var(--line);padding:10px 0}}
 :root[data-view="large"]{--sans:Verdana,"Atkinson Hyperlegible",system-ui,sans-serif;--serif:var(--sans)}
-:root[data-view="large"] :is(.sub,.muted,.msg,.item p,.qhead,.stat,.stat small,.tile span,.tile em,.chip,table,.pref small,.top label,.week div,.tag,.legend,footer,.pics figcaption,.pics small,.grid small,.cats small,.frame .y,.frame .x){font-size:16px}
+:root[data-view="large"] :is(.sub,.muted,.msg,.item p,.qhead,.stat,.stat small,.tile span,.tile em,.chip,table,.pref small,td small,.top label,.week div,.tag,.legend,footer,.pics figcaption,.pics small,.grid small,.cats small,.frame .y,.frame .x){font-size:16px}
 :root[data-view="large"]{
   button:not(.pic,.link,.gear,.tri,th button,.cats button,.seg button,.tabs button){padding:12px 18px}.tabs button{padding:11px 9px}.choice b{width:30px;height:30px;font-size:15px}.feel .chip{padding:7px 10px}.choices{gap:14px}.card{padding:24px;gap:20px}
 }
 :root[data-view="large"] .decks :is(td+td,th+th){padding-inline:3px}:root[data-view="large"] .decks .nm .link{min-width:0}
 /* big letters leave little height: during a question the header takes one line and the pinned part is two short rows */
+:root:is([data-view="comfort"],[data-view="large"])[data-wide][data-tall]{
+  .quiz .next>.feel{flex-wrap:nowrap;gap:6px}.quiz .next>.feel>.muted{position:absolute;clip-path:inset(50%)}.quiz .next>.feel .chip{padding:6px 7px;flex:1;white-space:nowrap;font-size:15px}
+}
 :root[data-view="large"][data-wide][data-tall]{
   #app:has(.quiz)>.top{padding:6px 18px;flex-wrap:nowrap}#app:has(.quiz)>.top .sub{display:none}#app:has(.quiz)>.top h1{font-size:19px;white-space:nowrap}
   .quiz{padding:14px 24px;gap:10px}.quiz .choices{gap:8px}.quiz .choice{padding:9px 14px}
-  .quiz .next>.feel{flex-wrap:nowrap;gap:6px}.quiz .next>.feel>.muted{position:absolute;clip-path:inset(50%)}.quiz .next>.feel .chip{padding:6px 7px;flex:1;white-space:nowrap;font-size:15px}
 }
 :root[data-view="focus"]{
   #app{gap:26px}#app>*{width:100%;max-width:900px;align-self:center}.card{padding:28px;gap:24px}.cols,.pane{gap:24px}.quiz .passage{max-height:none;overflow:visible;background:none}
@@ -3760,7 +3762,7 @@ async function init(){
 }
 
 /* ---------- scheduling: FSRS-6, the algorithm Anki uses. Each question has a stability (days until the chance of recall falls to 90%) and a difficulty (1-10). ---------- */
-const gap=n=>{const l=daysLeft()||0;return l>1?Math.min(n,Math.max(1,Math.floor(l/2))):n};
+const gap=(n,a)=>{const l=daysLeft()||0;return l>1&&!(a.ps>0&&n>=l)?Math.min(n,Math.max(1,Math.floor(l/2))):n};
 const leech=a=>a&&a.wrong>=3&&a.wrong>=a.right;
 const OPT=()=>({ret:.9,fuzz:false,roll:3,maxRev:30,leechAt:8,order:'random',...S.opt});
 const buried=id=>(S.bury[id]||0)>day();
@@ -3813,7 +3815,7 @@ function plan(q,a,feel){
   return {...m,ivl:within1(Math.round(n),1,cap),fin};
 }
 function apply(a,p){
-  a.fs=p.s;a.fd=p.d;a.ivl=p.ivl;a.ease=Math.round((3-(p.d-1)/9*1.7)*100)/100;a.due=p.fin?day()+FAR:day()+gap(p.ivl);
+  a.fs=p.s;a.fd=p.d;a.ivl=p.ivl;a.ease=Math.round((3-(p.d-1)/9*1.7)*100)/100;a.due=p.fin?day()+FAR:day()+gap(p.ivl,a);
   if(p.fin)a.fin=true;else delete a.fin;
   a.n=a.base=a.ivl;a.e0=a.baseEase=a.ease; // an older version of the app schedules from these
 }
@@ -3860,7 +3862,9 @@ function todayCards(keys){
   const L=S.log[day()]||{},today=day(),D={},did={},seen=new Set();let again=0,ownNew=0,ownRev=0;
   for(const k of Object.keys(SUBJ)){D[k]=deck(k);did[k]={new:0,rev:0}}
   for(let i=S.hist.length-1;i>=0&&tsDay(S.hist[i][0]*1000)>=today;i--){const e=S.hist[i],q=byId(e[1]);
-    if(seen.has(e[1])){again++;continue}seen.add(e[1]); // a question answered again today does not use up the limit
+    if(seen.has(e[1])){again++; // a question answered again today does not use up the limit
+      if(e[6]&&q){const k=subjOf(q);did[k].rev--;did[k].new++;if(D[k].rev!=null)ownRev--;if(D[k].new!=null)ownNew++}continue} // the first answer of the day says it was new
+    seen.add(e[1]);
     if(q){const k=subjOf(q);if(e[6]){did[k].new++;if(D[k].new!=null)ownNew++}else{did[k].rev++;if(D[k].rev!=null)ownRev++}}}
   const room={rev:Math.max(0,OPT().maxRev-Math.max(0,(L.done||0)-(L.new||0)-again-ownRev)),new:Math.max(0,perDay()-Math.max(0,(L.new||0)-ownNew))};
   const mine=q=>!keys||keys.includes(subjOf(q)),left={};
@@ -3885,8 +3889,10 @@ function todayQueue(keys){
 // Questions sharing a passage stay together, in the order the passage first appears.
 const groupPassages=ids=>{const first={},pas=id=>byId(id).passage;ids.forEach((id,i)=>{const k=pas(id);if(k&&!(k in first))first[k]=i});return ids.map((id,i)=>[pas(id)?first[pas(id)]:i,i,id]).sort((a,b)=>a[0]-b[0]||a[1]-b[1]).map(x=>x[2])};
 // Leaving part way keeps the session as it stands (what snapQuiz writes and resumeQ reads), then shows a tab. A finished one just closes.
+// An open edit form is never thrown away by Escape or a tab.
+const editOpen=()=>{const m=$('#emsg');if(m)m.textContent='Save or cancel your changes first.';return !!m};
 function park(tab){
-  const Q=ui.quiz;
+  const Q=ui.quiz;if(editOpen())return;
   if(Q.i<Q.ids.length){
     const now=Q.paused||Date.now();
     if(Q.sim){if(!Q.review){const id=Q.ids[Q.i];Q.spent[id]=(Q.spent[id]||0)+now-Q.t0;Q.t0=now}}else if(!Q.done)Q.so=now-Q.t0; // time already spent on the question in front
@@ -4058,15 +4064,15 @@ function del(id){
   save();go(0);
 }
 // One place recomputes the interval from the saved base, so rating and reason checks never compound.
-const feelNow=a=>(typeof a.rate==='number'?a.rate:{h:3,g:4,e:5}[a.rate])||a.feel||4; // letters are ratings saved before 1-5
+const feelNow=a=>(typeof a.rate==='number'?a.rate:{h:3,g:4,e:5}[a.rate])||a.feel||3; // unrated was scheduled as 3; letters are ratings saved before 1-5
 // The days a rating would really give, with the exam limit applied: Infinity means it never returns.
 // After a miss, or a repeat on the same day, a rating can only bring it sooner.
 const heldBack=a=>a.rep||a.last==='w';
-function nextDays(q,a,feel){if(heldBack(a)){const g=a.reason==='n'?1:a.reason==='p'?4:Infinity;return Math.max(0,Math.min(a.due-day(),feel===1?1:g))}const p=plan(q,a,feel);return p.fin?Infinity:gap(p.ivl)}
+function nextDays(q,a,feel){if(heldBack(a)){const g=a.reason==='n'?1:a.reason==='p'?4:Infinity;return Math.max(0,Math.min(a.due-day(),feel===1?1:g))}const p=plan(q,a,feel);return p.fin?Infinity:gap(p.ivl,a)}
 const inDays=n=>n>=FAR/2?'never':n+'d';
 function resched(q){
   const a=ans(q.id),feel=feelNow(a);
-  if(heldBack(a)){a.due=day()+nextDays(q,a,feel);a.ivl=Math.max(1,Math.min(a.ivl,a.due-day()))}else apply(a,plan(q,a,feel));
+  if(heldBack(a)){a.due=day()+nextDays(q,a,feel);a.ivl=Math.max(1,Math.min(a.ivl,a.due-day()));if(a.due<day()+FAR/2)delete a.fin}else apply(a,plan(q,a,feel));
   a.t=Math.max(Date.now(),(a.t||0)+1);save();renderWhenIdle();
 }
 const rate=(q,r)=>{const a=ans(q.id);a.rate={h:3,g:4,e:5}[r]||r;a.feel=a.rate;resched(q)};
@@ -4078,6 +4084,7 @@ const choiceKey=k=>k.length===1?Math.max('123456'.indexOf(k),'qwert'.indexOf(k.t
 function escapeKey(e){
   if(!ui.quiz&&ui.deck?.tab===ui.tab){document.activeElement?.blur();closeDeck()} // leaving the field first saves what was typed
   else if(typingIn(e.target))e.target.blur();
+  else if(editOpen());
   else if(!ui.quiz&&ui.tab==='browse'&&(ui.br?.info||ui.edit)){ui.br.info=ui.edit=null;render()}
   else if(ui.quiz)park();
   else if(window.mcatApp?.leaveFull)mcatApp.leaveFull();
@@ -4093,7 +4100,7 @@ document.addEventListener('keydown',e=>{
   if(!ui.quiz&&ui.tab==='browse'&&(e.metaKey||e.ctrlKey)&&!e.altKey&&e.key.toLowerCase()==='a'&&!typingIn(e.target)){e.preventDefault();for(const id of ui.br?.all||[])ui.br.sel[id]=true;render();return}
   if(e.key==='?'&&!e.ctrlKey&&!e.metaKey&&!/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return showKeys();
   if(!ui.quiz&&ui.tab==='browse'&&!e.ctrlKey&&!e.metaKey&&!e.altKey)return browseKeys(e);
-  const Q=ui.quiz;if(!Q||Q.paused||Q.i>=Q.ids.length||e.ctrlKey||e.metaKey||e.altKey||(e.key==='Enter'&&/BUTTON|SUMMARY/.test(e.target.tagName))||/TEXTAREA|SELECT/.test(e.target.tagName)||(e.target.tagName==='INPUT'&&e.target.type!=='checkbox'))return;
+  const Q=ui.quiz;if(!Q||Q.paused||Q.i>=Q.ids.length||(e.repeat&&!/^(Arrow|Page| )/.test(e.key))||e.ctrlKey||e.metaKey||e.altKey||(e.key==='Enter'&&/BUTTON|SUMMARY/.test(e.target.tagName))||/TEXTAREA|SELECT/.test(e.target.tagName)||(e.target.tagName==='INPUT'&&e.target.type!=='checkbox'))return;
   if(e.key.toLowerCase()==='h'&&$('.passage')){addMark();return}
   if(['PageDown','PageUp',' '].includes(e.key)&&!/BUTTON|SUMMARY|INPUT/.test(e.target.tagName)&&!e.target.closest?.('.passage')){const x=[...document.querySelectorAll('.quiz .pane')].at(-1);if(x&&x.scrollHeight>x.clientHeight+1){e.preventDefault();x.scrollBy(0,(e.key==='PageUp'||e.shiftKey?-.8:.8)*x.clientHeight)}return}
   if(Q.sim){ // simulation keys: 1-4, A-D or Q W E R pick (again to clear), arrows move, F flags
@@ -4491,7 +4498,7 @@ function statsView(){
     let last='';
     return [
       h('h2',{},'Card counts'),all.length?h('div',{class:'ring'},donut(v),h('div',{class:'scroll'},h('table',{'data-counts':1},h('tr',{},['Stage','Questions','Share'].map(t=>h('th',{},t))),
-        STAGES.map((x,i)=>h('tr',{},h('td',{},h('i',{class:'sw st'+i}),word(x),h('small',{},STAGE_SAYS[i])),h('td',{},v[i].toLocaleString()),h('td',{},share(v[i],all.length)))),
+        STAGES.map((x,i)=>h('tr',{},h('td',{},h('i',{class:'sw st'+i}),word(x),x==='Finished'&&v[i]>0&&[' ',h('button',{class:'link',onclick:()=>{ui.br={kw:'',st:'finished',tag:'',sort:'due',page:0,sel:{},tg:'',days:3,info:null};ui.tab='browse';render()}},'See them')],h('small',{},STAGE_SAYS[i])),h('td',{},v[i].toLocaleString()),h('td',{},share(v[i],all.length)))),
         h('tr',{},[h('b',{},'Total'),h('b',{},all.length.toLocaleString()),''].map(t=>h('td',{},t)))))):none('No questions here.'),
       h('h2',{},'Stages by subject'),h('div',{class:'legend'},STAGES.map((x,i)=>h('span',{},h('i',{class:'st'+i}),x))),
       h('div',{'data-progress':1},shown.map(([k,folder])=>{const o=by_[k],label=folder&&folder!==last;last=folder;
@@ -4808,7 +4815,7 @@ function practiceView(){
   if(P.topic!=='ALL'&&!topics.includes(P.topic))P.topic='ALL';
   if(P.tag&&!allTags().includes(P.tag))P.tag='';
   const stt={all:()=>true,unseen:q=>!ans(q.id),missed:q=>ans(q.id)?.last==='w',due:q=>ans(q.id)&&ans(q.id).due<=day(),over:q=>(ans(q.id)?.over||0)>0,lucky:q=>ans(q.id)?.reason==='n'};
-  const pool=all.filter(q=>(P.sec==='ALL'||q.section===P.sec)&&(P.topic==='ALL'||q.topic===P.topic)&&stt[P.status](q)&&(!P.cause||ans(q.id)?.cause===P.cause)&&(!P.cat||catOf(q)===P.cat)&&(!P.subj||subjOf(q)===P.subj)&&(!P.lvl||q.lvl===P.lvl)&&(!P.pass||q.passage)&&!S.susp[q.id]&&!buried(q.id)&&(!P.tag||tagsOf(q.id).includes(P.tag))&&!(P.timed&&q.card)&&(!P.kw||(q.q+' '+q.topic+' '+q.choices.join(' ')).toLowerCase().includes(P.kw.toLowerCase())));
+  const pool=all.filter(q=>(P.sec==='ALL'||q.section===P.sec)&&(P.topic==='ALL'||q.topic===P.topic)&&stt[P.status](q)&&(!P.cause||ans(q.id)?.cause===P.cause)&&(!P.cat||catOf(q)===P.cat)&&(!P.subj||subjOf(q)===P.subj)&&(!P.lvl||q.lvl===P.lvl)&&(!P.pass||q.passage)&&!S.susp[q.id]&&!ans(q.id)?.fin&&!buried(q.id)&&(!P.tag||tagsOf(q.id).includes(P.tag))&&!(P.timed&&q.card)&&(!P.kw||(q.q+' '+q.topic+' '+q.choices.join(' ')).toLowerCase().includes(P.kw.toLowerCase())));
   const opt=(v,l,cur)=>h('option',{value:v,selected:cur===v},l);
   return h('div',{class:'card'},cols([
     h('div',{class:'row'},['ALL',...Object.keys(SEC)].map(k=>h('button',{class:'chip','aria-pressed':P.sec===k,onclick:()=>{P.sec=k;render()}},k==='ALL'?'All sections':SEC[k]))),
@@ -5027,7 +5034,7 @@ function deckView(){
           batch(()=>{for(const t of picked){const std=deckDefault(t);for(const f in std)setDeck(t,f,JSON.stringify(from[f])===JSON.stringify(std[f])?null:from[f])}});
           ui.deck.said='Copied to '+picked.map(x=>SUBJ[x]).join(', ')+'.';ui.deck.to={};render()},{disabled:!picked.length})))),
     h('div',{class:'row'},askTwice('dsreset'+k,'Back to the defaults for this subject','Click again to reset '+name,()=>{batch(()=>{for(const f in deckDefault(k))setDeck(k,f,null)});ui.deck.said=name+' is back to the defaults.';render()})),
-    h('p',{class:'muted'},'Saved as you change them. Gaps also stay within half the days left to your exam, when an exam date is set. Changes count from your next answer: dates already set do not move.'));
+    h('p',{class:'muted'},'Saved as you change them. With an exam date set, a gap is at most half the days left, until a question has had its last review before the exam. Changes count from your next answer: dates already set do not move.'));
 }
 
 function coverage(){
@@ -5317,7 +5324,7 @@ const stateWord=w=>h('span',{class:{New:'t-new',Due:'t-due',Learning:'t-learn',R
 function nextSeen(id){
   const a=ans(id);if(!a)return null;
   if(a.fin)return h('p',{class:'muted'},'This one will not come back. ',h('button',{class:'chip',onclick:()=>{bringBack(id);render()}},'Bring it back'));
-  const n=a.due-day();return n>0&&h('p',{class:'muted'},'You will see this again in ',h('span',{class:'t-due'},n+(n===1?' day':' days')),'.');
+  const n=a.due-day();return n>0&&h('p',{class:'muted'},'You will see this again in ',h('span',{class:'t-due'},n+(n===1?' day':' days')),!heldBack(a)&&daysLeft()>1&&n<a.ivl&&a.ld===day()?', kept short for your exam.':'.');
 }
 function cramAfter(q,o,ok,Q){
   return h('div',{class:'after'},h('p',{class:'verdict '+(ok?'good':'bad')},ok?'Correct':'Incorrect. The answer is '+'ABCDEF'[o.indexOf(q.answer)]+'.'),
@@ -5349,11 +5356,10 @@ function quizView(){
     h('div',{class:'qhead'},h('span',{},quizPlace(Q)),
       h('span',{},Q.i>0&&!Q.timed&&h('button',{onclick:()=>go(-1)},'← Back'),' ',(Q.timed||P('clock')==='y')&&h('span',{id:'timer',class:'timer'},Q.timed?fmt(Math.max(0,Math.ceil((Q.deadline-Date.now())/1000)))+' left':fmt(Q.done?secs:Math.floor((Date.now()-Q.t0)/1000))),' ',pauseButton(Q),' ',endButton(Q))),
     split(Q.done?(ui.edit===q.id?editForm(q):!ans(q.id)?cramAfter(q,o,ok,Q):h('div',{class:'after'},
-      h('p',{class:'verdict '+(ok?'good':'bad')},ok?(Q.conf==='g'?'Correct, but you guessed':'Correct'):'Incorrect. The answer is '+'ABCDEF'[o.indexOf(q.answer)]+'.'),
+      h('p',{class:'verdict '+(ok?'good':'bad')},ok?(Q.conf==='g'?'Correct, but you guessed':'Correct'):'Incorrect. The answer is '+'ABCDEF'[o.indexOf(q.answer)]+'.'),nextSeen(q.id),
       h('p',{class:'why'},q.why||'No explanation was added for this question.'),
       q.ex&&(fold=>h(fold?'details':'div',{class:'exs'},h(fold?'summary':'p',{class:'muted'},'Why each choice is right or wrong'),o.map((idx,pos)=>h('p',{class:'muted',style:idx===q.answer?'font-weight:600':''},h('b',{},'ABCDEF'[pos]+(idx===q.answer?' ✓ ':' ✗ ')),q.ex[idx]||'This choice was edited, so its old reason was removed.'))))(P('each')==='fold'),picBlock(q),
       (!ok||Q.conf==='g')&&h('div',{class:'row'},h('span',{class:'muted'},'Why?'),CAUSES.map(c=>h('button',{class:'chip','aria-pressed':ans(q.id).cause===c,onclick:()=>{ans(q.id).cause=ans(q.id).cause===c?null:c;save();render()}},c))),
-      nextSeen(q.id),
       h('p',{class:'muted'},'History: ',h('span',{class:'verdict good'},a.right+' right'),', ',h('span',{class:'verdict bad'},a.wrong+' wrong'),(a.ms?' · average '+fmt(Math.round(a.ms/Math.max(1,a.right+a.wrong)/1000)):'')),
       h('p',{class:'muted'},'Stage: ',stateWord(phase(a)),a.relearned?' · relearned '+a.relearned+'×':''),
       !ok&&Q.conf==='s'&&h('p',{class:'muted'},'You were sure and it was wrong. Confident mistakes are the ones worth revisiting, so it returns tomorrow'+(rq?' and again later in this session.':'.')),
@@ -5476,7 +5482,7 @@ function cardView(Q,q){
     shown?noteBox(q):!Q.timed&&noteFold(Q,q),
     shown&&q.ext&&aiOn()&&h('div',{class:'ai'},h('button',{disabled:e.busy,onclick:()=>aiExt(q)},e.busy?'Thinking…':'Explain the concept'),e.text&&h('p',{class:'why'},e.text)),
     Q.done?h('div',{class:'row'},delButton(q,'Delete card'),h('button',{class:'primary',onclick:next},Q.i+1<Q.ids.length?'Next':'Finish'))
-    :shown?h('div',{class:'row feel next'},h('span',{class:'muted'},'How good do you feel about it?'),[1,2,3,4,5].map(n=>h('button',{class:n===4?'primary':'',onclick:()=>cardAnswer(n)},CARD_FEEL[n]+' ('+n+')')))
+    :shown?h('div',{class:'row feel next'},h('span',{class:'muted'},'How good do you feel about it?'),[1,2,3,4,5].map(n=>h('button',{class:n===4?'primary':'',onclick:()=>cardAnswer(n)},CARD_FEEL[n]+' ('+n+')'+(n===5&&!Q.cram&&!ans(q.id)&&!deck(subjOf(q)).gaps[4]?', never again':''))))
     :h('button',{class:'primary',onclick:()=>{Q.picked=1;render()}},'Show answer')]));
 }
 function summary(){

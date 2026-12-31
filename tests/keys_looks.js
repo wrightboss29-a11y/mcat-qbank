@@ -109,4 +109,10 @@ for(const [w,H] of [[1100,850],[1440,900],[1680,1050]]){await p.setViewportSize(
   await ev(()=>{ui.quiz.picked=1;setFeel(ui.quiz,2);submit()});chk(w+' Next in view',await seen());
   await ev(()=>{ui.quiz=null;ui.tab='today';render()});
   chk(w+' the card is as tall as what is in it, footer at the bottom',await ev(()=>{const c=$('#app>.card'),last=c.lastElementChild.getBoundingClientRect(),f=$('footer').getBoundingClientRect();return c.getBoundingClientRect().bottom-last.bottom<60&&innerHeight-f.bottom<40}))}
+// an open edit is never lost to Escape, and a held key acts once
+await ev(()=>{S=blank();S.custom=[{id:'c_e',section:'BB',topic:'T',subj:'BIO',q:'Mine?',choices:['a','b'],answer:0,why:'w'}];pendingQ=null;startQuiz(['c_e'],'E');ui.quiz.picked=0;setFeel(ui.quiz,3);submit();ui.edit='c_e';render()});
+await p.fill('#eq','typed');await p.keyboard.press('Escape');await p.keyboard.press('Escape');chk('Escape keeps an open edit',await ev(()=>!!ui.quiz&&$('#eq')?.value==='typed'&&/Save or cancel/.test($('#emsg').textContent)));
+await ev(()=>{ui.edit=null;pendingQ=null;startQuiz(['r6biop01','c_e'],'Held');ui.quiz.picked=0;setFeel(ui.quiz,3);render();document.activeElement?.blur()});
+await p.keyboard.down('Enter');await p.keyboard.down('Enter');await p.keyboard.down('Enter');await p.keyboard.up('Enter');chk('held Enter submits and stops',await ev(()=>ui.quiz.i===0&&ui.quiz.done));
+await ev(()=>{ui.quiz=null});
 console.log(JSON.stringify({fail,errs}));await b.close();process.exit(fail.length||errs.length?1:0)})();
