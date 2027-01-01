@@ -4631,7 +4631,7 @@ function pace(){
 /* ---------- weak spots: what the answer history says to work on ---------- */
 // The kind of question, read from its own words. One question can be several kinds; a flashcard is none.
 const TYPES={passage:'passage',data:'figure or table',calc:'calculation',not:'“except / not / least”',design:'experiment design',apply:'scenario',recall:'plain recall'};
-const DESIGN=/\b(experiment|study design|control (group|condition|experiment)|(added|better|best|negative|positive) control|confound|(in)?dependent variable|placebo|blind(ed|ing)|random(ly|ized)? (assign|sampl)|correlational|longitudinal|cross-sectional|(would|to) (best |most directly )?test\b|researchers? (want|wish)|validity|reliab)/i;
+const DESIGN=/\b(study design|(experimental|research) design|control (group|condition|experiment)|(added|better|best|negative|positive|appropriate) control|confound|(in)?dependent variable|placebo|blind(ed|ing)|random(ly|ized)? (assign|sampl)|correlational|longitudinal|cross-sectional(?! (area|shape))|which (of (the following|these) )?(experiments?|study|studies|designs?)\b|(would|to) (best |most directly )?test\b|researchers? (want|wish)|(internal|external|construct|test-retest) (validity|reliability))/i;
 const SCENE=/\b(a|an|one) ([\w-]+ ){0,2}(person|patient|student|child|infant|man|woman|researcher|scientist|worker|couple|teacher|parent|athlete|driver|employee|participant|hiker|diver)s?\b/i;
 const TYPED=new WeakMap(); // the Today page asks about every question many times
 function typesOf(q){
