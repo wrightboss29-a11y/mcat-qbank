@@ -3889,7 +3889,9 @@ function apply(a,p){
 // A question you never want to see again, and the way back.
 function finish(id){const a=ans(id);if(!a)return;a.fin=true;a.due=day()+FAR;a.t=Math.max(Date.now(),(a.t||0)+1);save()}
 function bringBack(id){const a=ans(id);if(!a?.fin)return;delete a.fin;a.due=day();a.t=Math.max(Date.now(),(a.t||0)+1);save()}
-function grade(q,ok,ms,conf,feel,pick){ // pick: the choice taken; conf: g guess, u unsure, s sure (undefined in timed blocks and for flashcards)
+// The first choice picked, kept until Submit, so a change of mind can be counted.
+const firstPick=(Q,id,i)=>{const F=Q.first||(Q.first={});if(!(id in F))F[id]=i};
+function grade(q,ok,ms,conf,feel,pick,first){ // pick: the choice taken; first: the one picked before it; conf: g guess, u unsure, s sure (undefined in timed blocks and for flashcards)
   ms=Math.max(0,Math.min(ms,3e5)); // a clock set back must not save a negative time
   const rated=!!(feel||conf);feel=feel||(conf?feelOf(conf):3); // unrated counts as unsure
   const isNew=!ans(q.id);
@@ -3913,7 +3915,7 @@ function grade(q,ok,ms,conf,feel,pick){ // pick: the choice taken; conf: g guess
   const L=S.log[day()]||(S.log[day()]={done:0,ok:0,new:0});
   L.cards??=L.done||0; // done also holds sim questions left blank; the day's count is answers only
   L.done++; if(ok)L.ok++; if(isNew)L.new++;
-  S.hist.push([Math.round(Date.now()/1e3),q.id,ok?1:0,Math.round(ms/100),conf||'',prev,isNew?1:0,a.feel||0,...(Number.isInteger(pick)?[0,pick]:[])]); // [time, id, right, tenths of a second, confidence, interval before, new, feel 1-5, left blank, choice taken]
+  S.hist.push([Math.round(Date.now()/1e3),q.id,ok?1:0,Math.round(ms/100),conf||'',prev,isNew?1:0,a.feel||0,...(Number.isInteger(pick)?[0,pick,...(Number.isInteger(first)&&first!==pick?[first]:[])]:[])]); // [time, id, right, tenths of a second, confidence, interval before, new, feel 1-5, left blank, choice taken, first pick if changed]
   if(S.hist.length>HIST_MAX)S.hist.splice(0,S.hist.length-HIST_MAX);
   save(); return a;
 }
@@ -4039,9 +4041,10 @@ function submit(){
   const ok=Q.picked===q.answer,first=Q.re[q.id]==null,was=phase(ans(q.id));Q.ms=Date.now()-Q.t0;
   Q.undo={id:q.id,d:day(),a:JSON.stringify(S.answers[q.id]??null),l:JSON.stringify(S.log[day()]??null),re:{...Q.re},g:first&&!Q.cram,s:!!S.susp[q.id],tg:[...tagsOf(q.id)]}; // undo a mis-click
   Q.hid=Q.noteOpen=null;countAnswer(q,Q.ms);
-  if(first&&!Q.cram)grade(q,ok,Q.ms,Q.conf,Q.feel,Q.picked); // cram mode practises without touching the schedule
+  if(first&&!Q.cram)grade(q,ok,Q.ms,Q.conf,Q.feel,Q.picked,Q.first?.[q.id]); // cram mode practises without touching the schedule
   else{const a=!first&&ans(q.id);if(a)a.relearned=(a.relearned||0)+1;save()} // a relearning attempt leaves the schedule alone
   if(Q.relearn){const a=ans(q.id);if(a){if(ok)delete a.rl;else a.rl=Date.now()+10*6e4;save()}}
+  delete Q.first?.[q.id]; // a later round starts afresh
   const entry={id:q.id,ok,was,re:!first,conf:Q.conf,feel:Q.feel,picked:Q.picked,ms:Q.ms};Q.res.push(entry);clearTimeout(mT);mirror(latest); // the session is stored at once, so its answer must be too
   if(!ok&&!Q.timed&&(Q.re[q.id]||0)<P('again')){requeue(Q,q.id);entry.rq=true}
   if(Q.timed)return go(1); // timed blocks show no explanation until the end
@@ -4054,7 +4057,8 @@ function undo(){
   const a=JSON.parse(U.a),l=JSON.parse(U.l),auto=S.answers[id]?.leeched&&!a?.leeched;a?S.answers[id]=a:delete S.answers[id];l?S.log[U.d]=l:delete S.log[U.d];
   if(U.g&&S.hist.at(-1)?.[1]===id)S.hist.pop();
   if(auto){if(!U.s)delete S.susp[id];if(!U.tg.includes('leech'))delTag(id,'leech')} // tags and suspensions you added yourself stay
-  if(Q.res.pop()?.rq){const k=Q.ids.indexOf(id,Q.i+1);if(k>0)Q.ids.splice(k,1)}Q.re=U.re;Q.done=false;Q.undo=null;Q.t0=Date.now();save();render();
+  if(Q.res.pop()?.rq){const k=Q.ids.indexOf(id,Q.i+1);if(k>0)Q.ids.splice(k,1)}Q.re=U.re;(Q.first||(Q.first={}))[id]=null; // the answer has been seen, so changing it now does not count
+  Q.done=false;Q.undo=null;Q.t0=Date.now();save();render();
 }
 // Endless study: more questions are queued just before the end is reached. Missed ones come first, then unseen, then due.
 // Once everything in scope has been asked, a new round starts.
@@ -4100,7 +4104,7 @@ function simGo(i){const Q=ui.quiz;if(Q.i<Q.ids.length&&!Q.review)Q.spent[Q.ids[Q
 function simFinish(){
   const Q=ui.quiz;if(!Q||!Q.sim||Q.i>=Q.ids.length)return;
   if(!Q.review)Q.spent[Q.ids[Q.i]]=(Q.spent[Q.ids[Q.i]]||0)+Date.now()-Q.t0;
-  holdSave=true;try{Q.ids.forEach(id=>{const q=byId(id),pk=Q.picks[id],ok=pk===q.answer,ms=Q.spent[id]||0;if(pk!=null)countAnswer(q,ms);if(pk!=null||ms>=2000){grade(q,ok,ms,null,0,pk);if(pk==null){S.hist.at(-1)[8]=1;const L=S.log[day()];L.bl=(L.bl||0)+1}} // seen but left blank: scheduled as a miss, not counted as an answer. Running out of time says nothing about a question never read
+  holdSave=true;try{Q.ids.forEach(id=>{const q=byId(id),pk=Q.picks[id],ok=pk===q.answer,ms=Q.spent[id]||0;if(pk!=null)countAnswer(q,ms);if(pk!=null||ms>=2000){grade(q,ok,ms,null,0,pk,Q.first?.[id]);if(pk==null){S.hist.at(-1)[8]=1;const L=S.log[day()];L.bl=(L.bl||0)+1}} // seen but left blank: scheduled as a miss, not counted as an answer. Running out of time says nothing about a question never read
     Q.res.push({id,ok,picked:pk,ms,un:pk==null,re:false,conf:null})})}finally{holdSave=false}
   save();
   if(ui.full){ui.full.res.push({sec:Q.sec,ok:Q.res.filter(x=>x.ok).length,n:Q.ids.length});
@@ -4163,7 +4167,7 @@ function simView(){
   const top=[h('span',{class:'tag'},SEC[q.section]),passageView(q),markBar(Q,q)],ask=[
     h('p',{class:'stem'},q.q),
     h('div',{class:'choices',role:'radiogroup','aria-label':'Answer choices'},o.map((idx,pos)=>{const sk=Q.struck[id]||(Q.struck[id]={}),strike=()=>{sk[idx]=!sk[idx];render()};return h('div',{class:'crow'},
-      h('button',{class:'choice'+(sk[idx]?' struck':''),role:'radio','aria-checked':Q.picks[id]===idx,oncontextmenu:e=>{e.preventDefault();strike()},onclick:()=>{Q.picks[id]=Q.picks[id]===idx?null:idx;if(Q.picks[id]==null)delete Q.picks[id];render()}},h('b',{},'ABCDEF'[pos]),h('span',{},q.choices[idx])),
+      h('button',{class:'choice'+(sk[idx]?' struck':''),role:'radio','aria-checked':Q.picks[id]===idx,oncontextmenu:e=>{e.preventDefault();strike()},onclick:()=>{firstPick(Q,id,idx);Q.picks[id]=Q.picks[id]===idx?null:idx;if(Q.picks[id]==null)delete Q.picks[id];render()}},h('b',{},'ABCDEF'[pos]),h('span',{},q.choices[idx])),
       h('button',{class:'x','aria-label':'Cross out choice '+'ABCDEF'[pos],'aria-pressed':!!sk[idx],onclick:strike},'✕'))})),
     h('div',{class:'row next'},
       h('button',{disabled:Q.i===0,onclick:()=>simGo(Q.i-1)},'← Previous'),
@@ -4227,7 +4231,7 @@ document.addEventListener('keydown',e=>{
     if(k==='ArrowRight'&&Q.i+1<Q.ids.length)simGo(Q.i+1);
     else if(k==='ArrowLeft'&&Q.i>0)simGo(Q.i-1);
     else if(k.toLowerCase()==='f'){Q.flags[id]?delete Q.flags[id]:(Q.flags[id]=true);render()}
-    else if(j>=0){const idx=order(Q,byId(id))[j];if(idx===undefined)return;Q.picks[id]===idx?delete Q.picks[id]:(Q.picks[id]=idx);render()}
+    else if(j>=0){const idx=order(Q,byId(id))[j];if(idx===undefined)return;firstPick(Q,id,idx);Q.picks[id]===idx?delete Q.picks[id]:(Q.picks[id]=idx);render()}
     return;
   }
   if(byId(Q.ids[Q.i]).card){ // cards: Enter shows the answer; 1-5 rate how you feel
@@ -4244,7 +4248,7 @@ document.addEventListener('keydown',e=>{
   if(!Q.timed&&!Q.done&&P('rate')==='y'&&e.key.length===1&&'gus'.includes(low)){setFeel(Q,feelOf(low));render();return}
   if(!Q.timed&&!Q.done&&P('rate')==='y'&&Q.picked!=null&&e.key.length===1&&'12345'.includes(e.key)){setFeel(Q,+e.key);render();return} // once a choice is picked, numbers rate it
   const k=choiceKey(e.key);
-  if(k>=0&&!Q.done){const o=order(Q,byId(Q.ids[Q.i]));const idx=o[k];if(idx!==undefined){Q.picked=idx;render()}}
+  if(k>=0&&!Q.done){const o=order(Q,byId(Q.ids[Q.i]));const idx=o[k];if(idx!==undefined){firstPick(Q,Q.ids[Q.i],idx);Q.picked=idx;render()}}
 });
 
 /* ---------- exports, reporting, highlights and shortcuts ---------- */
@@ -4602,15 +4606,33 @@ function statsView(){
       h('h2',{},'Do you really know it?'),F.size?[plot('Percent right by how you felt',col(F,[1,2,3,4,5],[1,2,3,4,5].map(i=>i+' '+FEEL[i][0]),[1,2,3,4,5].map(i=>FEEL[i][0])),{max:100,fmt:v=>v+'%',names:['Right'],head:'Your rating'}),none('Bars should climb from left to right. You were sure and wrong '+over+(over===1?' time':' times')+', and marked '+lucky+(lucky===1?' right answer':' right answers')+' as lucky.')]:none('Rate how you feel about an answer to see whether your confidence matches your results.'),
       h('h2',{},'Speed and accuracy'),plot('Percent right by time taken',col(T,[0,1,2,3],bands,['0–30 s','30–60 s','60–'+TARGET_S+' s','over '+TARGET_S+' s']),{max:100,fmt:v=>v+'%',names:['Right'],head:'Time taken'}),h('p',{class:'muted'},'If quick answers are much weaker, you are rushing. If slow ones are, skip and come back.'),
       h('div',{class:'tiles','data-speed':1},[[1,'Average when right'],[0,'Average when wrong']].map(([ok,l])=>{const x=now.filter(e=>!!e[2]===!!ok);return big(x.length?fmt(Math.round(x.reduce((s,e)=>s+e[3]/10,0)/x.length)):'–',l)})),
+      answerChanges(),
       W.length>0&&!sj&&[h('h2',{},'Weakest topics (3+ answers)'),W.map(([k,o])=>line(k,o,null,()=>practiceSet(live().filter(q=>q.topic===k),k)))],
       causes.length>0&&[h('h2',{},'Why you miss questions'),causes.map(([c,k])=>h('div',{class:'stat'},h('span',{},c),h('div',{class:'bar'},h('i',{style:'width:'+Math.round(100*k/causes[0][1])+'%'})),h('span',{},k+(k===1?' question':' questions'))))],
       !sj&&h('details',{},h('summary',{class:'muted'},'By section and foundational concept'),[...by(now,ofQ(q=>q.section))].map(([k,o])=>line(SEC[k],o)),[...by(now,ofQ(fcOf))].sort((x,y)=>(+x[0]||99)-(+y[0]||99)).map(([k,o])=>line(k==='CARS'?'CARS passages':'FC'+k+' '+FC_NAMES[k],o)))]};
+  // Like UWorld's answer changes. Only one choice is right, so a changed pick that ends right started wrong.
+  const answerChanges=()=>{let wr=0,rw=0,ww=0;
+    for(const e of now){if(e[10]==null)continue;if(e[2])wr++;else{const q=byId(e[1]);if(q)e[10]===q.answer?rw++:ww++}}
+    return [h('h2',{},'Answer changes'),h('div',{class:'tiles','data-changes':1},big(wr,'Wrong to right'),big(rw,'Right to wrong'),big(ww,'Wrong to wrong')),
+      h('p',{class:'muted'},'Picks you changed before submitting, in '+period+'. Counted from now on, so older answers are not in it.')]};
   const BY_GAP=[['New','first time',e=>e[6]],['Learning','gap under 2 days',e=>!e[6]&&e[5]<2],['Young','gap of 2 to 20 days',e=>!e[6]&&e[5]>=2&&e[5]<21],['Mature','gap of 21 days or more',e=>!e[6]&&e[5]>=21]];
   // Like Anki's answer buttons: which rating you pressed, by how long the question had waited.
   const answerButtons=()=>{const cols_=BY_GAP.map(([,,f])=>now.filter(e=>e[7]&&f(e)));
     return [h('h2',{},'Answer buttons'),cols_.some(c=>c.length)?h('div',{class:'scroll'},h('table',{class:'grid','data-buttons':1},h('tr',{},h('th',{},'Your rating'),BY_GAP.map(g=>h('th',{},word(g[0])))),
       [1,2,3,4,5].map(i=>h('tr',{},h('td',{},i+' '+FEEL[i][0]),cols_.map(c=>{const k=c.filter(e=>e[7]===i).length;return h('td',{},h('b',{},k),' ',h('small',{class:'muted'},c.length?share(k,c.length):''))})))))
       :none('No rated answers in '+period+'.')]};
+  // Like Anki's True retention: reviews after a gap of a day or more. The rows are the periods, so the range buttons do not apply.
+  const retention=()=>{const L=H.map((e,i)=>({e,d:HD[i]})).filter(({e})=>!e[6]&&e[5]>=1);
+    const cell=x=>h('td',{},h('b',{},pctText(x.filter(({e})=>e[2]).length,x.length)),x.length>0&&h('small',{class:'muted'},x.length.toLocaleString()));
+    return [h('h2',{},'Retention'),h('p',{class:'muted'},'Pass rate of cards with an interval of 1 day or more.'),
+      h('div',{class:'scroll'},h('table',{class:'grid','data-retention':1},h('tr',{},['','Young','Mature','All'].map(t=>h('th',{},t))),
+        [['Today',today],['Yesterday',today-1,today-1],['Last 7 days',today-6],['Last month',today-29],['Last year',today-364],['All time',-Infinity]].map(([l,a,b=today])=>{const x=L.filter(o=>o.d>=a&&o.d<=b);
+          return h('tr',{},h('td',{},l),cell(x.filter(({e})=>e[5]<21)),cell(x.filter(({e})=>e[5]>=21)),cell(x))}))),
+      h('p',{class:'muted'},'Young is an interval of 1 to 20 days, Mature 21 days or more. The number under each rate is how many reviews.')]};
+  const stagesOverTime=()=>{const G=groups(start,today),v=G.map(()=>[0,0,0,0]);
+    H.forEach((e,i)=>{const j=G.findIndex(g=>HD[i]>=g.a&&HD[i]<=g.b);if(j>=0)v[j][BY_GAP.findIndex(g=>g[2](e))]++});
+    return [h('h2',{},'Reviews over time'),now.length?plot('Reviews over time by stage',G.map((g,i)=>({...g,v:v[i]})),{names:['New','Learning or relearning','Young','Mature'],cls:['st0','st1','st3','st4']}):none('No graded answers in '+period+'.'),
+      h('p',{class:'muted'},'Graded answers by the stage each question was in. Repeats and cram are not in it.')]};
   // The FSRS chance of getting each scheduled question right if it were asked today.
   const memoryToday=()=>{
     const chance=all.flatMap(q=>{const a=ans(q.id);return !a||a.fin||S.susp[q.id]?[]:[fsrs(deck(subjOf(q)).w).recall(Math.max(0,today-(a.ld??a.due-a.ivl)),memory(a).s)]}),bands=Array(5).fill(0);
@@ -4644,6 +4666,7 @@ function statsView(){
       return h('b',{class:x.late&&'late',onpointerenter:e=>showTip(e.currentTarget,x.x+': '+n+' due'),onpointerleave:()=>showTip()},x.v.map((v,s)=>v?h('i',{class:CLS[s],style:'height:'+100*v/top+'%'}):null))}))};
     return [
       h('h2',{},'Your cards'),h('div',{class:'tiles'},big(over,h('span',{},h('span',{class:'t-due'},'Due'),' now')),big(mature,'Mature'),big(all.filter(q=>leech(ans(q.id))).length,'Trouble questions'),big(susp,'Suspended')),
+      retention(),
       h('h2',{},'How often you remember it'),BY_GAP.map(([l,says,f])=>{const o=grp(f);return h('div',{class:'stat two','data-recall':l},h('span',{},word(l),h('small',{},says+' · '+o.n+(o.n===1?' answer':' answers')+(l==='New'?'':' · aim '+o.aim+'%'))),h('div',{class:'bar'},h('i',{style:'width:'+(pct(o.r,o.n)||0)+'%'})),h('span',{},pctText(o.r,o.n)))}),
       h('p',{class:'muted'},'Mature is the real test of the schedule. The aim is each subject’s desired retention. Well below it, raise that in the subject’s settings; well above it, you could lower it and review less.'),
       h('h2',{},'Future due'),h('div',{class:'row'},[[30,'1 month'],[90,'3 months'],[365,'1 year']].map(([k,l])=>h('button',{class:'chip','aria-pressed':(ui.fd||30)===k,onclick:()=>{ui.fd=k;render()}},l)),
@@ -4654,7 +4677,7 @@ function statsView(){
       h('h2',{},'Future due by subject'),h('div',{class:'cals','data-fsubj':1},shown.map(([k,folder])=>{const o=per[k]||{due:0,over:0,v:total.map(()=>[0,0,0])},n=spent.get(k);
         return h('div',{'data-subj':k},head(k,folder),mini(k,o),h('p',{class:'muted'},o.due+' due · '+o.over+' backlog'),h('p',{class:'muted'},fmt(Math.round(secs(k)))+' a question'+(n?'':' (your time target)')+' · '+minText(perDayMin(k),o.due)))})),
       h('h2',{},'Intervals'),plot('Questions by review gap',['1 day','2 to 3 days','4 to 7 days','1 to 2 weeks','2 to 4 weeks','Over 4 weeks'].map((x,i)=>({x,tick:['1 d','3 d','7 d','2 wk','4 wk','4 wk +'][i],v:[iv[i]]})),{unit:'Questions',head:'Gap'}),
-      answerButtons(), memoryToday(),
+      stagesOverTime(), answerButtons(), memoryToday(),
       hard.length>0&&[h('h2',{},'Missed most often'),hard.map(q=>h('div',{class:'item'},h('div',{},h('span',{class:'tag'},SUBJ[subjOf(q)]+' · '+q.topic),h('p',{},q.q.length>110?q.q.slice(0,110)+'…':q.q),h('p',{class:'muted'},'Missed '+ans(q.id).wrong+' of '+(ans(q.id).wrong+ans(q.id).right)+' times')),h('div',{class:'row'},h('button',{'aria-label':'Look at '+q.id,onclick:()=>{ui.br={kw:'id:'+q.id,st:'all',tag:'',sort:'due',page:0,sel:{},tg:'',days:3,info:q.id};ui.tab='browse';render()}},'Look'))))]]};
   // Card counts: the whole bank by stage, as a ring with its table, then the same split for each subject.
   const cards=()=>{
@@ -4666,7 +4689,15 @@ function statsView(){
         h('tr',{},[h('b',{},'Total'),h('b',{},all.length.toLocaleString()),''].map(t=>h('td',{},t)))))):none('No questions here.'),
       h('h2',{},'Stages by subject'),h('div',{class:'legend'},STAGES.map((x,i)=>h('span',{},h('i',{class:'st'+i}),x))),
       h('div',{'data-progress':1},shown.map(([k,folder])=>{const o=by_[k],label=folder&&folder!==last;last=folder;
-        return [label&&h('p',{class:'tag'},folder),h('div',{class:'stat two'},h('span',{},SUBJ[k],h('small',{},o.seen.toLocaleString()+' of '+o.n.toLocaleString()+' seen')),h('div',{class:'split',role:'img','aria-label':SUBJ[k]+': '+STAGES.map((x,i)=>x+' '+o.v[i]).join(', ')},o.v.map((x,i)=>x>0&&h('i',{class:'st'+i,style:'flex:'+x/o.n,onpointerenter:e=>showTip(e.currentTarget,STAGES[i]+': '+x.toLocaleString()),onpointerleave:()=>showTip()}))),h('span',{},share(o.seen,o.n)+' seen'))]}))]};
+        return [label&&h('p',{class:'tag'},folder),h('div',{class:'stat two'},h('span',{},SUBJ[k],h('small',{},o.seen.toLocaleString()+' of '+o.n.toLocaleString()+' seen')),h('div',{class:'split',role:'img','aria-label':SUBJ[k]+': '+STAGES.map((x,i)=>x+' '+o.v[i]).join(', ')},o.v.map((x,i)=>x>0&&h('i',{class:'st'+i,style:'flex:'+x/o.n,onpointerenter:e=>showTip(e.currentTarget,STAGES[i]+': '+x.toLocaleString()),onpointerleave:()=>showTip()}))),h('span',{},share(o.seen,o.n)+' seen'))]})),
+      memoryShape()]};
+  // FSRS difficulty and stability of every question still scheduled.
+  const memoryShape=()=>{const m=all.flatMap(q=>{const a=ans(q.id);return !a||a.fin||S.susp[q.id]?[]:[memory(a)]}),hard=Array(10).fill(0),last=Array(5).fill(0);
+    for(const x of m){hard[Math.round(x.d)-1]++;last[x.s<7?0:x.s<30?1:x.s<90?2:x.s<365?3:4]++}
+    return m.length>0&&[h('h2',{},'How hard your cards are'),plot('Questions by difficulty',hard.map((n,i)=>({x:String(i+1),v:[n]})),{unit:'Questions',head:'Difficulty',at:[0,3,6,9]}),
+      h('p',{class:'muted'},'FSRS difficulty: 1 is easiest, 10 is hardest. Finished and suspended questions are not counted.'),
+      h('h2',{},'How long memory lasts'),plot('Questions by memory stability',['Under 1 week','1 week to 1 month','1 to 3 months','3 months to 1 year','Over 1 year'].map((x,i)=>({x,tick:['<1 wk','1 wk','1 mo','3 mo','1 yr+'][i],v:[last[i]]})),{unit:'Questions',head:'Stability'}),
+      h('p',{class:'muted'},'FSRS stability: how long until your chance of remembering falls to 90%.')]};
   // A small calendar for each subject: answers given, then what is due in the next 4 weeks.
   const calendars=()=>{
     const done={},soon={},add=(m,q,d)=>{const o=m[subjOf(q)]||(m[subjOf(q)]={});o[d]=(o[d]||0)+1};
@@ -5600,7 +5631,7 @@ function quizView(){
     h('p',{class:'stem'},q.q),
     ui.edit!==q.id&&h('div',{class:'choices',role:'radiogroup','aria-label':'Answer choices'},o.map((idx,pos)=>
       h('div',{class:'crow'},
-        h('button',{class:'choice'+(Q.done?(idx===q.answer?' good':idx===Q.picked?' bad':''):'')+(sk[idx]?' struck':''),role:'radio','aria-checked':Q.picked===idx,disabled:Q.done,onclick:()=>{Q.picked=idx;render()},oncontextmenu:e=>{e.preventDefault();if(!Q.done)strike(idx)}},
+        h('button',{class:'choice'+(Q.done?(idx===q.answer?' good':idx===Q.picked?' bad':''):'')+(sk[idx]?' struck':''),role:'radio','aria-checked':Q.picked===idx,disabled:Q.done,onclick:()=>{firstPick(Q,q.id,idx);Q.picked=idx;render()},oncontextmenu:e=>{e.preventDefault();if(!Q.done)strike(idx)}},
           h('b',{},'ABCDEF'[pos]),h('span',{},q.choices[idx])),
         !Q.done&&h('button',{class:'x','aria-label':'Cross out choice '+'ABCDEF'[pos],'aria-pressed':!!sk[idx],onclick:()=>strike(idx)},'✕'))))];
   const split=q.passage||q.fig?rest=>cols(top,[ask,rest]):rest=>Q.done?cols([top,ask],rest):cols([top,ask,rest]); // with a passage, the question sits beside it
