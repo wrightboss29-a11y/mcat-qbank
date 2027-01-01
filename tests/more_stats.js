@@ -25,11 +25,13 @@ chk('load and merge',await ev(w=>[load(JSON.parse(JSON.stringify(S))),merge(blan
 const full=await ev(()=>window.__full()),c=await b.newContext(),o=await c.newPage();o.on('pageerror',x=>errs.push(String(x)));await o.goto(url);await ready(o);await o.evaluate(x=>importText(x),full);chk('another computer',await changed(o)===was);await c.close();
 // retention: [days ago, right, gap, first time, left blank]
 await ev(()=>{S=blank();const now=Math.round(Date.now()/1e3),add=(id,[d,ok,gap,first=0,blank_=0])=>S.hist.push([now-d*86400,id,ok,100,'',gap,first,3,...(blank_?[1]:[])]);
-  [[400,1,2],[200,1,30],[20,0,20],[5,1,21],[1,1,1],[0,1,5],[0,0,40],[0,1,0,1],[0,0,9,0,1],[0,0,0]].forEach(x=>add('bb01',x));
+  const bc=SAMPLE.filter(q=>subjOf(q)==='BC').map(q=>q.id);[[400,1,2],[200,1,30],[20,0,20],[5,1,21],[1,1,1],[0,1,5],[0,0,40],[0,1,0,1],[0,0,9,0,1],[0,0,0]].forEach((x,i)=>add(bc[i],x));
   add(SAMPLE.find(q=>subjOf(q)==='PSY').id,[0,0,3,1]);S.log[day()-400]={done:1,ok:1,new:0};ui.tab='stats';ui.sv='reviews';ui.sr='7';ui.ssj=subjOf(byId('bb01'));render()});
 const table=()=>ev(()=>[...document.querySelectorAll('[data-retention] tr')].slice(1).map(r=>[...r.cells].map(c=>c.innerText.replace(/\s+/g,' ').trim()).join('|')));
 const want=['Today|100% 1|0% 1|50% 2','Yesterday|100% 1|–|100% 1','Last 7 days|100% 2|50% 2|75% 4','Last month|67% 3|50% 2|60% 5','Last year|67% 3|67% 3|67% 6','All time|75% 4|67% 3|71% 7'];
 let r=await table();chk('retention, whatever the range',r.join(';')===want.join(';'),r);
+await ev(()=>{const e=S.hist.find(x=>x[1]===SAMPLE.filter(q=>subjOf(q)==='BC')[5].id);S.hist.push([e[0]+1,e[1],0,9,'',14,0,0]);render()});r=await table();chk('a second answer the same day is not a memory test',r.join(';')===want.join(';'),r);
+await ev(()=>{S.hist.pop();render()});
 const psy=await ev(()=>{ui.ssj='PSY';render();return document.querySelector('[data-retention]').innerText});chk('retention follows the subject',!psy.includes('%'),psy);
 const stages=()=>ev(()=>{const f=[...document.querySelectorAll('.plot')].find(x=>x.querySelector('.area').getAttribute('aria-label').startsWith('Reviews over time by stage'));
   return [...f.querySelectorAll('tr')].slice(1).reduce((a,tr)=>a.map((v,i)=>v+ +tr.cells[i+1].textContent),[0,0,0,0])});

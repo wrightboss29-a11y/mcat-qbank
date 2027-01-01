@@ -65,4 +65,10 @@ chk('right last time',await count('right')===1);chk('saved for later',await coun
 await ev(()=>{ui.pf.status='all';const q=SAMPLE.find(x=>!x.passage&&!x.card);S.answers={[q.id]:{ivl:30,ease:2.5,right:4,wrong:0,ms:0,due:day(),last:'r'}};startQuiz([q.id],'Practice')});
 const badge=await ev(()=>{const e=document.querySelector('.studybar [data-state]'),c=getComputedStyle(e),probe=h('i',{style:'color:var(--due)'});document.body.append(probe);const due=getComputedStyle(probe).color;probe.remove();return {word:e.textContent,solid:c.backgroundColor===due}});
 chk('a mature card has a solid green badge saying so',badge.word==='Mature'&&badge.solid,badge);
+// a timed block that was left and discarded counts what was never answered
+await ev(()=>{S=blank();ui.quiz=null;const l=SAMPLE.filter(q=>!q.passage&&!q.card).slice(20,24).map(q=>q.id);startQuiz(l,'Timed block',true)});await answer(true);await ev(()=>{park('today');dropQ()});
+chk('a discarded timed block is scored out of all of it',await ev(()=>S.blocks[0].r.length===4&&S.blocks[0].r.filter(e=>e[2]).length===1),await ev(()=>JSON.stringify(S.blocks[0])));
+chk('retry leaves suspended and finished questions alone',await ev(()=>{const r=S.blocks[0].r;S.susp[r[1][0]]=true;S.answers[r[2][0]]={fin:true,ivl:1,right:1,wrong:0,ms:0,due:day()+36500};ui.tab='practice';render();return document.querySelector('[data-past]').innerText.includes('Retry missed (1)')}));
+chk('a retry after today\'s cards stays out of Previous tests',await ev(()=>{S=blank();const q=SAMPLE.find(x=>!x.passage&&!x.card);startQuiz([q.id],'Today',false,{deck:{keys:null}});ui.quiz.picked=(q.answer+1)%4;ui.quiz.conf='s';setting('again',0);submit();next();
+  const btn=[...document.querySelectorAll('button')].find(x=>x.textContent.startsWith('Retry missed'));if(!btn)return false;btn.click();ui.quiz.picked=q.answer;ui.quiz.conf='s';submit();next();return S.blocks.length===0}));
 await b.close();console.log(JSON.stringify({fail,errs}));process.exit(fail.length||errs.length?1:0)})();

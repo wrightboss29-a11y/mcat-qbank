@@ -192,7 +192,7 @@ textarea[id^=note]{field-sizing:content;min-height:4.4em;max-height:24em}
 .studybar .now{border-color:currentColor;background:color-mix(in srgb,currentColor 12%,transparent)}
 :root .studybar [data-state]{padding:2px 12px;border-radius:8px;font-weight:700;background:var(--muted);color:var(--surface)}
 :root .studybar [data-state].t-new{background:var(--new)}:root .studybar [data-state].t-learn{background:var(--learn)}:root .studybar [data-state].t-due{background:var(--due)}
-@media(max-width:700px){.qhead .studybar{order:1;flex-basis:100%}.studybar .left{border:0;padding:0}} /* on a phone it takes its own line, under the buttons */
+@media(max-width:700px){.qhead .studybar{order:1;flex-basis:100%}.studybar .left{border:0;padding:0;gap:2px}.studybar [data-left]{padding:0 3px}} /* on a phone it takes its own line, under the buttons */
 /* reading modes (applyPrefs sets data-view and makes each a bit bigger): size, weight and space, never colour. Standard has no rules. */
 :root:is([data-view="comfort"],[data-view="large"],[data-view="focus"]) :is(.sub,.muted,.msg,.item p,.qhead,.stat,.stat small,.tile span,.tile em,.chip,table,.pref small,td small,.top label,.week div,.tag,.legend,footer,.pics figcaption,.pics small,.grid small,.cats small,.frame .y,.frame .x){font-size:15px;font-weight:500}
 :root:is([data-view="comfort"],[data-view="large"],[data-view="focus"]){
@@ -4451,7 +4451,7 @@ function unfinished(also,again){
 // Previous tests: a block that is finished or ended is kept, by the time it started. Never today's cards, endless, same-day retries or a single question opened from a list.
 function keepBlock(Q){
   if(!Q||Q.deck||Q.endless||Q.relearn||Q.peek||!Q.res?.length)return;
-  const at=Q.at||(Q.at=Date.now()),b={at,title:Q.title,...(Q.cram?{cram:true}:{}),r:Q.res.filter(x=>!x.re).map(x=>[x.id,x.picked??null,x.ok?1:0,x.ms||0])};
+  const at=Q.at||(Q.at=Date.now()),b={at,title:Q.title,...(Q.cram?{cram:true}:{}),r:[...Q.res.filter(x=>!x.re).map(x=>[x.id,x.picked??null,x.ok?1:0,x.ms||0]),...(Q.timed&&!Q.sim?Q.ids.slice(Q.res.length).map(id=>[id,null,0,0]):[])]};
   if(JSON.stringify(S.blocks.find(x=>x.at===at))===JSON.stringify(b))return;
   S.blocks=[b,...S.blocks.filter(x=>x.at!==at)].sort((x,y)=>y.at-x.at).slice(0,BLOCKS_MAX);save();
 }
@@ -4935,7 +4935,7 @@ function plot(label,rows,o={}){
       h('div',{class:'area',tabindex:0,role:'img','aria-label':label+'. '+rows.map(say).join('; '),onpointermove:e=>{const c=e.target.closest('.col');if(c&&+c.dataset.k!==on)pick(+c.dataset.k)},onpointerleave:()=>pick(-1),onblur:()=>pick(-1),
         onkeydown:e=>{const s={ArrowRight:1,ArrowLeft:-1}[e.key];if(!s)return;e.preventDefault();pick(on<0?(s>0?0:n-1):Math.max(0,Math.min(n-1,on+s)))}},
         o.ref&&h('div',{class:'ref',style:'bottom:'+100*o.ref.v/top+'%'}),marks,col),
-      h('div',{class:'x','aria-hidden':'true'},at.map((i,k)=>h('span',{style:'left:'+100*(i+.5)/n+'%',class:n>8?(i===0?'first':i===n-1?'last':''):''},rows[i].tick||rows[i].x)))),
+      h('div',{class:'x','aria-hidden':'true'},at.map((i,k)=>h('span',{style:'left:'+100*(i+.5)/n+'%',class:n>8&&!o.mid?(i===0?'first':i===n-1?'last':''):''},rows[i].tick||rows[i].x)))),
     h('details',{},h('summary',{class:'muted'},'Show the numbers'),h('div',{class:'scroll tall'},h('table',{},h('tr',{},h('th',{},o.head||'When'),names.map(x=>h('th',{},x)),rows.some(r=>r.note)&&h('th',{},'')),rows.map(r=>h('tr',{},h('td',{},r.x),r.v.map(v=>h('td',{},v==null?'–':fmt(v))),rows.some(x=>x.note)&&h('td',{},r.note||'')))))));
 }
 const dayName=d=>new Date(d*864e5).toLocaleDateString(undefined,{month:'short',day:'numeric',timeZone:'UTC'});
@@ -5058,9 +5058,9 @@ function statsView(){
       [1,2,3,4,5].map(i=>h('tr',{},h('td',{},i+' '+FEEL[i][0]),cols_.map(c=>{const k=c.filter(e=>e[7]===i).length;return h('td',{},h('b',{},k),' ',h('small',{class:'muted'},c.length?share(k,c.length):''))})))))
       :none('No rated answers in '+period+'.')]};
   // Like Anki's True retention: reviews after a gap of a day or more. The rows are the periods, so the range buttons do not apply.
-  const retention=()=>{const L=H.map((e,i)=>({e,d:HD[i]})).filter(({e})=>!e[6]&&e[5]>=1);
+  const retention=()=>{const seen=new Set(),L=H.map((e,i)=>({e,d:HD[i]})).filter(({e,d})=>{const k=e[1]+'|'+d,first=!seen.has(k);seen.add(k);return first&&!e[6]&&e[5]>=1}); // as in Anki, only the day's first answer tests memory
     const cell=x=>h('td',{},h('b',{},pctText(x.filter(({e})=>e[2]).length,x.length)),x.length>0&&h('small',{class:'muted'},x.length.toLocaleString()));
-    return [h('h2',{},'Retention'),h('p',{class:'muted'},'Pass rate of cards with an interval of 1 day or more.'),
+    return [h('h2',{},'Retention'),h('p',{class:'muted'},'Pass rate of cards with an interval of 1 day or more, counting each question once a day.'),
       h('div',{class:'scroll'},h('table',{class:'grid','data-retention':1},h('tr',{},['','Young','Mature','All'].map(t=>h('th',{},t))),
         [['Today',today],['Yesterday',today-1,today-1],['Last 7 days',today-6],['Last month',today-29],['Last year',today-364],['All time',-Infinity]].map(([l,a,b=today])=>{const x=L.filter(o=>o.d>=a&&o.d<=b);
           return h('tr',{},h('td',{},l),cell(x.filter(({e})=>e[5]<21)),cell(x.filter(({e})=>e[5]>=21)),cell(x))}))),
@@ -5068,7 +5068,7 @@ function statsView(){
   const stagesOverTime=()=>{const G=groups(start,today),v=G.map(()=>[0,0,0,0]);
     H.forEach((e,i)=>{const j=G.findIndex(g=>HD[i]>=g.a&&HD[i]<=g.b);if(j>=0)v[j][BY_GAP.findIndex(g=>g[2](e))]++});
     return [h('h2',{},'Reviews over time'),now.length?plot('Reviews over time by stage',G.map((g,i)=>({...g,v:v[i]})),{names:['New','Learning or relearning','Young','Mature'],cls:['st0','st1','st3','st4']}):none('No graded answers in '+period+'.'),
-      h('p',{class:'muted'},'Graded answers by the stage each question was in. Repeats and cram are not in it.')]};
+      h('p',{class:'muted'},'Graded answers, sorted by the gap before each one. Repeats and cram are not in it.')]};
   // The FSRS chance of getting each scheduled question right if it were asked today.
   const memoryToday=()=>{
     const chance=all.flatMap(q=>{const a=ans(q.id);return !a||a.fin||S.susp[q.id]?[]:[fsrs(deck(subjOf(q)).w).recall(Math.max(0,today-(a.ld??a.due-a.ivl)),memory(a).s)]}),bands=Array(5).fill(0);
@@ -5130,7 +5130,7 @@ function statsView(){
   // FSRS difficulty and stability of every question still scheduled.
   const memoryShape=()=>{const m=all.flatMap(q=>{const a=ans(q.id);return !a||a.fin||S.susp[q.id]?[]:[memory(a)]}),hard=Array(10).fill(0),last=Array(5).fill(0);
     for(const x of m){hard[Math.round(x.d)-1]++;last[x.s<7?0:x.s<30?1:x.s<90?2:x.s<365?3:4]++}
-    return m.length>0&&[h('h2',{},'How hard your cards are'),plot('Questions by difficulty',hard.map((n,i)=>({x:String(i+1),v:[n]})),{unit:'Questions',head:'Difficulty',at:[0,3,6,9]}),
+    return m.length>0&&[h('h2',{},'How hard your cards are'),plot('Questions by difficulty',hard.map((n,i)=>({x:String(i+1),v:[n]})),{unit:'Questions',head:'Difficulty',at:hard.map((_,i)=>i),mid:true}),
       h('p',{class:'muted'},'FSRS difficulty: 1 is easiest, 10 is hardest. Finished and suspended questions are not counted.'),
       h('h2',{},'How long memory lasts'),plot('Questions by memory stability',['Under 1 week','1 week to 1 month','1 to 3 months','3 months to 1 year','Over 1 year'].map((x,i)=>({x,tick:['<1 wk','1 wk','1 mo','3 mo','1 yr+'][i],v:[last[i]]})),{unit:'Questions',head:'Stability'}),
       h('p',{class:'muted'},'FSRS stability: how long until your chance of remembering falls to 90%.')]};
@@ -6216,7 +6216,7 @@ function reviewItem(x,ord,since){ // x: {id, ok, picked, un}; since: when a past
 const pastRows=b=>b.r.map(([id,picked,ok,ms])=>({id,picked,ok:!!ok,ms,un:picked==null}));
 const pastWhen=b=>new Date(b.at).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})+', '+clock(b.at);
 const pastScore=b=>{const r=b.r.filter(e=>e[2]).length,a=b.r.filter(e=>e[1]!=null);return r+' / '+b.r.length+' ('+Math.round(100*r/Math.max(1,b.r.length))+'%) · average '+fmt(Math.round(a.reduce((t,e)=>t+(e[3]||0),0)/Math.max(1,a.length)/1000))};
-const pastRetry=b=>{const m=b.r.filter(e=>!e[2]&&byId(e[0])).map(e=>e[0]);return m.length>0&&h('button',{onclick:()=>startQuiz(m,'Retry missed',false,b.cram?{cram:true}:undefined)},'Retry missed ('+m.length+')')};
+const pastRetry=b=>{const m=b.r.filter(e=>!e[2]&&byId(e[0])&&!S.susp[e[0]]&&!ans(e[0])?.fin).map(e=>e[0]);return m.length>0&&h('button',{onclick:()=>startQuiz(m,'Retry missed',false,b.cram?{cram:true}:undefined)},'Retry missed ('+m.length+')')};
 function pastTests(){
   const n=ui.pastN||10;
   return h('div',{'data-past-list':1},h('h2',{},'Previous tests'),
@@ -6237,7 +6237,7 @@ function summary(){
     h('h2',{},Q.title+' complete'),hidBar(Q),Q.deck&&finishedBox(Q.deck.keys,Q.title),h('div',{class:'tiles'},tile(r+' / '+(Q.timed?Q.ids.length:F.length),[h('span',{class:'verdict good'},'Correct'),' first time']),tile(fmt((l=>Math.round(l.reduce((t,x)=>t+x.ms,0)/Math.max(1,l.length)/1000))(Q.res.filter(x=>!x.un))),'Average time (target '+fmt(TARGET_S)+')'),Q.res.some(x=>x.re)&&tile(back,['Recovered after a ',h('span',{class:'verdict bad'},'miss')]),Q.sim&&tile(Math.round(100*r/Q.ids.length)+'%','Score ('+(Q.ids.length-Q.res.filter(x=>x.un).length)+' answered, '+Q.mins+' min allowed)')),
     (m=>m.length>1?[h('h2',{},'By subject'),m.map(([k,o])=>h('div',{class:'stat'},h('span',{},SUBJ[k]),meter(o.r,o.n),h('span',{},o.r+' / '+o.n)))]:null)(Object.entries((Q.timed?[...new Set(Q.ids)].map(id=>F.find(x=>x.id===id)||{id,ok:false}):F).reduce((m,x)=>{const q=byId(x.id);if(q){const o=m[subjOf(q)]||(m[subjOf(q)]={r:0,n:0});o.n++;o.r+=x.ok?1:0}return m},{}))),
     Q.timed?h('div',{class:'duo'},Q.res.map((x,k)=>reviewItem(x,Q.orders[k]))):F.filter(x=>!x.ok).length?[h('h2',{},h('span',{class:'t-learn'},'Missed'),Q.cram?'':' (they return tomorrow)'),h('div',{class:'duo'},F.filter(x=>!x.ok).map(x=>{const q=byId(x.id);return h('div',{class:'item'},h('div',{},qnum(q),h('p',{},q.q),h('p',{class:'muted'},'Answer: '+(q.card?q.back:q.choices[q.answer])),q.why&&h('p',{class:'why'},q.why),h('div',{class:'row'},copyButton(q,Q.orders[Q.res.indexOf(x)]||q.choices.map((_,i)=>i),x.picked??null))))}))]:h('p',{},'No ',h('span',{class:'verdict good'},'misses'),'.'),
-    (m=>m.length>0&&h('button',{onclick:()=>startQuiz(m,'Retry missed',false,Q.cram?{cram:true}:undefined)},'Retry missed ('+m.length+')'))([...new Set(F.filter(x=>!x.ok).map(x=>x.id))].filter(byId)),
+    (m=>m.length>0&&h('button',{onclick:()=>startQuiz(m,'Retry missed',false,{...(Q.cram&&{cram:true}),...(Q.deck&&{peek:true})})},'Retry missed ('+m.length+')'))([...new Set(F.filter(x=>!x.ok).map(x=>x.id))].filter(byId)),
     h('button',{class:'primary',onclick:leaveQuiz},'Back to '+exitTab()[0].toUpperCase()+exitTab().slice(1)));
 }
 
