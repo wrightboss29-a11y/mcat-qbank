@@ -32,8 +32,9 @@ chk('a tab parks and opens',await ev(()=>!ui.quiz&&ui.tab==='stats'&&pendingQ.Q.
 await ev(()=>resumeQ());chk('question time kept',await ev(()=>{const s=(Date.now()-ui.quiz.t0)/1000;return s>=39&&s<45}));
 await key('Escape');
 
-// an untimed session is replaced by a new one
-await ev(()=>startQuiz(ids.slice(3,5),'Second'));chk('untimed is replaced',await ev(()=>ui.quiz?.title==='Second'&&!pendingQ));
+// an untimed session is replaced by a new one, once you say so
+await ev(()=>startQuiz(ids.slice(3,5),'Second'));chk('asks first',await ev(()=>!ui.quiz&&$('#swap').open&&pendingQ.Q.title==='Keys'));
+await p.click('button:text-is("Start new")');chk('untimed is replaced',await ev(()=>ui.quiz?.title==='Second'&&!pendingQ));
 await ev(()=>window.__menu('browse'));chk('menu parks',await ev(()=>!ui.quiz&&ui.tab==='browse'&&pendingQ.Q.title==='Second'));
 
 // Browse: Escape closes the preview, then leaves full screen
