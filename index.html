@@ -5372,8 +5372,8 @@ const stateWord=w=>h('span',{class:{New:'t-new',Due:'t-due',Learning:'t-learn',R
 // Top of a study card: what this question is (when it came up), and in a session of today's cards what is left of it, like Anki's counts.
 const KINDS=[['New','t-new'],['Learning','t-learn'],['Relearning','t-learn'],['Due','t-due']],kindOf=p=>p==='Young'||p==='Mature'?'Due':p;
 function studyBar(Q,q){
-  const was=Q.res[Q.i]?.was||phase(ans(q.id)),now=kindOf(was),left={};
-  const state=h('span',{'data-state':was,class:KINDS.find(x=>x[0]===now)?.[1]},now==='Due'?'Review · '+was:was);
+  const r=Q.res[Q.i],was=r?r.was:phase(ans(q.id)),now=was&&kindOf(was),left={}; // a session paused in 1.9 never noted it: say nothing rather than the new stage
+  const state=was&&h('span',{'data-state':was,class:KINDS.find(x=>x[0]===now)?.[1]},now==='Due'?'Review · '+was:was);
   if(!Q.deck)return h('span',{class:'studybar'},state);
   for(const id of Q.ids.slice(Q.res.length))if(byId(id)&&!gone(Q,id)){const k=kindOf(phase(ans(id)));left[k]=(left[k]||0)+1}
   return h('span',{class:'studybar'},state,h('span',{class:'left'},KINDS.map(([k,c])=>h('span',{class:c+(k===now&&Q.i===Q.res.length?' now':''),'data-left':k},k+' '+(left[k]||0)))));
