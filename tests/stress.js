@@ -58,7 +58,7 @@ await p.evaluate(()=>{ui.quiz=null;ui.tab='today';render()});
 let seed=11;const rnd=n=>(seed=(seed*1103515245+12345)&0x7fffffff)%n;const keys=['1','2','3','4','g','u','s','Enter','a','b','c','d','f','ArrowLeft','ArrowRight','Escape','Control+s'];
 for(let i=0;i<1200;i++){
   if(rnd(3)===0){await p.keyboard.press(keys[rnd(keys.length)]);continue}
-  const bs=await p.$$('button:not([disabled]),.choice,[role=tab]');if(!bs.length)continue;await bs[rnd(bs.length)].click({timeout:800}).catch(()=>{});
+  let bs=await p.$$('dialog[open] button');if(!bs.length)bs=await p.$$('button:not([disabled]),.choice,[role=tab]');if(!bs.length)continue;await bs[rnd(bs.length)].click({timeout:800}).catch(()=>{});
 }
 R.storm=await p.evaluate(()=>{try{JSON.parse(localStorage.getItem('mcatqb'));return [true,Object.keys(S.answers).length>1000]}catch{return [false]}});
 chk('state still valid JSON after storm',R.storm[0]);
