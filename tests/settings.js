@@ -39,4 +39,7 @@ chk('day ends at 3 am',await ev(()=>{const t=(d,h,m)=>tsDay(new Date(2026,11,d,h
 chk('day table',await ev(()=>{ui.tab='stats';ui.sv='habits';render();const r=document.querySelectorAll('[data-days] tr');return r.length===15&&r[1].children[1].textContent==='2'&&r[1].children[2].textContent==='1'}));
 chk('cram answers show in every stat',await ev(()=>{ui.quiz=null;S.log={};S.answers={};const q=SAMPLE[41];startQuiz([q.id],'Cram',false,{cram:true});ui.quiz.picked=q.answer;ui.quiz.conf='s';submit();ui.quiz=null;ui.tab='stats';ui.sr='30';render();
   const T=()=>[...document.querySelectorAll('.tiles > *')].map(e=>e.innerText.replace(/\s+/g,' ').toLowerCase()),t=[...(ui.sv='overview',render(),T()),...(ui.sv='habits',render(),T())];return t.some(x=>x.includes('1')&&x.includes('answers'))&&t.some(x=>x.startsWith('1 ')&&x.includes('longest'))}));
+chk('every setting says what it does on hover',await ev(()=>{S=blank();ui.quiz=null;ui.deck=null;ui.tab='settings';render();const bare=[...document.querySelectorAll('#app select[id]')].filter(e=>!e.closest('[title]')).map(e=>e.id);
+  openDeck('PSY');const rows=[...document.querySelectorAll('.ds .pref')].filter(e=>!e.title).length;closeDeck();ui.tab='today';ui.optOpen=true;render();bare.push(...[...document.querySelectorAll('.opts select,.opts input')].filter(e=>!e.closest('[title]')).map(e=>e.id));
+  if(bare.length||rows)console.error(bare.join(),rows);return !bare.length&&!rows}));
 console.log(JSON.stringify({fail,errs}));await b.close();process.exit(fail.length||errs.length?1:0)})();

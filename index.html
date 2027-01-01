@@ -3147,6 +3147,36 @@ const PREFS={
   goal:['Study','Daily goal',[[0,'Off'],[20,'20 answers'],[40,'40 answers'],[60,'60 answers'],[100,'100 answers']],0],
   autosave:['Saving','Autosave',[[0,'After every answer'],[5,'Every 5 minutes'],[10,'Every 10 minutes'],[30,'Every 30 minutes']],5,'Every answer is kept at once whatever you pick. This is how often the full copies are written.'],
 };
+// What each setting does, shown when the pointer rests on it. A preference with its own line under it says that instead.
+const HELP={
+  'p-theme':'Light, dark, or the same as the Mac is set to. Kept on this computer only.',
+  theme:'Light, dark, or the same as the Mac is set to. Kept on this computer only.',
+  exam:'Your test day. The app counts down to it and keeps review gaps short enough to see each question again before it.',
+  'p-size':'Makes all text and buttons in the app smaller or bigger.',
+  'p-accent':'The colour of the main buttons, the open tab and highlights. The blue, red and green words keep their meaning.',
+  'p-font':'Book style or a plain font for the question and its passage. Nothing else changes.',
+  'p-start':'The page you see when the app opens.',
+  'p-week':'The first day of the week in the calendars and weekly numbers.',
+  'p-shuffle':'Puts the choices in a new order, so you learn the answer and not its letter.',
+  'p-clock':'Shows the time on the question in front of you. Timed blocks always count down.',
+  'p-topic':'No hides the subject and topic until you have answered, so they give no hint.',
+  'p-pics':'Shows the pictures under the explanation after you answer.',
+  'p-each':'After you answer, the reason for every choice is on screen, or folded under a line you can open.',
+  'p-again':'How many times a question you miss is asked again before the session ends.',
+  'p-quick':'How many questions the Quick random button gives.',
+  'p-goal':'A number of answers to aim for each day. Today shows how far you are.',
+  'p-perday':'How many questions you have never seen are added each day, over all subjects that share the number.',
+  pd:'How many questions you have never seen are added each day, over all subjects that share the number.',
+  'o-ret':'How sure the schedule wants you to be of remembering a question when it returns. Higher brings questions back sooner, so more reviews.',
+  'o-roll':'When one study day ends and the next begins. 3 am means a late night still counts for the day it started.',
+  'o-rev':'The most reviews a day for subjects that share the number.',
+  'o-leech':'A question you keep missing is set aside, so it does not waste your time. Browse brings it back.',
+  'o-ord':'The order new questions are handed out in.',
+  'o-fuzz':'Moves review dates by a day or so, so questions learned together do not always come back together.',
+};
+// The same words go on the whole row, not only on the box.
+function hoverHelp(){for(const e of $('#app').querySelectorAll('select[id],input[id]')){const row=e.closest('.pref,label')||$('label[for="'+e.id+'"]'),k=e.id.slice(2);
+  const says=(e.id.startsWith('p-')&&PREFS[k]?.[4])||HELP[e.id]||row?.querySelector('small:not(.err)')?.textContent;if(says)(row||e).title=says}}
 let MAX_IVL=180,TARGET_S=95; // set from the preferences by applyPrefs()
 
 const $=s=>document.querySelector(s);
@@ -4387,7 +4417,7 @@ function render(){
   const now=$('.passage');if(now&&now.textContent===passAt[0]){now.scrollTop=passAt[1];const x=now.closest('.quiz .pane');if(x)x.scrollTop=passAt[2]||0}
   if(kept&&kept[1]){const m=[...$('#app').querySelectorAll(kept[0])].filter(e=>named(e)===kept[1]);if(m.length===1)m[0].focus({preventScroll:true})} // never land on another item's button
 
-  paintMarks();
+  paintMarks();hoverHelp();
   if(window.mcatApp?.badge&&loaded&&!ui.quiz)mcatApp.badge(dueIds().length);
 }
 const countdown=()=>{const days=daysLeft();return days==null?'Set your exam date to see the countdown.':days>0?days+' days to your exam':days===0?'Exam day. Good luck.':'Exam date has passed.'};
@@ -5174,7 +5204,7 @@ function deckView(){
       e.target.setAttribute('aria-invalid',String(!ok));err.textContent=ok?'':'Not saved. Type a '+(whole?'whole ':'')+'number from '+lo+' to '+hi+'.';if(ok)store(v)}});
     return {box,err};
   };
-  const field=(label,hint,...controls)=>h('div',{class:'pref'},h('span',{},label,hint&&h('small',{},hint)),controls);
+  const field=(label,hint,...controls)=>h('div',{class:'pref',title:hint||(hint===null?'Days until a question returns when you get it right the first time with this rating.':'The most reviews a day for this subject.')},h('span',{},label,hint&&h('small',{},hint)),controls);
   const limit=(f,label,shared,hi,hint)=>{
     const n=num('ds-'+f,label+', own number',d[f]??shared,0,hi,v=>put(f,v),{hidden:d[f]==null});
     return field(label,hint,h('select',{id:'ds-'+f+'-how','aria-label':label,onchange:e=>{const own=e.target.value==='own';n.box.hidden=!own;n.box.value=shared;n.box.removeAttribute('aria-invalid');n.err.textContent='';put(f,own?shared:null)}},
