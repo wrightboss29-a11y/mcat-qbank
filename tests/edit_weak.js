@@ -1,11 +1,11 @@
 const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const p=await b.newPage();const errs=[];p.on('pageerror',e=>errs.push(String(e)));
 await p.goto('file://'+require('path').join(__dirname,'..','index.html'));await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
-// weak drill: 4 attempts at 25% on Metabolism -> offered; strong topic -> not offered
-const weak=await p.evaluate(()=>{S.answers.bb02={ivl:1,ease:2,right:1,wrong:3,ms:1,due:0,last:'w'};ui.tab='today';render();
-  const ws=weakSet();return [ws.weak,ws.ids.length>0,ws.ids.every(id=>byId(id).topic==='Metabolism'),document.body.innerText.includes('Drill weak topics: Metabolism')]});
-await p.click('text=Drill weak topics');
-const started=await p.evaluate(()=>[ui.quiz.title,ui.quiz.ids.every(id=>byId(id).topic==='Metabolism')]);
+// weak drill: 8 answers at 25% on Metabolism -> offered, its questions first
+const weak=await p.evaluate(()=>{S.answers.bb02={ivl:1,ease:2,right:2,wrong:6,ms:1,due:0,last:'w'};for(let i=0;i<8;i++)S.hist.push([Math.round(Date.now()/1e3),'bb02',i<2?1:0,300,'u',0,0,3]);ui.tab='today';render();
+  const ws=weakSet();return [ws.weak,ws.ids.length>0,byId(ws.ids[0]).topic==='Metabolism',document.body.innerText.includes('Drill weak spots: Metabolism')]});
+await p.click('text=Drill weak spots');
+const started=await p.evaluate(()=>[ui.quiz.title,byId(ui.quiz.ids[0]).topic==='Metabolism']);
 await p.click('text=End session');
 // edit a custom question
 await p.evaluate(()=>{S.custom.push({id:'cE1',section:'BB',topic:'T',passage:'',q:'Old stem?',choices:['a','b','c','d'],answer:0,why:'old',ai:true});startQuiz(['cE1'],'T');const Q=ui.quiz;Q.picked=1;(ui.quiz.conf=ui.quiz.picked===byId(ui.quiz.ids[ui.quiz.i]).answer?'s':'u',submit())});
