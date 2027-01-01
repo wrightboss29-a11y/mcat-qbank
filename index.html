@@ -187,7 +187,11 @@ textarea[id^=note]{field-sizing:content;min-height:4.4em;max-height:24em}
 /* words that mean something: new blue, learning red, due green, like Anki. The word itself always says it too. */
 :root :is(.t-new,span.t-new){color:var(--new);font-weight:600}:root :is(.t-learn,span.t-learn){color:var(--learn);font-weight:600}:root :is(.t-due,span.t-due){color:var(--due);font-weight:600}
 /* what this question is and what is left, at the top of the card */
-.studybar,.studybar .left{display:inline-flex;flex-wrap:wrap;gap:2px 10px}.studybar .left{border-left:1px solid var(--line);padding-left:10px}.studybar .now{text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:3px}
+.studybar,.studybar .left{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 10px}.studybar .left{gap:4px;border-left:1px solid var(--line);padding-left:10px}
+.studybar [data-left]{padding:0 7px;border:2px solid transparent;border-radius:8px;white-space:nowrap}.studybar [data-left] b{font-weight:700;font-variant-numeric:tabular-nums}
+.studybar .now{border-color:currentColor;background:color-mix(in srgb,currentColor 12%,transparent)}
+:root .studybar [data-state]{padding:2px 12px;border-radius:8px;font-weight:700;background:var(--muted);color:var(--surface)}
+:root .studybar [data-state].t-new{background:var(--new)}:root .studybar [data-state].t-learn{background:var(--learn)}:root .studybar [data-state].t-due{background:var(--due)}
 @media(max-width:700px){.qhead .studybar{order:1;flex-basis:100%}.studybar .left{border:0;padding:0}} /* on a phone it takes its own line, under the buttons */
 /* reading modes (applyPrefs sets data-view and makes each a bit bigger): size, weight and space, never colour. Standard has no rules. */
 :root:is([data-view="comfort"],[data-view="large"],[data-view="focus"]) :is(.sub,.muted,.msg,.item p,.qhead,.stat,.stat small,.tile span,.tile em,.chip,table,.pref small,td small,.top label,.week div,.tag,.legend,footer,.pics figcaption,.pics small,.grid small,.cats small,.frame .y,.frame .x){font-size:15px;font-weight:500}
@@ -3620,8 +3624,9 @@ function logError(msg){try{localStorage.setItem(ERRKEY,JSON.stringify([...errorL
 addEventListener('error',e=>logError(e.message+' (line '+e.lineno+')'));
 addEventListener('unhandledrejection',e=>logError('promise: '+(e.reason&&e.reason.message||e.reason))); // keep in step with app/package.json
 const HIST_MAX=15000; // newest reviews kept, about 45 bytes each, so storage stays small
+const BLOCKS_MAX=100; // newest Previous tests kept; each is {at, title, cram, r:[[id, choice or null, right, ms]]}
 const tsDay=t=>{const d=new Date(t);return Math.floor((t-d.getTimezoneOffset()*6e4-rollHour()*36e5)/864e5)};
-const blank=()=>({v:2,epoch:0,ts:0,answers:{},flags:{},notes:{},noteT:{},setT:{},custom:[],exam:'',log:{},exams:[],hist:[],time:{},cars:[],focus:[],susp:{},bury:{},tags:{},opt:{},prefs:{},nums:{}});
+const blank=()=>({v:2,epoch:0,ts:0,answers:{},flags:{},notes:{},noteT:{},setT:{},custom:[],exam:'',log:{},exams:[],hist:[],time:{},cars:[],focus:[],susp:{},bury:{},tags:{},opt:{},prefs:{},nums:{},blocks:[]});
 // Copies only well-typed fields, so a corrupt backup or stored copy cannot crash every page load.
 // Every number kept for a studied question, with what replaces it if it is damaged.
 const NUMS=[['ivl',1],['ease',2.5],['right',0],['wrong',0],['due',0],['ms',0],['t',0],['rl',0],['over',0],['base',1],['baseEase',2.5],['ld',0],['lb',0],['n',1],['e0',2.5],['feel',4],['rep',0],['fs',0],['fd',5],['ps',0],['pd',5],['pt',0]]; // fs, fd: FSRS stability and difficulty; ps, pd, pt: both before the last answer, and the days since the one before
@@ -3647,6 +3652,7 @@ const load=v=>{const b=blank();if(v&&typeof v==='object'&&!Array.isArray(v)){for
   b.notes=pairs(b.notes,x=>typeof x==='string');b.noteT=pairs(b.noteT,Number.isFinite);b.setT=pairs(b.setT,Number.isFinite);b.log=pairs(b.log,obj);b.nums=pairs(b.nums,x=>typeof x==='string'&&x.length<20);b.time=pairs(b.time,Number.isFinite);
   b.cars=b.cars.filter(x=>obj(x)&&typeof x.d==='string'&&[x.t,x.c,x.n].every(a=>Array.isArray(a)&&a.every(Number.isFinite)));
   b.hist=b.hist.filter(e=>Array.isArray(e)&&e.length>=7&&typeof e[1]==='string'&&Number.isFinite(e[0])&&Number.isFinite(e[3])).slice(-HIST_MAX);
+  b.blocks=b.blocks.filter(x=>obj(x)&&Number.isFinite(x.at)&&typeof x.title==='string'&&Array.isArray(x.r)&&x.r.every(e=>Array.isArray(e)&&typeof e[0]==='string')).slice(0,BLOCKS_MAX);
   b.exams=b.exams.filter(e=>e&&typeof e.date==='string'&&typeof e.name==='string'&&e.s&&typeof e.s==='object'&&Object.values(e.s).every(Number.isFinite)&&Number.isInteger(e.total));
   b.custom=b.custom.filter(q=>q&&typeof q.id==='string'&&typeof q.q==='string'&&Array.isArray(q.choices)&&q.choices.every(c=>typeof c==='string')&&Number.isInteger(q.answer));return b};
 
@@ -3741,7 +3747,7 @@ const QKEY='mcatqb_quiz',FKEY='mcatqb_full',BAK='mcatqb_bak',SYNC='mcatqb_synced
 let mirrorTs=null,lastSnap,loaded=false; // nothing is written until the stored progress has been read, or a quick close could overwrite it with a blank state
 let qStr=null,fStr=null,pT,mT,pendingQ=null,pendingF=null,lastBak=0,lastSave=0,sig='',syncedTs=0,baks=[],pushing=false,again=false,cloud=null,cloudMeta=null;
 // What counts as the user's work; used so an empty or older copy never replaces a fuller one.
-const count=s=>s?(s.cars||[]).length+Object.keys(s.tags||{}).length+Object.keys(s.susp||{}).length+Object.keys(s.setT||{}).length+Object.keys(s.answers||{}).length+(s.custom||[]).length+(s.hist||[]).length+Object.keys(s.notes||{}).length+Object.keys(s.flags||{}).length+(s.exams||[]).length:0;
+const count=s=>s?(s.cars||[]).length+Object.keys(s.tags||{}).length+Object.keys(s.susp||{}).length+Object.keys(s.setT||{}).length+Object.keys(s.answers||{}).length+(s.custom||[]).length+(s.hist||[]).length+Object.keys(s.notes||{}).length+Object.keys(s.flags||{}).length+(s.exams||[]).length+(s.blocks||[]).length:0;
 // What a person can check against their memory after an update or a restore.
 const inventory=s=>[[Object.keys(s.answers).length,'studied question'],[s.hist.length,'history entry','history entries'],[Object.keys(s.notes).length,'note'],[s.custom.length,'question of your own','questions of your own'],[Object.keys(s.flags).length,'flag'],[s.exams.length,'exam score']].filter(([n])=>n).map(([n,one,many])=>n.toLocaleString()+' '+(n===1?one:many||one+'s')).join(', ');
 // A reset or restore raises the epoch, so it wins over older progress elsewhere; otherwise the later change wins.
@@ -3773,6 +3779,7 @@ function merge(a,b){
   const by=(k,key)=>{const have=new Set(n[k].map(key));m[k]=[...n[k],...o[k].filter(x=>!have.has(key(x)))]};
   by('custom',q=>q.id);{const om=new Map(o.custom.map(q=>[q.id,q]));m.custom=m.custom.map(q=>{const x=om.get(q.id);return x&&(x.et||0)>(q.et||0)?x:q})} // the later edit of a question wins
   by('exams',e=>e.id||e.date+e.name);by('cars',x=>JSON.stringify(x));
+  by('blocks',x=>x.at);m.blocks=m.blocks.sort((x,y)=>y.at-x.at).slice(0,BLOCKS_MAX);
   return m;
 }
 // Small promise wrapper over IndexedDB. Every call fails soft: it is a second copy, never the only one.
@@ -4022,7 +4029,7 @@ function mend(Q){
   Q.ids=Q.ids.filter(byId);Q.i=Math.min(Q.i,Q.ids.length-1);Q.orders={};Q.struck={};return Q.ids.length>0;
 }
 function resumeQ(){const p=pendingQ;if(!p)return;if(!mend(p.Q)){const gone='That session used questions that are no longer in your bank.';dropQ();ui.msg=gone;return render()}pendingQ=null;ui.msg='';ui.quiz=p.Q;if(pendingF&&p.Q.sim&&p.Q.full!==false&&p.Q.sec===FULL[pendingF.res.length]){ui.full=pendingF;pendingF=null}if(p.Q.deadline)p.Q.deadline=Date.now()+p.left;delete p.Q.paused;p.Q.t0=Date.now()-(p.Q.so||0);delete p.Q.so;render()}
-function dropQ(){pendingQ=null;ui.msg='';try{localStorage.removeItem(QKEY);localStorage.removeItem(QKEY+'2')}catch{}render()}
+function dropQ(){keepBlock(pendingQ?.Q);pendingQ=null;ui.msg='';try{localStorage.removeItem(QKEY);localStorage.removeItem(QKEY+'2')}catch{}render()}
 function nextFull(){if(unfinished(null,nextFull))return;const f=pendingF;pendingF=null;ui.full=f;startSim(FULL[f.res.length],true)}
 function dropFull(){pendingF=null;ui.full=null;ui.msg='';render()}
 async function saveFile(name,text){
@@ -4157,7 +4164,7 @@ const lossy=(raw,n)=>{
   if(!raw||typeof raw!=='object'||Array.isArray(raw))return true;
   if(Object.entries(blank()).some(([k,b])=>raw[k]!=null&&(typeof raw[k]!==typeof b||Array.isArray(raw[k])!==Array.isArray(b))))return true; // the wrong kind of value is replaced by an empty one
   return ['answers','notes','flags','tags','log','susp','bury','noteT','setT','time'].some(k=>Object.keys(raw[k]||{}).length>Object.keys(n[k]).length)
-    ||['custom','exams','cars'].some(k=>(raw[k]||[]).length>n[k].length)||Math.min((raw.hist||[]).length,HIST_MAX)>n.hist.length||(!!raw.exam&&!n.exam)
+    ||['custom','exams','cars','blocks'].some(k=>(raw[k]||[]).length>n[k].length)||Math.min((raw.hist||[]).length,HIST_MAX)>n.hist.length||(!!raw.exam&&!n.exam)
     ||Object.values(raw.answers||{}).some(a=>a&&NUMS.some(([k])=>a[k]!=null&&!Number.isFinite(a[k])));
 };
 function readState(text,source){
@@ -4437,10 +4444,18 @@ function unfinished(also,again){
   if(!p?.timed&&!also){if(ui.swapOk||!p||!(p.res.length||p.picked!=null)||(!p.endless&&p.res.length>=p.ids.length))return false;askSwap(p,again);return true}
   ui.quiz=null;ui.tab='today';ui.msg='Resume or discard your unfinished session first.';render();window.scrollTo(0,0);return true;
 }
+// Previous tests: a block that is finished or ended is kept, by the time it started. Never today's cards, endless, same-day retries or a single question opened from a list.
+function keepBlock(Q){
+  if(!Q||Q.deck||Q.endless||Q.relearn||Q.peek||!Q.res?.length)return;
+  const at=Q.at||(Q.at=Date.now()),b={at,title:Q.title,...(Q.cram?{cram:true}:{}),r:Q.res.filter(x=>!x.re).map(x=>[x.id,x.picked??null,x.ok?1:0,x.ms||0])};
+  if(JSON.stringify(S.blocks.find(x=>x.at===at))===JSON.stringify(b))return;
+  S.blocks=[b,...S.blocks.filter(x=>x.at!==at)].sort((x,y)=>y.at-x.at).slice(0,BLOCKS_MAX);save();
+}
 function startQuiz(ids,title,timed,mode){
   if(!ids.length||unfinished(null,()=>startQuiz(ids,title,timed,mode)))return;
+  keepBlock(pendingQ?.Q); // what this replaces has ended
   ui.edit=null;ids=groupPassages(ids);
-  ui.quiz={struck:{},timed,deadline:timed?Date.now()+ids.length*TARGET_S*1000:0,ids,i:0,picked:null,conf:null,re:{},done:false,t0:Date.now(),ms:0,res:[],orders:{},title,...mode};
+  ui.quiz={at:Date.now(),struck:{},timed,deadline:timed?Date.now()+ids.length*TARGET_S*1000:0,ids,i:0,picked:null,conf:null,re:{},done:false,t0:Date.now(),ms:0,res:[],orders:{},title,...mode};
   render(); window.scrollTo(0,0);
 }
 const order=(Q,q)=>Q.orders[Q.i]?.length===q.choices.length?Q.orders[Q.i]:(Q.orders[Q.i]=P('shuffle')==='n'||/above|both|none of/i.test(q.choices.join(' '))?q.choices.map((_,i)=>i):shuffle(q.choices.map((_,i)=>i)));
@@ -4492,7 +4507,7 @@ function startEndless(scope){
 }
 const quizPlace=Q=>Q.title+' · '+(Q.endless?'question '+(Q.i+1)+(Q.round>1?' · round '+Q.round:'')+' · '+Q.res.filter(x=>x.ok).length+' right of '+Q.res.length:(Q.i+1)+' of '+Q.ids.length);
 // An endless session has no last question, so it gets a Finish button that shows the score.
-const endButton=Q=>h('button',{onclick:()=>{if(Q.timed&&(Q.res.length||Q.picked!=null)){if(Q.picked!=null)submit();return endTimed(Q)}if(!Q.endless||!Q.res.length)return leaveQuiz();Q.i=Q.ids.length;render();window.scrollTo(0,0)}},Q.endless?'Finish':'End session');
+const endButton=Q=>h('button',{onclick:()=>{if(Q.timed&&(Q.res.length||Q.picked!=null)){if(Q.picked!=null)submit();return endTimed(Q)}if(!Q.endless||!Q.res.length){keepBlock(Q);return leaveQuiz()}Q.i=Q.ids.length;render();window.scrollTo(0,0)}},Q.endless?'Finish':'End session');
 // A miss that was then suspended, buried or set to never show again does not come back.
 const gone=(Q,id)=>!!Q.re[id]&&!!(S.susp[id]||buried(id)||ans(id)?.fin);
 function go(d){const Q=ui.quiz;ui.edit=null;if(d>0&&!Q.sim)Q.ids=Q.ids.filter((id,k)=>k<=Q.i||k<Q.res.length||!gone(Q,id));
@@ -4512,7 +4527,8 @@ function startSim(sec,full){
   const rank=g=>g.filter(q=>ans(q.id)).length/g.length,withP=pool.filter(q=>q.passage),first=(sec==='BB'||sec==='CP')&&withP.length?pickSets(withP,Math.round(N*44/59),rank):[];
   const alone=pool.filter(q=>!q.passage),rest=alone.length>=N-first.length?alone:pool.filter(q=>!first.includes(q));
   const ids=groupPassages([...first,...(first.length?pickSets(rest,N-first.length,rank):fullSet(pool,N,rank))].map(q=>q.id)),m=Math.max(1,Math.round(mins*ids.length/N));
-  ui.quiz={sim:true,full:!!full,sec,timed:true,title:SEC[sec]+' simulation',ids,i:0,deadline:Date.now()+m*6e4,mins:m,t0:Date.now(),picks:{},flags:{},spent:{},orders:{},struck:{},re:{},res:[],review:false,sure:false,picked:null,done:false,ms:0};
+  keepBlock(pendingQ?.Q);
+  ui.quiz={at:Date.now(),sim:true,full:!!full,sec,timed:true,title:SEC[sec]+' simulation',ids,i:0,deadline:Date.now()+m*6e4,mins:m,t0:Date.now(),picks:{},flags:{},spent:{},orders:{},struck:{},re:{},res:[],review:false,sure:false,picked:null,done:false,ms:0};
   render();window.scrollTo(0,0);
 }
 function simGo(i){const Q=ui.quiz;if(Q.i<Q.ids.length&&!Q.review)Q.spent[Q.ids[Q.i]]=(Q.spent[Q.ids[Q.i]]||0)+Date.now()-Q.t0;Q.t0=Date.now();Q.i=i;Q.review=false;Q.sure=false;render();window.scrollTo(0,0)}
@@ -4623,6 +4639,7 @@ function escapeKey(e){
   if(!ui.quiz&&ui.deck?.tab===ui.tab){document.activeElement?.blur();closeDeck()} // leaving the field first saves what was typed
   else if(typingIn(e.target))e.target.blur();
   else if(editOpen());
+  else if(!ui.quiz&&ui.tab==='practice'&&ui.past)closePast();
   else if(!ui.quiz&&ui.tab==='browse'&&(ui.br?.info||ui.edit)){ui.br.info=ui.edit=null;render()}
   else if(ui.quiz)park();
   else if(window.mcatApp?.leaveFull)mcatApp.leaveFull();
@@ -4865,7 +4882,7 @@ function header(){
 }
 function nav(){
   const tabs=[['today','Today'],['subjects','Subjects'],['practice','Practice'],['saved','Saved ('+Object.keys(S.flags).length+')'],['notes','Notes ('+noteIds().length+')'],['plan','Plan'],['stats','Stats'],['browse','Browse'],['exams','Exams'],['bank','Bank'],['settings','Settings']];
-  return h('div',{class:'tabs',role:'tablist'},tabs.map(([k,l])=>h('button',{role:'tab','aria-selected':!ui.quiz&&ui.tab===k,onclick:()=>{if(ui.quiz)return park(k);ui.tab=k;ui.msg='';ui.deck=ui.dry=null;render()}},l)));
+  return h('div',{class:'tabs',role:'tablist'},tabs.map(([k,l])=>h('button',{role:'tab','aria-selected':!ui.quiz&&ui.tab===k,onclick:()=>{if(ui.quiz)return park(k);ui.tab=k;ui.msg='';ui.deck=ui.dry=ui.past=null;render()}},l)));
 }
 // Today has its own box for this, with Discard
 function resumeBar(){
@@ -5470,17 +5487,18 @@ function bulk(ids,op,arg){
   save();
 }
 function practiceView(){
+  const past=ui.past&&S.blocks.find(b=>b.at===ui.past);if(past)return pastView(past);
   const P=ui.pf,all=bank(),cats=[...new Set(all.map(catOf).filter(Boolean))].sort((a,b)=>parseInt(a)-parseInt(b)||a.localeCompare(b)),topics=[...new Set(all.filter(q=>(P.sec==='ALL'||q.section===P.sec)&&(!P.subj||subjOf(q)===P.subj)).map(q=>q.topic))].sort();
   if(P.topic!=='ALL'&&!topics.includes(P.topic))P.topic='ALL';
   if(P.tag&&!allTags().includes(P.tag))P.tag='';
-  const stt={all:()=>true,unseen:q=>!ans(q.id),missed:q=>ans(q.id)?.last==='w',due:q=>ans(q.id)&&ans(q.id).due<=day(),over:q=>(ans(q.id)?.over||0)>0,lucky:q=>ans(q.id)?.reason==='n'};
+  const stt={all:()=>true,unseen:q=>!ans(q.id),missed:q=>ans(q.id)?.last==='w',due:q=>ans(q.id)&&ans(q.id).due<=day(),over:q=>(ans(q.id)?.over||0)>0,lucky:q=>ans(q.id)?.reason==='n',right:q=>ans(q.id)?.last==='r',saved:q=>!!S.flags[q.id]};
   const pool=all.filter(q=>(P.sec==='ALL'||q.section===P.sec)&&(P.topic==='ALL'||q.topic===P.topic)&&stt[P.status](q)&&(!P.cause||ans(q.id)?.cause===P.cause)&&(!P.cat||catOf(q)===P.cat)&&(!P.subj||subjOf(q)===P.subj)&&(!P.lvl||q.lvl===P.lvl)&&(!P.pass||q.passage)&&!S.susp[q.id]&&!ans(q.id)?.fin&&!buried(q.id)&&(!P.tag||tagsOf(q.id).includes(P.tag))&&!(P.timed&&q.card)&&(!P.kw||(q.q+' '+q.topic+' '+q.choices.join(' ')).toLowerCase().includes(P.kw.toLowerCase())));
   const opt=(v,l,cur)=>h('option',{value:v,selected:cur===v},l);
   return h('div',{class:'card'},cols([
     h('div',{class:'row'},['ALL',...Object.keys(SEC)].map(k=>h('button',{class:'chip','aria-pressed':P.sec===k,onclick:()=>{P.sec=k;render()}},k==='ALL'?'All sections':SEC[k]))),
     h('div',{class:'row'},
       h('label',{class:'muted',for:'pt'},'Topic ',h('select',{id:'pt',onchange:e=>{P.topic=e.target.value;render()}},opt('ALL','All topics',P.topic),topics.map(t=>opt(t,t,P.topic)))),
-      h('label',{class:'muted',for:'ps'},'Show ',h('select',{id:'ps',onchange:e=>{P.status=e.target.value;render()}},opt('all','All',P.status),opt('unseen','Unseen',P.status),opt('missed','Missed last time',P.status),opt('due','Due for review',P.status),opt('over','Sure but wrong',P.status),opt('lucky','Right for the wrong reason',P.status))),
+      h('label',{class:'muted',for:'ps'},'Show ',h('select',{id:'ps',onchange:e=>{P.status=e.target.value;render()}},opt('all','All',P.status),opt('unseen','Unseen',P.status),opt('missed','Missed last time',P.status),opt('due','Due for review',P.status),opt('over','Sure but wrong',P.status),opt('lucky','Right for the wrong reason',P.status),opt('right','Right last time',P.status),opt('saved','Saved for later',P.status))),
       h('label',{class:'muted',for:'psubj'},'Subject ',h('select',{id:'psubj',onchange:e=>{P.subj=e.target.value;render()}},opt('','Any subject',P.subj||''),Object.entries(SUBJ).map(([k,l])=>opt(k,l+' ('+all.filter(q=>subjOf(q)===k).length+')',P.subj||'')))),
       h('label',{class:'muted',for:'plvl'},'Difficulty ',h('select',{id:'plvl',onchange:e=>{P.lvl=+e.target.value;render()}},[0,1,2,3].map(n=>h('option',{value:n,selected:(P.lvl||0)===n},n?LVL[n]:'Any')))),
       h('label',{class:'muted',for:'pcat'},'Category ',h('select',{id:'pcat',onchange:e=>{P.cat=e.target.value;render()}},opt('','Any category',P.cat||''),cats.map(c=>opt(c,catLabel(c),P.cat||'')))),
@@ -5498,7 +5516,7 @@ function practiceView(){
     h('p',{class:'muted'},'Exam conditions: one timer, move freely, flag and review, nothing graded until you finish. Keys: Q W E R or 1–4 pick, arrows move, F flags. Real length is 59 questions in 95 minutes (CARS 53 in 90); with fewer questions in your bank it scales down.'),
     ui.msg&&h('p',{class:'msg',role:'status'},ui.msg),
     h('div',{class:'row'},h('button',{class:'primary',onclick:startFull},'Full-length exam (all 4 sections, about 6 hours)')),
-    h('div',{class:'row'},Object.keys(SIM).map(k=>{const n=Math.min(SIM[k][0],simPool(k).length);return h('button',{onclick:()=>startSim(k)},SEC[k]+' ('+n+' q, '+Math.max(1,Math.round(SIM[k][1]*n/SIM[k][0]))+' min)')})),periodicTable(),sheetBlock2()]));
+    h('div',{class:'row'},Object.keys(SIM).map(k=>{const n=Math.min(SIM[k][0],simPool(k).length);return h('button',{onclick:()=>startSim(k)},SEC[k]+' ('+n+' q, '+Math.max(1,Math.round(SIM[k][1]*n/SIM[k][0]))+' min)')})),periodicTable(),sheetBlock2(),pastTests()]));
 }
 // Quick reference. The real exam gives you only a periodic table, so practice without it before test day.
 const SHEET=[['Mechanics','v = v₀ + at · x = v₀t + ½at² · v² = v₀² + 2ax · F = ma · f = μN · W = Fd cosθ · KE = ½mv² · U = mgh · P = W/t · p = mv · Δp = FΔt · a = v²/r · τ = rF sinθ · U = ½kx² · T = 2π√(m/k) · T = 2π√(L/g)'],
@@ -5547,7 +5565,7 @@ const notedItem=q=>h('div',{class:'noted','data-note':q.id},
   !q.card&&h('details',{},h('summary',{class:'muted'},'Explanation and every choice'),q.why&&h('p',{class:'why'},q.why),
     q.choices.map((c,i)=>h('p',{class:i===q.answer?'':'muted'},h('b',{},(i===q.answer?'✓ ':'✗ ')+c),q.ex?.[i]?' — '+q.ex[i]:'')),picBlock(q)),
   noteBox(q,'note-'+q.id),
-  h('div',{class:'row'},h('button',{onclick:()=>startQuiz([q.id],'Notes')},'Practice this'),copyButton(q)));
+  h('div',{class:'row'},h('button',{onclick:()=>startQuiz([q.id],'Notes',false,{peek:true})},'Practice this'),copyButton(q)));
 function notesView(){
   const N=ui.nv||(ui.nv={kw:'',subj:'',n:30});
   const all=noteIds();
@@ -5570,7 +5588,7 @@ function savedView(){
       return g.length>0?[h('div',{class:'row'},h('h2',{},label+' ('+g.length+')'),h('button',{'aria-label':'Practice saved '+label,disabled:!open(g).length,onclick:()=>startQuiz(shuffle(open(g)),'Saved: '+label)},'Practice')),
         h('div',{class:'duo'},g.map(id=>{const q=byId(id);return h('div',{class:'item'},
           h('div',{},h('span',{class:'flag f'+flagOf(id)},'⚑ '),h('span',{class:'tag'},qnum(q),' · ',q.topic),h('p',{},q.q.length>140?q.q.slice(0,140)+'…':q.q),S.notes[id]&&h('p',{class:'muted'},'Note: '+S.notes[id])),
-          h('div',{class:'row'},h('button',{onclick:()=>startQuiz([id],'Saved')},'Open'),h('button',{onclick:()=>toggleFlag(id)},'Remove')))}))]:null}));
+          h('div',{class:'row'},h('button',{onclick:()=>startQuiz([id],'Saved',false,{peek:true})},'Open'),h('button',{onclick:()=>toggleFlag(id)},'Remove')))}))]:null}));
 }
 
 // Study one subject as a unit: missed questions first, then new ones, then those due, then the rest.
@@ -6013,10 +6031,10 @@ const stateWord=w=>h('span',{class:{New:'t-new',Due:'t-due',Learning:'t-learn',R
 const KINDS=[['New','t-new'],['Learning','t-learn'],['Relearning','t-learn'],['Due','t-due']],kindOf=p=>p==='Young'||p==='Mature'?'Due':p;
 function studyBar(Q,q){
   const r=Q.res[Q.i],was=r?r.was:phase(ans(q.id)),now=was&&kindOf(was),left={}; // a session paused in 1.9 never noted it: say nothing rather than the new stage
-  const state=was&&h('span',{'data-state':was,class:KINDS.find(x=>x[0]===now)?.[1]},now==='Due'?'Review · '+was:was);
+  const state=was&&h('span',{'data-state':was,class:KINDS.find(x=>x[0]===now)?.[1]},was);
   if(!Q.deck)return h('span',{class:'studybar'},state);
   for(const id of Q.ids.slice(Q.res.length))if(byId(id)&&!gone(Q,id)){const k=kindOf(phase(ans(id)));left[k]=(left[k]||0)+1}
-  return h('span',{class:'studybar'},state,h('span',{class:'left'},KINDS.map(([k,c])=>h('span',{class:c+(k===now&&Q.i===Q.res.length?' now':''),'data-left':k},k+' '+(left[k]||0)))));
+  return h('span',{class:'studybar'},state,h('span',{class:'left'},KINDS.map(([k,c])=>h('span',{class:c+(k===now&&Q.i===Q.res.length?' now':''),'data-left':k},k+' ',h('b',{},left[k]||0)))));
 }
 // When a studied question returns, or that it never will, with the way back.
 function nextSeen(id){
@@ -6033,7 +6051,7 @@ function cramAfter(q,o,ok,Q){
 }
 function quizView(){
   const Q=ui.quiz;
-  if(Q.i>=Q.ids.length)return summary();
+  if(Q.i>=Q.ids.length){keepBlock(Q);return summary()}
   if(Q.sim)return simView();
   const q=byId(Q.ids[Q.i]);if(q.card)return cardView(Q,q);
   const o=order(Q,q),ok=Q.picked===q.answer,a=ans(q.id);
@@ -6184,14 +6202,37 @@ function cardView(Q,q){
     :shown?h('div',{class:'row feel next'},h('span',{class:'muted'},'How good do you feel about it?'),[1,2,3,4,5].map(n=>h('button',{class:n===4?'primary':'',onclick:()=>cardAnswer(n)},CARD_FEEL[n]+' ('+n+')'+(n===5&&!Q.cram&&!ans(q.id)&&!deck(subjOf(q)).gaps[4]?', never again':''))))
     :h('button',{class:'primary',onclick:()=>{Q.picked=1;render()}},'Show answer')]));
 }
+// One question of a finished block: your pick, the answer and every explanation. The timed summary and Previous tests both use it.
+function reviewItem(x,ord,since){ // x: {id, ok, picked, un}; since: when a past test was taken
+  const q=byId(x.id);if(!q)return h('div',{class:'item'},h('p',{class:'muted'},h('span',{class:'verdict '+(x.ok?'good':'bad')},x.ok?'Correct':x.un?'Unanswered':'Incorrect'),' · This question is no longer in your bank.'));
+  return h('div',{class:'item'},h('div',{},qnum(q),' ',h('span',{class:'verdict '+(x.ok?'good':'bad')},x.ok?'Correct':x.un?'Unanswered':'Incorrect'),since&&q.et>since&&h('p',{class:'muted'},'You have edited this question since.'),h('p',{},q.q),!q.card&&h('p',{class:'muted'},'You chose: '+(x.picked!=null?q.choices[x.picked]??'a choice that was removed':'nothing')),h('p',{class:'muted'},'Answer: '+answerText(q)),q.why&&h('p',{class:'why'},q.why),
+    h('details',{},h('summary',{},'Passage and every choice'),passageView(q),q.choices?.map((c,i)=>h('p',{class:'muted'},h('b',{},(i===q.answer?'✓ ':'✗ ')+c),q.ex?.[i]?' — '+q.ex[i]:'')),picBlock(q),noteBox(q,'note-'+q.id),reportButton(q)),h('div',{class:'row'},copyButton(q,ord||q.choices?.map((_,i)=>i)||[],q.choices?.[x.picked]!=null?x.picked:null))));
+}
+/* ---------- Previous tests (Practice tab). Reading them changes nothing in the schedule or the history. ---------- */
+const pastRows=b=>b.r.map(([id,picked,ok,ms])=>({id,picked,ok:!!ok,ms,un:picked==null}));
+const pastWhen=b=>new Date(b.at).toLocaleDateString(undefined,{month:'short',day:'numeric',year:'numeric'})+', '+clock(b.at);
+const pastScore=b=>{const r=b.r.filter(e=>e[2]).length,a=b.r.filter(e=>e[1]!=null);return r+' / '+b.r.length+' ('+Math.round(100*r/Math.max(1,b.r.length))+'%) · average '+fmt(Math.round(a.reduce((t,e)=>t+(e[3]||0),0)/Math.max(1,a.length)/1000))};
+const pastRetry=b=>{const m=b.r.filter(e=>!e[2]&&byId(e[0])).map(e=>e[0]);return m.length>0&&h('button',{onclick:()=>startQuiz(m,'Retry missed',false,b.cram?{cram:true}:undefined)},'Retry missed ('+m.length+')')};
+function pastTests(){
+  const n=ui.pastN||10;
+  return h('div',{'data-past-list':1},h('h2',{},'Previous tests'),
+    !S.blocks.length&&h('p',{class:'muted'},'Practice blocks, timed blocks, drills and simulations you finish or end are listed here.'),
+    S.blocks.slice(0,n).map(b=>h('div',{class:'item','data-past':b.at},h('div',{},h('b',{},b.title),h('p',{class:'muted'},pastWhen(b)),h('p',{class:'muted'},pastScore(b))),
+      h('div',{class:'row'},h('button',{'aria-label':'Review '+b.title+', '+pastWhen(b),onclick:()=>{ui.past=b.at;ui.pastY=window.scrollY;render();window.scrollTo(0,0)}},'Review'),pastRetry(b)))),
+    S.blocks.length>n&&h('button',{onclick:()=>{ui.pastN=n+20;render()}},'Show more'));
+}
+const closePast=()=>{ui.past=null;render();window.scrollTo(0,ui.pastY||0)};
+const pastView=b=>h('div',{class:'card','data-review':b.at},
+  h('div',{class:'row'},h('button',{onclick:closePast},'← Back to Practice'),pastRetry(b)),
+  h('h2',{},b.title),h('p',{class:'muted'},pastWhen(b)+' · '+pastScore(b)),
+  h('div',{class:'duo'},pastRows(b).map(x=>reviewItem(x,null,b.at))));
 function summary(){
   const Q=ui.quiz,F=Q.res.filter(x=>!x.re),r=F.filter(x=>x.ok).length,back=Q.res.filter(x=>x.re&&x.ok).length;
   return h('div',{class:'card'},
     Q.sim&&fullBlock(),
     h('h2',{},Q.title+' complete'),hidBar(Q),Q.deck&&finishedBox(Q.deck.keys,Q.title),h('div',{class:'tiles'},tile(r+' / '+(Q.timed?Q.ids.length:F.length),[h('span',{class:'verdict good'},'Correct'),' first time']),tile(fmt((l=>Math.round(l.reduce((t,x)=>t+x.ms,0)/Math.max(1,l.length)/1000))(Q.res.filter(x=>!x.un))),'Average time (target '+fmt(TARGET_S)+')'),Q.res.some(x=>x.re)&&tile(back,['Recovered after a ',h('span',{class:'verdict bad'},'miss')]),Q.sim&&tile(Math.round(100*r/Q.ids.length)+'%','Score ('+(Q.ids.length-Q.res.filter(x=>x.un).length)+' answered, '+Q.mins+' min allowed)')),
     (m=>m.length>1?[h('h2',{},'By subject'),m.map(([k,o])=>h('div',{class:'stat'},h('span',{},SUBJ[k]),meter(o.r,o.n),h('span',{},o.r+' / '+o.n)))]:null)(Object.entries((Q.timed?[...new Set(Q.ids)].map(id=>F.find(x=>x.id===id)||{id,ok:false}):F).reduce((m,x)=>{const q=byId(x.id);if(q){const o=m[subjOf(q)]||(m[subjOf(q)]={r:0,n:0});o.n++;o.r+=x.ok?1:0}return m},{}))),
-    Q.timed?h('div',{class:'duo'},Q.res.map((x,k)=>{const q=byId(x.id);return h('div',{class:'item'},h('div',{},qnum(q),' ',h('span',{class:'verdict '+(x.ok?'good':'bad')},x.ok?'Correct':x.un?'Unanswered':'Incorrect'),h('p',{},q.q),h('p',{class:'muted'},'You chose: '+(x.picked!=null?q.choices[x.picked]:'nothing')),h('p',{class:'muted'},'Answer: '+q.choices[q.answer]),h('p',{class:'why'},q.why),
-      h('details',{},h('summary',{},'Passage and every choice'),passageView(q),q.choices.map((c,i)=>h('p',{class:'muted'},h('b',{},(i===q.answer?'✓ ':'✗ ')+c),q.ex?.[i]?' — '+q.ex[i]:'')),picBlock(q),noteBox(q,'note-'+q.id),reportButton(q)),h('div',{class:'row'},copyButton(q,Q.orders[k]||q.choices.map((_,i)=>i),x.picked??null))))})):F.filter(x=>!x.ok).length?[h('h2',{},h('span',{class:'t-learn'},'Missed'),Q.cram?'':' (they return tomorrow)'),h('div',{class:'duo'},F.filter(x=>!x.ok).map(x=>{const q=byId(x.id);return h('div',{class:'item'},h('div',{},qnum(q),h('p',{},q.q),h('p',{class:'muted'},'Answer: '+(q.card?q.back:q.choices[q.answer])),q.why&&h('p',{class:'why'},q.why),h('div',{class:'row'},copyButton(q,Q.orders[Q.res.indexOf(x)]||q.choices.map((_,i)=>i),x.picked??null))))}))]:h('p',{},'No ',h('span',{class:'verdict good'},'misses'),'.'),
+    Q.timed?h('div',{class:'duo'},Q.res.map((x,k)=>reviewItem(x,Q.orders[k]))):F.filter(x=>!x.ok).length?[h('h2',{},h('span',{class:'t-learn'},'Missed'),Q.cram?'':' (they return tomorrow)'),h('div',{class:'duo'},F.filter(x=>!x.ok).map(x=>{const q=byId(x.id);return h('div',{class:'item'},h('div',{},qnum(q),h('p',{},q.q),h('p',{class:'muted'},'Answer: '+(q.card?q.back:q.choices[q.answer])),q.why&&h('p',{class:'why'},q.why),h('div',{class:'row'},copyButton(q,Q.orders[Q.res.indexOf(x)]||q.choices.map((_,i)=>i),x.picked??null))))}))]:h('p',{},'No ',h('span',{class:'verdict good'},'misses'),'.'),
     (m=>m.length>0&&h('button',{onclick:()=>startQuiz(m,'Retry missed',false,Q.cram?{cram:true}:undefined)},'Retry missed ('+m.length+')'))([...new Set(F.filter(x=>!x.ok).map(x=>x.id))].filter(byId)),
     h('button',{class:'primary',onclick:leaveQuiz},'Back to '+exitTab()[0].toUpperCase()+exitTab().slice(1)));
 }
