@@ -12,7 +12,7 @@ await p.evaluate(()=>{const d=day();for(let i=1;i<=3;i++){S.log[d-i*2]={done:10*
 const txt=await p.evaluate(()=>STAT_TABS.map(([k])=>{ui.sv=k;render();return document.body.innerText}).join('\n'));
 out.sections=['Today','Answers per day','Minutes in the app per day','Calendar','How often you remember it','Your cards','Intervals','Future due','Card counts','Calendar by subject','Time of day','History','By subject','By AAMC content category','Do you really know it?','Road to your exam','Copy history as CSV'].filter(s=>!txt.includes(s));
 out.tiles=['Done today','Days studied','Longest streak','gap of 21 days or more'].filter(s=>!txt.includes(s));
-for(const r of ['90 days','1 year','All time','30 days']){await p.click('role=button[name="'+r+'"]')}
+for(const r of ['3 months','1 year','All time','1 month']){await p.click('role=button[name="'+r+'"]')}
 out.ranges=await p.evaluate(()=>[ui.sr,document.querySelectorAll('.plot').length,document.querySelectorAll('.heat i').length]);
 // persistence: reload keeps history, time and log
 await p.reload();await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);await p.waitForTimeout(300);

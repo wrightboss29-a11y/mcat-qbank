@@ -91,7 +91,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .area{position:relative;height:150px;display:flex;min-width:0;background:linear-gradient(var(--line),var(--line)) 0 0/100% 1px no-repeat,linear-gradient(var(--line),var(--line)) 0 50%/100% 1px no-repeat,linear-gradient(var(--line),var(--line)) 0 100%/100% 1px no-repeat}
 .col{flex:1;min-width:0;display:flex;flex-direction:column-reverse;align-items:center;gap:2px;padding:0 1px;position:relative;z-index:1}.col i{display:block;width:100%;max-width:24px;min-height:2px;flex:none}.col i:last-child{border-radius:4px 4px 0 0}.col.on{background:color-mix(in srgb,var(--ink) 7%,transparent)}
 .area svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.area path{fill:none;stroke:var(--c0);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.dot{position:absolute;width:9px;height:9px;margin:-4.5px;border-radius:50%;background:var(--c0);box-shadow:0 0 0 2px var(--surface)}
-.ref{position:absolute;left:0;right:0;border-top:1.5px dashed var(--muted)}.legend .dash{height:0;width:16px;border-radius:0;border-top:1.5px dashed var(--muted)}.stats button.link{color:var(--accent)}
+.ref{position:absolute;left:0;right:0;border-top:1.5px dashed var(--muted)}.legend .dash{height:0;width:16px;border-radius:0;border-top:1.5px dashed var(--muted)}.stats button.link{color:var(--accent)}[data-weak] h3{margin:18px 0 6px}
 .frame .x{grid-column:2;position:relative;height:20px;font-size:12px;color:var(--muted)}.frame .x span{position:absolute;top:4px;transform:translateX(-50%);white-space:nowrap}.frame .x .first{transform:none;left:0!important}.frame .x .last{transform:none;left:auto!important;right:0}
 #tip{position:fixed;z-index:9;background:var(--ink);color:var(--surface);font-size:13px;padding:5px 9px;border-radius:8px;pointer-events:none;max-width:260px}.tall{max-height:260px;overflow:auto}
 .heatcell{background:color-mix(in srgb,var(--c0) var(--m,0%),var(--surface))}.grid td{text-align:center;vertical-align:middle;border:2px solid var(--surface)}.grid td:first-child,.grid th:first-child{text-align:left}.grid small,.cats small{display:block;font-size:12px;opacity:.8}.grid th{text-align:center}
@@ -3135,6 +3135,7 @@ const PREFS={
   pics:['Answering','Show pictures in explanations',YN,'y'],
   each:['Answering','Why each choice is right or wrong',[['open','Shown'],['fold','Folded away']],'open'],
   target:['Answering','Time target per question',[[75,'1:15'],[95,'1:35 (exam pace)'],[120,'2:00'],[150,'2:30']],95,'Also sets how long a timed set lasts'],
+  lean:['Study','Learn my weak spots',[['on','On'],['off','Off']],'on','New questions and drills lean toward what you miss. Your Plan focus comes first'],
   again:['Study','A missed question comes back in the same session',[[0,'Never'],[1,'Once'],[2,'Up to twice'],[3,'Up to 3 times']],2],
   maxivl:['Study','Longest gap between reviews',[[30,'30 days'],[45,'45 days'],[60,'60 days'],[90,'90 days'],[180,'180 days'],[365,'1 year']],180,'Takes effect the next time you answer each question'],
   mix:['Study','New questions',[['mix','Mixed with reviews (default)'],['after','After reviews'],['before','Before reviews']],'mix','When you study today’s cards. Learning and relearning always come first.'],
@@ -3877,8 +3878,8 @@ function todayCards(keys){
   const mine=q=>!keys||keys.includes(subjOf(q)),left={};
   const due=dueIds().filter(id=>{const q=byId(id);if(!mine(q))return false;const k=subjOf(q),own=D[k].rev!=null;left[k]??=own?D[k].rev+more('rev',k)-did[k].rev:0;return own?left[k]-->0:room.rev-->0});
   if(finalWeek())return {due,fresh:[],used};
-  // weak-area focus: about 60% of new questions come from the chosen categories
-  const take=(pool,n)=>{const f=pool.filter(q=>S.focus.includes(catOf(q))),r=pool.filter(q=>!S.focus.includes(catOf(q))),m=Math.ceil(n*.6);return [...f.slice(0,m),...r,...f.slice(m)].slice(0,n)};
+  // weak-area focus: about 60% of new questions come from the Plan picks, or from the weak spots
+  const lean=leanTo(),take=(pool,n)=>{const f=pool.filter(lean),r=pool.filter(q=>!lean(q)),m=Math.ceil(n*.6),got=[...f.slice(0,m),...r,...f.slice(m)].slice(0,n);return S.focus.length?got:pool.filter(q=>got.includes(q))}; // weak spots pick which, and keep the chosen order
   const unseen=newOrder(live().filter(q=>!ans(q.id)&&mine(q)&&inNew(q)));
   const fresh=take(unseen.filter(q=>D[subjOf(q)].new==null),room.new);
   for(const k in D)if(D[k].new>0)fresh.push(...take(unseen.filter(q=>subjOf(q)===k),Math.max(0,D[k].new+more('new',k)-did[k].new)));
@@ -4421,6 +4422,7 @@ const dayName=d=>new Date(d*864e5).toLocaleDateString(undefined,{month:'short',d
 // Long ranges are grouped into weeks or months, counted back from today so the last group is always complete.
 function groups(start,end){const n=end-start+1,k=n<=31?1:n<=200?7:n<=800?28:91,out=[];for(let b=end;b>=start;b-=k)out.unshift([Math.max(start,b-k+1),b]);return out.map(([a,b])=>({a,b,x:a===b?dayName(a):dayName(a)+' to '+dayName(b),tick:dayName(a)}))}
 /* ---------- stats page ---------- */
+const RANGES=[['7','7 days'],['14','14 days'],['30','1 month'],['60','2 months'],['90','3 months'],['365','1 year'],['all','All time']]; // days
 const STAT_TABS=[['overview','Overview'],['accuracy','Accuracy'],['reviews','Reviews'],['cards','Cards'],['habits','Habits']];
 // Where every question stands, each counted once: set aside first, then its stage.
 const STAGES=[...PHASES,'Suspended','Buried'],stageOf=q=>STAGES.indexOf(S.susp[q.id]?'Suspended':buried(q.id)?'Buried':phase(ans(q.id)));
@@ -4444,7 +4446,7 @@ function donut(v){
 const pct=(r,n)=>n?Math.round(100*r/n):null,pctText=(r,n)=>n?pct(r,n)+'%':'–';
 function statsView(){
   showTip();
-  const R=ui.sr||'30',sj=ui.ssj||'',tab=ui.sv||'overview',today=day(),mine=e=>{if(e[8])return false;if(!sj)return true;const q=byId(e[1]);return !!q&&subjOf(q)===sj},H=S.hist.filter(mine),HD=H.map(e=>tsDay(e[0]*1000));
+  const R=RANGES.some(r=>r[0]===ui.sr)?ui.sr:'30',sj=ui.ssj||'',tab=ui.sv||'overview',today=day(),mine=e=>{if(e[8])return false;if(!sj)return true;const q=byId(e[1]);return !!q&&subjOf(q)===sj},H=S.hist.filter(mine),HD=H.map(e=>tsDay(e[0]*1000));
   // D: per study day, n every answer, r right, w missed, nw new, t seconds. With a subject chosen only the answer history can say, so repeats are not in it.
   const num=x=>Number.isFinite(x)?x:0,D={},at=d=>D[d]||(D[d]={n:0,r:0,w:0,nw:0,t:0});
   if(sj)H.forEach((e,i)=>{const o=at(HD[i]);o.n++;e[2]?o.r++:o.w++;if(e[6])o.nw++;o.t+=e[3]/10});
@@ -4463,7 +4465,7 @@ function statsView(){
   const n=sum('n'),a=acc(start,today),pa=before&&acc(...before);
   const head=(k,folder)=>h('h3',{},SUBJ[k],folder&&h('small',{class:'muted'},folder));
   const overview=()=>{
-    const G=groups(start,today),known=by(now,topicOf),rank=[...known].filter(([,o])=>o.n>=4).sort((x,y)=>x[1].r/x[1].n-y[1].r/y[1].n),low=rank.filter(([,o])=>o.r/o.n<.8).slice(0,3),high=rank.filter(([t,o])=>o.r/o.n>=.8&&!low.some(l=>l[0]===t)).reverse().slice(0,3);
+    const G=groups(start,today),high=[...by(now,topicOf)].filter(([,o])=>o.n>=4&&o.r/o.n>=.8).sort((x,y)=>y[1].r/y[1].n-x[1].r/x[1].n).slice(0,3);
     const seenQ=all.filter(q=>ans(q.id)).length,unseen=all.filter(q=>!ans(q.id)&&!S.susp[q.id]&&(sj||inNew(q))).length,left=daysLeft(),pace14=Math.round(sum('nw',today-13,today)/Math.max(1,Math.min(14,today-firstDay+1))*10)/10,finish=pace14>0?Math.ceil(unseen/pace14):null,room=Math.max(0,left-7); // the last 7 days bring no new questions
     return [
       h('p',{class:'lead'},n?'You gave '+n.toLocaleString()+(n===1?' answer':' answers')+' in '+period+(a!=null?' and got '+a+'% right':'')+(pa!=null&&a!=null?a===pa?', the same as the period before.':', '+(a>pa?'up ':'down ')+Math.abs(a-pa)+(Math.abs(a-pa)===1?' point':' points')+' on the period before.':'.'):'No answers in '+period+' yet.'),
@@ -4478,7 +4480,28 @@ function statsView(){
       h('h2',{},'Road to your exam'),meter(seenQ,all.length),h('p',{class:'muted'},seenQ.toLocaleString()+' of '+all.length.toLocaleString()+' questions seen. '+(unseen?(pace14?'At your pace of '+pace14+' new a day over the last two weeks you would see the rest in '+finish+' days'+(left>0?finish<=room?', in time for your exam in '+left+' days. ':', too late for your exam in '+left+' days, since its last week brings no new ones. ':'. '):'No new questions in the last two weeks. ')+(left>0?room?'Seeing them all by then takes '+Math.ceil(unseen/room)+' new a day.':'The last week is for reviews only.':'Set your exam date at the top to see if that is enough.'):'Nothing new is left.')+(!sj&&offSubj().length?' New questions count only the subjects ticked in Settings.':'')),
       !sj&&now.length>0&&(()=>{const by_=by(now,ofQ(subjOf)),total=[...by_.values()].reduce((x,o)=>x+o.t,0)||1;
         return [h('h2',{},'Where your answering time goes'),h('div',{'data-times':1},[...by_].sort((x,y)=>y[1].t-x[1].t).map(([k,o])=>h('div',{class:'stat two'},h('span',{},SUBJ[k],h('small',{},mins(o.t))),h('div',{class:'bar'},h('i',{style:'width:'+Math.round(100*o.t/total)+'%'})),h('span',{},Math.round(100*o.t/total)+'%'))))]})(),
-      (low.length||high.length)?h('div',{class:'pair'},[['Work on these',low],['Going well',high]].map(([t,l])=>l.length>0&&h('div',{},h('h2',{},t),l.map(([k,o])=>line(k,o,null,()=>practiceSet(live().filter(q=>q.topic===k&&(!sj||subjOf(q)===sj)),k)))))):none('Your weakest and strongest topics appear after 4 answers in a topic.')]};
+      weakSpots(),
+      high.length>0&&[h('h2',{},'Going well'),high.map(([k,o])=>line(k,o,null,()=>practiceSet(live().filter(q=>q.topic===k&&(!sj||subjOf(q)===sj)),k)))]]};
+  // Weak spots: from all answers, newest counting most. Better or worse compares the last period with the one before.
+  const weakSpots=()=>{
+    if(!learning())return [h('h2',{},'Weak spots'),h('div',{'data-weak':1},h('p',{class:'muted'},'Learning your weak spots is off. ',h('button',{onclick:()=>{setting('lean','on');render()}},'Turn on')))];
+    const s=spots(sj?H:S.hist),days=R==='all'?30:span,mineQ=q=>!sj||subjOf(q)===sj;
+    const trend=test=>{const side=(a,b)=>{let n=0,m=0;H.forEach((e,i)=>{if(HD[i]>=a&&HD[i]<=b&&test(e)){n++;m+=e[2]?0:1}});return n>=4?m/n:null},x=side(today-days+1,today),y=side(today-2*days+1,today-days);
+      return x==null||y==null?'too few answers to compare':x<y-.04?'getting better':x>y+.04?'getting worse':'no change'};
+    const row=(title,says,pool,name)=>h('div',{class:'item'},h('div',{},h('p',{},title),h('p',{class:'muted'},says)),
+      pool.length>0&&h('div',{class:'row'},h('button',{'aria-label':'Practice '+name,onclick:()=>practiceSet(pool,name)},'Practice')));
+    const spot=o=>{const t=inSpot(o),name=spotName(o),title='You miss '+Math.round(o.rate*10)+' in 10 '+(o.dim==='cat'?'questions in '+name:name+' questions');
+      return row(title,o.n+' answers · '+trend(e=>{const q=byId(e[1]);return !!q&&t(q)}),live().filter(q=>!q.card&&!q.ext&&mineQ(q)&&t(q)),name)};
+    const groups_=[['Topics',['topic'],3],['Kinds of question',['type','lvl'],3],['Subjects and categories',sj?['cat']:['subj','cat'],2]].map(([t,d,n])=>[t,s.weak.filter(o=>d.includes(o.dim)).slice(0,n)]).filter(g=>g[1].length);
+    const sure=s.sure&&s.sure.n>=ENOUGH&&s.sure.rate>=.15?s.sure:null;
+    const why={};for(const q of all){const a=ans(q.id);if(a?.cause&&a.wrong){const o=why[a.cause]||(why[a.cause]={w:0,n:0});o.n++;o.w+=.5**(Math.max(0,today-(a.ld??today))/30)}}
+    const top=Object.entries(why).sort((x,y)=>y[1].w-x[1].w)[0],marked=Object.values(why).reduce((t,o)=>t+o.n,0);
+    return [h('h2',{},'Weak spots'),h('div',{'data-weak':1},
+      groups_.length||sure?h('p',{class:'muted'},'From all your answers, newest counting most. Better or worse compares the last '+days+' days with the '+days+' before.'):none('Weak spots show up after '+ENOUGH+' answers in a topic or kind of question.'),
+      groups_.map(([t,l])=>[h('h3',{},t),l.map(spot)]),
+      (sure||marked>=3)&&h('h3',{},'How you miss'),
+      sure&&row('You miss '+Math.round(sure.rate*10)+' in 10 answers you were sure of',sure.n+' sure answers · '+trend(e=>e[4]==='s'),live().filter(q=>mineQ(q)&&ans(q.id)?.over>0&&ans(q.id).last==='w'),'sure but wrong'),
+      marked>=3&&row('Your most common reason for a miss: '+top[0],top[1].n+' of '+marked+' misses you gave a reason for',live().filter(q=>mineQ(q)&&ans(q.id)?.cause===top[0]),top[0]))]};
   const accuracy=()=>{
     if(!now.length)return none('No graded answers in '+period+' yet.');
     const S1=by(now,ofQ(q=>sj?q.topic:subjOf(q))),S0=by(past,ofQ(q=>sj?q.topic:subjOf(q))),name=k=>sj?k:SUBJ[k],pickQ=k=>live().filter(q=>sj?subjOf(q)===sj&&q.topic===k:subjOf(q)===k);
@@ -4501,6 +4524,19 @@ function statsView(){
       W.length>0&&!sj&&[h('h2',{},'Weakest topics (3+ answers)'),W.map(([k,o])=>line(k,o,null,()=>practiceSet(live().filter(q=>q.topic===k),k)))],
       causes.length>0&&[h('h2',{},'Why you miss questions'),causes.map(([c,k])=>h('div',{class:'stat'},h('span',{},c),h('div',{class:'bar'},h('i',{style:'width:'+Math.round(100*k/causes[0][1])+'%'})),h('span',{},k+(k===1?' question':' questions'))))],
       !sj&&h('details',{},h('summary',{class:'muted'},'By section and foundational concept'),[...by(now,ofQ(q=>q.section))].map(([k,o])=>line(SEC[k],o)),[...by(now,ofQ(fcOf))].sort((x,y)=>(+x[0]||99)-(+y[0]||99)).map(([k,o])=>line(k==='CARS'?'CARS passages':'FC'+k+' '+FC_NAMES[k],o)))]};
+  const BY_GAP=[['New','first time',e=>e[6]],['Learning','gap under 2 days',e=>!e[6]&&e[5]<2],['Young','gap of 2 to 20 days',e=>!e[6]&&e[5]>=2&&e[5]<21],['Mature','gap of 21 days or more',e=>!e[6]&&e[5]>=21]];
+  // Like Anki's answer buttons: which rating you pressed, by how long the question had waited.
+  const answerButtons=()=>{const cols_=BY_GAP.map(([,,f])=>now.filter(e=>e[7]&&f(e)));
+    return [h('h2',{},'Answer buttons'),cols_.some(c=>c.length)?h('div',{class:'scroll'},h('table',{class:'grid','data-buttons':1},h('tr',{},h('th',{},'Your rating'),BY_GAP.map(g=>h('th',{},word(g[0])))),
+      [1,2,3,4,5].map(i=>h('tr',{},h('td',{},i+' '+FEEL[i][0]),cols_.map(c=>{const k=c.filter(e=>e[7]===i).length;return h('td',{},h('b',{},k),' ',h('small',{class:'muted'},c.length?share(k,c.length):''))})))))
+      :none('No rated answers in '+period+'.')]};
+  // The FSRS chance of getting each scheduled question right if it were asked today.
+  const memoryToday=()=>{
+    const chance=all.flatMap(q=>{const a=ans(q.id);return !a||a.fin||S.susp[q.id]?[]:[fsrs(deck(subjOf(q)).w).recall(Math.max(0,today-(a.ld??a.due-a.ivl)),memory(a).s)]}),bands=Array(5).fill(0);
+    for(const c of chance)bands[c<.6?0:c<.7?1:c<.8?2:c<.9?3:4]++;
+    const sum_=chance.reduce((a,c)=>a+c,0);
+    return chance.length>0&&[h('h2',{},'Memory today'),h('div',{class:'tiles','data-memory':1},big(Math.round(100*sum_/chance.length)+'%','Average chance you remember'),big(Math.round(sum_)+' of '+chance.length,'Scheduled questions you would get right')),
+      plot('Questions by chance of remembering',['Under 60%','60 to 70%','70 to 80%','80 to 90%','90% and up'].map((x,i)=>({x,tick:['<60','60','70','80','90+'][i],v:[bands[i]]})),{unit:'Questions',head:'Chance'})]};
   const reviews=()=>{
     const iv=Array(6).fill(0),ret={};let over=0,susp=0,mature=0;for(const k in SUBJ)ret[k]=deck(k).ret;
     for(const q of all){const x=ans(q.id);if(phase(x)==='Mature')mature++;if(S.susp[q.id]){susp++;continue}if(!x||x.fin)continue;if(x.due<=today&&!buried(q.id))over++;iv[x.ivl<=1?0:x.ivl<=3?1:x.ivl<=7?2:x.ivl<=14?3:x.ivl<=30?4:5]++}
@@ -4527,7 +4563,7 @@ function statsView(){
       return h('b',{class:x.late&&'late',onpointerenter:e=>showTip(e.currentTarget,x.x+': '+n+' due'),onpointerleave:()=>showTip()},x.v.map((v,s)=>v?h('i',{class:CLS[s],style:'height:'+100*v/top+'%'}):null))}))};
     return [
       h('h2',{},'Your cards'),h('div',{class:'tiles'},big(over,h('span',{},h('span',{class:'t-due'},'Due'),' now')),big(mature,'Mature'),big(all.filter(q=>leech(ans(q.id))).length,'Trouble questions'),big(susp,'Suspended')),
-      h('h2',{},'How often you remember it'),[['New','first time',e=>e[6]],['Learning','gap under 2 days',e=>!e[6]&&e[5]<2],['Young','gap of 2 to 20 days',e=>!e[6]&&e[5]>=2&&e[5]<21],['Mature','gap of 21 days or more',e=>!e[6]&&e[5]>=21]].map(([l,says,f])=>{const o=grp(f);return h('div',{class:'stat two','data-recall':l},h('span',{},word(l),h('small',{},says+' · '+o.n+(o.n===1?' answer':' answers')+(l==='New'?'':' · aim '+o.aim+'%'))),h('div',{class:'bar'},h('i',{style:'width:'+(pct(o.r,o.n)||0)+'%'})),h('span',{},pctText(o.r,o.n)))}),
+      h('h2',{},'How often you remember it'),BY_GAP.map(([l,says,f])=>{const o=grp(f);return h('div',{class:'stat two','data-recall':l},h('span',{},word(l),h('small',{},says+' · '+o.n+(o.n===1?' answer':' answers')+(l==='New'?'':' · aim '+o.aim+'%'))),h('div',{class:'bar'},h('i',{style:'width:'+(pct(o.r,o.n)||0)+'%'})),h('span',{},pctText(o.r,o.n)))}),
       h('p',{class:'muted'},'Mature is the real test of the schedule. The aim is each subject’s desired retention. Well below it, raise that in the subject’s settings; well above it, you could lower it and review less.'),
       h('h2',{},'Future due'),h('div',{class:'row'},[[30,'1 month'],[90,'3 months'],[365,'1 year']].map(([k,l])=>h('button',{class:'chip','aria-pressed':(ui.fd||30)===k,onclick:()=>{ui.fd=k;render()}},l)),
         h('label',{class:'muted'},h('input',{type:'checkbox',checked:back,onchange:e=>{ui.bk=e.target.checked;render()}}),' Backlog')),
@@ -4537,6 +4573,7 @@ function statsView(){
       h('h2',{},'Future due by subject'),h('div',{class:'cals','data-fsubj':1},shown.map(([k,folder])=>{const o=per[k]||{due:0,over:0,v:total.map(()=>[0,0,0])},n=spent.get(k);
         return h('div',{'data-subj':k},head(k,folder),mini(k,o),h('p',{class:'muted'},o.due+' due · '+o.over+' backlog'),h('p',{class:'muted'},fmt(Math.round(secs(k)))+' a question'+(n?'':' (your time target)')+' · '+minText(perDayMin(k),o.due)))})),
       h('h2',{},'Intervals'),plot('Questions by review gap',['1 day','2 to 3 days','4 to 7 days','1 to 2 weeks','2 to 4 weeks','Over 4 weeks'].map((x,i)=>({x,tick:['1 d','3 d','7 d','2 wk','4 wk','4 wk +'][i],v:[iv[i]]})),{unit:'Questions',head:'Gap'}),
+      answerButtons(), memoryToday(),
       hard.length>0&&[h('h2',{},'Missed most often'),hard.map(q=>h('div',{class:'item'},h('div',{},h('span',{class:'tag'},SUBJ[subjOf(q)]+' · '+q.topic),h('p',{},q.q.length>110?q.q.slice(0,110)+'…':q.q),h('p',{class:'muted'},'Missed '+ans(q.id).wrong+' of '+(ans(q.id).wrong+ans(q.id).right)+' times')),h('div',{class:'row'},h('button',{'aria-label':'Look at '+q.id,onclick:()=>{ui.br={kw:'id:'+q.id,st:'all',tag:'',sort:'due',page:0,sel:{},tg:'',days:3,info:q.id};ui.tab='browse';render()}},'Look'))))]]};
   // Card counts: the whole bank by stage, as a ring with its table, then the same split for each subject.
   const cards=()=>{
@@ -4568,6 +4605,7 @@ function statsView(){
       h('h2',{},'Records'),h('div',{class:'tiles'},big(best,'Longest streak (days)'),big(D[top]?.n||0,D[top]?.n?'Best day, '+dayName(top):'Best day'),big(sum('n',firstDay,today).toLocaleString(),'Answers, all time'),big(mins(sum('t',firstDay,today)),'Time, all time'),big(active(firstDay,today)?Math.round(sum('n',firstDay,today)/active(firstDay,today)):'–','Answers per day you study')),
       h('h2',{},'Calendar'),heatmap(per,Math.max(1,...Object.values(per))),
       h('h2',{},'Calendar by subject'),calendars(),h('p',{class:'muted'},'Filled squares are answers you gave. Ringed squares are the next 4 weeks: green where reviews are due.'),
+      h('h2',{},'New questions per day'),plot('New questions per day',G.map(g=>({...g,v:[Math.round(sum('nw',g.a,g.b)/(g.b-g.a+1)*10)/10]})),{unit:'New a day'}),
       h('h2',{},'Minutes in the app per day'),plot('Minutes per day',G.map(g=>({...g,v:[Math.round(sum('t',g.a,g.b)/60/(g.b-g.a+1))]})),{unit:'Minutes a day'}),
       h('h2',{},'Time per question over time'),(()=>{const rows=G.map(g=>{const x=H.filter((e,i)=>HD[i]>=g.a&&HD[i]<=g.b);return {...g,v:[x.length?Math.round(x.reduce((s,e)=>s+e[3]/10,0)/x.length):null],note:x.length?x.length+(x.length===1?' answer':' answers'):''}});
         return rows.filter(r=>r.v[0]!=null).length>1?plot('Time per question',rows,{line:true,fmt,names:['Average'],max:Math.max(TARGET_S,...rows.map(r=>r.v[0]||0))*1.2|0,ref:{v:TARGET_S,name:'Target '+fmt(TARGET_S)}}):h('p',{class:'muted'},'This line appears once you have answers on two different days.')})(),
@@ -4577,7 +4615,7 @@ function statsView(){
       h('h2',{},'History'),h('p',{class:'muted'},S.hist.length?S.hist.length.toLocaleString()+' answers are saved, going back to '+hd+'. The newest '+HIST_MAX.toLocaleString()+' are kept. Accuracy, reviews and time of day use these; daily counts go back further.':'Detailed history starts with your next answer.'),
       h('div',{class:'row'},h('button',{onclick:exportHistory},'History spreadsheet'),h('button',{onclick:()=>copyOut(historyCSV(),'History copied as CSV.')},'Copy history as CSV')),h('p',{class:'msg',id:'msg',role:'status'},ui.msg)]};
   return h('div',{class:'card stats'},
-    h('div',{class:'row'},[['7','7 days'],['30','30 days'],['90','90 days'],['365','1 year'],['all','All time']].map(([k,l])=>h('button',{class:'chip','aria-pressed':R===k,onclick:()=>{ui.sr=k;render()}},l)),
+    h('div',{class:'row'},RANGES.map(([k,l])=>h('button',{class:'chip','aria-pressed':R===k,onclick:()=>{ui.sr=k;render()}},l)),
       h('label',{class:'muted',for:'ssj'},'Subject ',h('select',{id:'ssj',onchange:e=>{ui.ssj=e.target.value;render()}},h('option',{value:''},'All subjects'),Object.entries(SUBJ).map(([k,l])=>h('option',{value:k,selected:sj===k},l))))),
     h('div',{class:'seg',role:'group','aria-label':'Part of the stats'},STAT_TABS.map(([k,l])=>h('button',{'aria-pressed':tab===k,onclick:()=>{ui.sv=k;render()}},l))),
     sj&&h('p',{class:'muted'},SUBJ[sj]+' only. Counts come from graded answers, so repeats and cram are not in them.'),
@@ -4590,19 +4628,67 @@ function pace(){
   const some=Object.keys(SUBJ).some(k=>deck(k).new===0),n=newPerDay();
   return u?u+' unseen'+(some?' in subjects that take new questions':'')+(n?'. At '+n+'/day you finish in '+Math.ceil(u/n)+' days':'. New questions are off')+(d>0?' (exam in '+d+', and its last week brings no new ones).':'.'):some&&bank().some(q=>!ans(q.id))?'Nothing new is left in the subjects that take new questions.':'Every question has been seen.';
 }
-// Weakest topics: 3+ attempts and under 75% accuracy. Drill their unseen, missed and due questions.
-function weakSet(){
-  const t={};for(const q of bank()){const a=ans(q.id);if(!a)continue;const o=t[q.topic]||(t[q.topic]={r:0,w:0});o.r+=a.right;o.w+=a.wrong}
-  const acc=o=>o.r/(o.r+o.w);
-  const weak=Object.entries(t).filter(([,o])=>o.r+o.w>=3&&acc(o)<.75).sort((a,b)=>acc(a[1])-acc(b[1])).slice(0,3).map(([k])=>k);
-  const pool=live().filter(q=>weak.includes(q.topic)&&(!ans(q.id)||ans(q.id).last==='w'||ans(q.id).due<=day()));
-  return {weak,ids:shuffle(pool).slice(0,10).map(q=>q.id)};
+/* ---------- weak spots: what the answer history says to work on ---------- */
+// The kind of question, read from its own words. One question can be several kinds; a flashcard is none.
+const TYPES={passage:'passage',data:'figure or table',calc:'calculation',not:'“except / not / least”',design:'experiment design',apply:'scenario',recall:'plain recall'};
+const DESIGN=/\b(experiment|study design|control (group|condition|experiment)|(added|better|best|negative|positive) control|confound|(in)?dependent variable|placebo|blind(ed|ing)|random(ly|ized)? (assign|sampl)|correlational|longitudinal|cross-sectional|(would|to) (best |most directly )?test\b|researchers? (want|wish)|validity|reliab)/i;
+const SCENE=/\b(a|an|one) ([\w-]+ ){0,2}(person|patient|student|child|infant|man|woman|researcher|scientist|worker|couple|teacher|parent|athlete|driver|employee|participant|hiker|diver)s?\b/i;
+const TYPED=new WeakMap(); // the Today page asks about every question many times
+function typesOf(q){
+  const had=TYPED.get(q);if(had&&had[0]===q.et)return had[1]; // et: when an own question was last edited
+  if(q.card||!q.choices)return [];
+  const s=q.q,t=[],calc=q.choices.filter(c=>/^[~≈<>±+−–-]? ?\d[\d.,]*(?![\d.,]*[-A-Za-z′])/.test(c)).length>=q.choices.length-1; // "2-butanol" is a name, not a number
+  if(q.passage)t.push('passage');
+  if(q.fig||/^.+ \| .+$/m.test((q.passage||'')+'\n'+s))t.push('data');
+  if(calc)t.push('calc');
+  if(/\b(EXCEPT|NOT|LEAST)\b/.test(s)||/\b(except|least likely|the least)\b|\bwhich (of the following |of these )?(is|are|could|would|does) not\b/i.test(s))t.push('not');
+  if(DESIGN.test(s))t.push('design');
+  if(!q.passage&&!calc)t.push(SCENE.test(s)||s.length>160?'apply':'recall');
+  TYPED.set(q,[q.et,t]);return t;
 }
-// Weak categories: AAMC categories under 75% after 3+ attempts, plus the categories of logged practice-exam misses and the Plan focus picks.
+const SPOTS={subj:q=>[subjOf(q)],topic:q=>[q.topic],cat:q=>[catOf(q)],lvl:q=>[LVL[q.lvl]&&q.lvl],type:typesOf};
+const inSpot=o=>q=>SPOTS[o.dim](q).includes(o.key);
+const spotName=o=>o.dim==='type'?TYPES[o.key]:o.dim==='lvl'?LVL[o.key].toLowerCase():o.dim==='subj'?SUBJ[o.key]:o.dim==='cat'?catLabel(o.key):o.key;
+/* Miss rates from the answers. One counts half as much for every 30 days of age. The score that ranks them is pulled toward the overall rate, as if
+   SHRINK more answers at that rate had been given, and nothing is called weak before ENOUGH answers. 'sure' is the answers marked sure. */
+const HALF=30*86400,SHRINK=6,ENOUGH=6;
+let spotMemo={};
+function spots(hist){
+  const l=hist.at(-1),key=hist.length+'|'+l?.[0]+'|'+l?.[1]+'|'+day();
+  if(spotMemo.hist===hist&&spotMemo.key===key)return spotMemo.v; // one page asks many times
+  const now=Date.now()/1e3,G=new Map(),kinds=new Map();let W=0,M=0;
+  const add=(dim,k,w,miss)=>{let o=G.get(dim+':'+k);if(!o)G.set(dim+':'+k,o={dim,key:k,n:0,w:0,m:0});o.n++;o.w+=w;o.m+=miss*w};
+  for(const e of hist){const q=!e[8]&&byId(e[1]);if(!q)continue;const w=.5**(Math.max(0,now-e[0])/HALF),miss=e[2]?0:1;W+=w;M+=miss*w;
+    let of_=kinds.get(q);if(!of_)kinds.set(q,of_=Object.entries(SPOTS).flatMap(([d,f])=>f(q).filter(Boolean).map(k=>[d,k])));
+    for(const[d,k]of of_)add(d,k,w,miss);if(e[4]==='s')add('sure','s',w,miss)}
+  const all=W?M/W:0,list=[...G.values()].map(o=>({...o,rate:o.m/o.w,score:(o.m+SHRINK*all)/(o.w+SHRINK)})).sort((a,b)=>b.score-a.score);
+  const v={list,sure:list.find(o=>o.dim==='sure'),weak:list.filter(o=>o.dim!=='sure'&&o.n>=ENOUGH&&o.score>=.2&&o.score>=all-1e-9)};
+  spotMemo={hist,key,v};return v;
+}
+// The one switch for all of it (Settings, Study). Off: study and the drills work as they did in 1.9.0.
+const learning=()=>P('lean')==='on';
+// 1.9.0's rule, used with learning off: under 75% after 3 or more answers, worst first.
+const byAccuracy=key=>{const t={};for(const q of bank()){const a=ans(q.id),k=key(q);if(!a||!k)continue;const o=t[k]||(t[k]={r:0,w:0});o.r+=a.right;o.w+=a.wrong}
+  const acc=o=>o.r/(o.r+o.w);return Object.entries(t).filter(([,o])=>o.r+o.w>=3&&acc(o)<.75).sort((a,b)=>acc(a[1])-acc(b[1])).map(([k])=>k)};
+// The weak topics and kinds that study leans on.
+const weakTargets=()=>{const w=spots(S.hist).weak,top=(d,n)=>w.filter(o=>o.dim===d).slice(0,n);return [...top('topic',3),...top('type',2)]};
+// Which new questions get the bigger share (about 60%): your own Plan focus, or without one the weak spots.
+function leanTo(){
+  if(S.focus.length)return q=>S.focus.includes(catOf(q));
+  const t=learning()?weakTargets():[];
+  return q=>t.some(o=>inSpot(o)(q));
+}
+// The weak spot drill: unseen, missed and due questions, those in a weak topic first.
+function weakSet(){
+  if(!learning()){const weak=byAccuracy(q=>q.topic).slice(0,3);
+    return {weak,ids:shuffle(live().filter(q=>weak.includes(q.topic)&&(!ans(q.id)||ans(q.id).last==='w'||ans(q.id).due<=day()))).slice(0,10).map(q=>q.id)}}
+  const t=weakTargets(),hits=q=>t.reduce((n,o)=>n+(inSpot(o)(q)?o.dim==='topic'?2:1:0),0);
+  const pool=live().filter(q=>{const a=ans(q.id);return !q.card&&!q.ext&&(!a||a.last==='w'||a.due<=day())&&hits(q)});
+  return {weak:t.map(spotName),ids:shuffle(pool).sort((a,b)=>hits(b)-hits(a)).slice(0,10).map(q=>q.id)};
+}
+// Weak categories: the ones the weak spot scores pick (with learning off, by accuracy), plus the categories of logged practice-exam misses and the Plan focus picks.
 function weakCats(){
-  const t={};for(const q of bank()){const a=ans(q.id),c=catOf(q);if(!a||!c)continue;const o=t[c]||(t[c]={r:0,w:0});o.r+=a.right;o.w+=a.wrong}
-  const acc=o=>o.r/(o.r+o.w),ex={};
-  const low=Object.entries(t).filter(([,o])=>o.r+o.w>=3&&acc(o)<.75).sort((a,b)=>acc(a[1])-acc(b[1])).map(([k])=>k);
+  const ex={},low=learning()?spots(S.hist).weak.filter(o=>o.dim==='cat').map(o=>o.key):byAccuracy(catOf);
   for(const q of S.custom)if(q.ext&&q.exam&&CATS[q.cat])ex[q.cat]=(ex[q.cat]||0)+1;
   const cats=[...new Set([...Object.entries(ex).sort((a,b)=>b[1]-a[1]).map(([k])=>k),...(S.focus||[]),...low])].filter(c=>CATS[c]).slice(0,4);
   const rank=q=>{const a=ans(q.id);return !a?1:a.last==='w'?0:a.due<=day()?2:3};
@@ -4611,7 +4697,7 @@ function weakCats(){
 }
 function weakCatBlock(){
   const w=weakCats();
-  if(!w.ids.length)return h('p',{class:'muted'},'Weak-category review starts once you log practice exam misses, pick a focus in Plan, or answer 3 or more questions in a category.');
+  if(!w.ids.length)return h('p',{class:'muted'},'Weak-category review starts once you log practice exam misses, pick a focus in Plan, or answer '+(learning()?ENOUGH:3)+' or more questions in a category.');
   return h('div',{},h('p',{class:'muted'},'Weak categories from '+w.src.join(', ')+': '+w.cats.map(catLabel).join('; ')+'.'),
     h('div',{class:'row'},h('button',{onclick:()=>startQuiz(w.ids,'Weak categories')},'Review weak categories ('+w.ids.length+')'),
       h('button',{onclick:()=>startQuiz(w.ids,'Weak categories, timed',true)},'Same set, timed ('+fmt(w.ids.length*TARGET_S)+')')));
@@ -4655,7 +4741,7 @@ function todayView(){
     q.length?h('button',{class:'primary',onclick:()=>startQuiz(q,'Today',false,{deck:{keys:null}})},"Start today’s set ("+q.length+' questions)')
       :due.length?h('p',{},'Review limit reached for today. '+due.length+' still due. Raise the limit in Study options, or leave them for tomorrow.')
       :h('p',{},finalWeek()?'Nothing due and nothing to redo. Rest.':'Nothing due and no new questions left for today. Use Practice for extra questions or add more in Bank.'),
-    ws.ids.length>0&&h('button',{onclick:()=>startQuiz(ws.ids,'Weak topics')},'Drill weak topics: '+ws.weak.join(', ')+' ('+ws.ids.length+')'),
+    ws.ids.length>0&&h('button',{onclick:()=>startQuiz(ws.ids,'Weak topics')},(learning()?'Drill weak spots: ':'Drill weak topics: ')+ws.weak.join(', ')+' ('+ws.ids.length+')'),
     (ov=>ov.length>0&&h('button',{onclick:()=>startQuiz(ov,'Sure but wrong')},'Drill confident mistakes ('+ov.length+')'))(live().filter(x=>ans(x.id)?.over>0&&ans(x.id).last==='w'&&ans(x.id).due<day()+300).map(x=>x.id)),
     (c=>c[0]+c[1]>=10&&c[0]/(c[0]+c[1])<.8&&h('p',{class:'muted'},'Calibration: only '+Math.round(100*c[0]/(c[0]+c[1]))+'% of your Sure answers were right. Slow down and check your reasoning before you mark Sure.'))(bank().reduce((t,x)=>{const v=ans(x.id)?.conf?.s;return v?[t[0]+v[0],t[1]+v[1]]:t},[0,0])),
     h('div',{class:'row'},
