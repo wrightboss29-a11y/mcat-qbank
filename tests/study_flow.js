@@ -58,4 +58,5 @@ await ev(()=>{ui.quiz=null;startSim('CP')});chk('a simulation has no bar',await 
 // the Subjects page studies today's cards
 await seed();await ev(()=>{ui.tab='subjects';render()});await p.click('button[aria-label="Study today in Psychology"]');
 chk('study today from a subject',(await bar()).left.join()==='5,1,1,4');
+chk('a miss comes back 12 cards later, or as set',await ev(()=>{const at=n=>{S=blank();if(n)setting('missgap',n);pendingQ=null;const ids=SAMPLE.filter(q=>!q.card&&!q.passage).slice(0,30).map(q=>q.id);startQuiz(ids,'gap');const q=byId(ui.quiz.ids[0]);ui.quiz.picked=(q.answer+1)%q.choices.length;setFeel(ui.quiz,2);submit();const k=ui.quiz.ids.indexOf(q.id,1);ui.quiz=null;return k};const got=[at(),at(5),at(20)];return JSON.stringify(got)==='[12,5,20]'||got})===true);
 console.log(JSON.stringify({fail,errs}));await b.close();process.exit(fail.length||errs.length?1:0)})();

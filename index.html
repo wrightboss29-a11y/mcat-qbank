@@ -3137,6 +3137,7 @@ const PREFS={
   target:['Answering','Time target per question',[[75,'1:15'],[95,'1:35 (exam pace)'],[120,'2:00'],[150,'2:30']],95,'Also sets how long a timed set lasts'],
   lean:['Study','Learn my weak spots',[['on','On'],['off','Off']],'on','New questions and drills lean toward what you miss. Your Plan focus comes first'],
   again:['Study','A missed question comes back in the same session',[[0,'Never'],[1,'Once'],[2,'Up to twice'],[3,'Up to 3 times']],2],
+  missgap:['Study','A missed question comes back after',[[5,'5 cards'],[8,'8 cards'],[12,'12 cards'],[15,'15 cards'],[20,'20 cards']],12,'How many cards later a miss is asked again the same day. With fewer left, it comes at the end. It is still due tomorrow too.'],
   maxivl:['Study','Longest gap between reviews',[[30,'30 days'],[45,'45 days'],[60,'60 days'],[90,'90 days'],[180,'180 days'],[365,'1 year']],180,'Takes effect the next time you answer each question'],
   mix:['Study','New questions',[['mix','Mixed with reviews (default)'],['after','After reviews'],['before','Before reviews']],'mix','When you study today’s cards. Learning and relearning always come first.'],
   quick:['Study','Questions in a quick set',[[5,'5'],[10,'10'],[20,'20'],[30,'30'],[59,'59']],10],
@@ -3958,7 +3959,7 @@ function startQuiz(ids,title,timed,mode){
 }
 const order=(Q,q)=>Q.orders[Q.i]?.length===q.choices.length?Q.orders[Q.i]:(Q.orders[Q.i]=P('shuffle')==='n'||/above|both|none of/i.test(q.choices.join(' '))?q.choices.map((_,i)=>i):shuffle(q.choices.map((_,i)=>i)));
 const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
-const requeue=(Q,id)=>{Q.re[id]=(Q.re[id]||0)+1;Q.ids.splice(Math.min(Q.i+5,Q.ids.length),0,id)}; // relearning: a miss returns later in the session
+const requeue=(Q,id)=>{Q.re[id]=(Q.re[id]||0)+1;Q.ids.splice(Math.min(Q.i+P('missgap'),Q.ids.length),0,id)}; // relearning: a miss returns later in the session, these questions are long so not too soon
 function setFeel(Q,n){Q.feel=n;Q.conf=confOf(n)}
 // A timed block that ends early or runs out lists what was not reached as unanswered. Those are not graded.
 function endTimed(Q){for(const id of Q.ids.slice(Q.res.length))Q.res.push({id,ok:false,picked:null,ms:0,un:true,re:false,conf:null});Q.i=Q.ids.length;render();window.scrollTo(0,0)}

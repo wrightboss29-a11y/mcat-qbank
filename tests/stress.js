@@ -23,7 +23,7 @@ R.saveMs=await p.evaluate(()=>{const a=performance.now();for(let i=0;i<20;i++)sa
 R.rapid=await p.evaluate(async()=>{
   const before=S.hist.length,ids=bank().filter(q=>!q.card&&!q.passage).slice(0,300).map(q=>q.id);
   startQuiz(ids,'Practice');let n=0;const a=performance.now();
-  while(ui.quiz&&ui.quiz.i<ui.quiz.ids.length&&n<1500){
+  while(ui.quiz&&ui.quiz.i<ui.quiz.ids.length&&n<2000){
     const Q=ui.quiz;if(!Q.done){Q.picked=n%4;Q.conf='gus'[n%3];submit()}else go(1);
     if(n%7===0)toggleFlag(Q.ids[Math.min(Q.i,Q.ids.length-1)]);n++}
   const bad=Object.values(S.answers).filter(x=>!Number.isFinite(x.ivl)||!Number.isFinite(x.due)||!(x.ease>=1.3&&x.ease<=3.01)||x.right<0||x.wrong<0).length;
