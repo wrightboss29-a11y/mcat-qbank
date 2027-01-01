@@ -91,7 +91,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .area{position:relative;height:150px;display:flex;min-width:0;background:linear-gradient(var(--line),var(--line)) 0 0/100% 1px no-repeat,linear-gradient(var(--line),var(--line)) 0 50%/100% 1px no-repeat,linear-gradient(var(--line),var(--line)) 0 100%/100% 1px no-repeat}
 .col{flex:1;min-width:0;display:flex;flex-direction:column-reverse;align-items:center;gap:2px;padding:0 1px;position:relative;z-index:1}.col i{display:block;width:100%;max-width:24px;min-height:2px;flex:none}.col i:last-child{border-radius:4px 4px 0 0}.col.on{background:color-mix(in srgb,var(--ink) 7%,transparent)}
 .area svg{position:absolute;inset:0;width:100%;height:100%;overflow:visible}.area path{fill:none;stroke:var(--c0);stroke-width:2;stroke-linejoin:round;stroke-linecap:round}.dot{position:absolute;width:9px;height:9px;margin:-4.5px;border-radius:50%;background:var(--c0);box-shadow:0 0 0 2px var(--surface)}
-.ref{position:absolute;left:0;right:0;border-top:1.5px dashed var(--muted)}.legend .dash{height:0;width:16px;border-radius:0;border-top:1.5px dashed var(--muted)}.stats button.link{color:var(--accent)}[data-weak] h3{margin:18px 0 6px}
+.ref{position:absolute;left:0;right:0;border-top:1.5px dashed var(--muted)}.legend .dash{height:0;width:16px;border-radius:0;border-top:1.5px dashed var(--muted)}.stats button.link{color:var(--accent)}[data-weak] h3{margin:18px 0 6px;font-size:15px}
 .frame .x{grid-column:2;position:relative;height:20px;font-size:12px;color:var(--muted)}.frame .x span{position:absolute;top:4px;transform:translateX(-50%);white-space:nowrap}.frame .x .first{transform:none;left:0!important}.frame .x .last{transform:none;left:auto!important;right:0}
 #tip{position:fixed;z-index:9;background:var(--ink);color:var(--surface);font-size:13px;padding:5px 9px;border-radius:8px;pointer-events:none;max-width:260px}.tall{max-height:260px;overflow:auto}
 .heatcell{background:color-mix(in srgb,var(--c0) var(--m,0%),var(--surface))}.grid td{text-align:center;vertical-align:middle;border:2px solid var(--surface)}.grid td:first-child,.grid th:first-child{text-align:left}.grid small,.cats small{display:block;font-size:12px;opacity:.8}.grid th{text-align:center}
@@ -3837,8 +3837,10 @@ function numberAll(){
     if(over[p]||taken.has(at(n))){for(n=over[p]||1000;taken.has(at(n));)n++;over[p]=n} // 001-999 are all used: 4 digits
     taken.add(S.nums[q.id]=at(n))}
 }
-const numOf=q=>{if(!S.nums[q.id])numberAll();const l=S.nums[q.id]||'',t=tagNum(q.id);return t?l.split(' ')[0]+' '+t:l};
+const numOf=q=>{if(!S.nums[q.id])numberAll();const l=S.nums[q.id]||'',t=tagNum(q.id);if(t)return l.split(' ')[0]+' '+t;
+  return Object.keys(S.tags).some(o=>o!==q.id&&S.nums[o]&&S.nums[o].split(' ')[0]+' '+tagNum(o)===l)?l+'b':l}; // he tagged another question with this number
 const qnum=q=>h('b',{class:'qnum'},numOf(q));
+const qhid=(q,done)=>P('topic')!=='y'&&!done?h('b',{class:'qnum'},numOf(q).split(' ')[1]):qnum(q); // the short tag names the subject
 const relearnIds=()=>live().filter(q=>ans(q.id)&&ans(q.id).rl&&tsDay(ans(q.id).rl-6e5)===day()).map(q=>q.id);
 const relearnReady=()=>relearnIds().filter(id=>ans(id).rl<=Date.now()).length;
 // Where a question stands. Mature needs a long gap and several reviews: one confident answer can already give a gap of a month.
@@ -4026,7 +4028,9 @@ function startQuiz(ids,title,timed,mode){
 }
 const order=(Q,q)=>Q.orders[Q.i]?.length===q.choices.length?Q.orders[Q.i]:(Q.orders[Q.i]=P('shuffle')==='n'||/above|both|none of/i.test(q.choices.join(' '))?q.choices.map((_,i)=>i):shuffle(q.choices.map((_,i)=>i)));
 const fmt=s=>Math.floor(s/60)+':'+String(s%60).padStart(2,'0');
-const requeue=(Q,id)=>{Q.re[id]=(Q.re[id]||0)+1;Q.ids.splice(Math.min(Q.i+P('missgap'),Q.ids.length),0,id)}; // relearning: a miss returns later in the session, these questions are long so not too soon
+// Endless queues only a batch at a time: get more before the miss is placed, or it would come straight back.
+const requeue=(Q,id)=>{if(Q.endless)while(Q.ids.length<Q.i+P('missgap')){const n=Q.ids.length;moreEndless(Q);if(Q.ids.length===n)break}
+  Q.re[id]=(Q.re[id]||0)+1;Q.ids.splice(Math.min(Q.i+P('missgap'),Q.ids.length),0,id)}; // relearning: a miss returns later in the session, these questions are long so not too soon
 function setFeel(Q,n){Q.feel=n;Q.conf=confOf(n)}
 // A timed block that ends early or runs out lists what was not reached as unanswered. Those are not graded.
 function endTimed(Q){for(const id of Q.ids.slice(Q.res.length))Q.res.push({id,ok:false,picked:null,ms:0,un:true,re:false,conf:null});Q.i=Q.ids.length;render();window.scrollTo(0,0)}
@@ -4149,7 +4153,7 @@ function simView(){
   tick=setInterval(()=>{nap();if(Q.paused)return;const r=left();if(r<=0)return simFinish();const e=$('#timer');if(e){e.textContent=fmt(r)+' left';e.classList.toggle('over',r<300)}},1000);
   const unans=Q.ids.filter(x=>Q.picks[x]==null),fl=Q.ids.filter(x=>Q.flags[x]);
   const pal=h('div',{class:'row',role:'navigation','aria-label':'Question palette'},Q.ids.map((x,i)=>h('button',{class:'chip'+(Q.picks[x]==null?'':' answered'),'aria-pressed':!Q.review&&i===Q.i,'aria-label':'Question '+(i+1)+(Q.picks[x]==null?', unanswered':', answered')+(Q.flags[x]?', flagged':''),onclick:()=>simGo(i)},(i+1)+(Q.flags[x]?'⚑':''))));
-  const head=h('div',{class:'qhead'},h('span',{},!Q.review&&[qnum(q),' · '],Q.title+(Q.review?' · review':' · '+(Q.i+1)+' of '+n)),
+  const head=h('div',{class:'qhead'},h('span',{},!Q.review&&[qhid(q,false),' · '],Q.title+(Q.review?' · review':' · '+(Q.i+1)+' of '+n)),
     h('span',{},h('span',{id:'timer',class:'timer'},fmt(Math.max(0,left()))+' left'),' ',!Q.review&&h('button',{onclick:()=>{Q.spent[id]=(Q.spent[id]||0)+Date.now()-Q.t0;Q.review=true;render()}},'Review all'),' ',pauseButton(Q),' ',askTwice('endsim','End without grading','Click again to lose these answers',leaveQuiz)));
   if(Q.review)return h('div',{class:'card'},head,
     h('h2',{},'Review'),h('p',{},(n-unans.length)+' of '+n+' answered · '+unans.length+' unanswered · '+fl.length+' flagged'),
@@ -4560,7 +4564,8 @@ function statsView(){
       high.length>0&&[h('h2',{},'Going well'),high.map(([k,o])=>line(k,o,null,()=>practiceSet(live().filter(q=>q.topic===k&&(!sj||subjOf(q)===sj)),k)))]]};
   // Weak spots: from all answers, newest counting most. Better or worse compares the last period with the one before.
   const weakSpots=()=>{
-    if(!learning())return [h('h2',{},'Weak spots'),h('div',{'data-weak':1},h('p',{class:'muted'},'Learning your weak spots is off. ',h('button',{onclick:()=>{setting('lean','on');render()}},'Turn on')))];
+    if(!learning())return [h('h2',{},'Weak spots'),h('div',{'data-weak':1},h('p',{class:'muted'},'Learning your weak spots is off. ',h('button',{onclick:()=>{setting('lean','on');render()}},'Turn on'))),
+      (low=>low.length>0&&[h('h2',{},'Work on these'),low.map(([k,o])=>line(k,o,null,()=>practiceSet(live().filter(q=>q.topic===k&&(!sj||subjOf(q)===sj)),k)))])([...by(now,topicOf)].filter(([,o])=>o.n>=4&&o.r/o.n<.8).sort((x,y)=>x[1].r/x[1].n-y[1].r/y[1].n).slice(0,3))];
     const s=spots(sj?H:S.hist),days=R==='all'?30:span,mineQ=q=>!sj||subjOf(q)===sj;
     const trend=test=>{const side=(a,b)=>{let n=0,m=0;H.forEach((e,i)=>{if(HD[i]>=a&&HD[i]<=b&&test(e)){n++;m+=e[2]?0:1}});return n>=4?m/n:null},x=side(today-days+1,today),y=side(today-2*days+1,today-days);
       return x==null||y==null?'too few answers to compare':x<y-.04?'getting better':x>y+.04?'getting worse':'no change'};
@@ -4706,7 +4711,7 @@ function pace(){
 }
 /* ---------- weak spots: what the answer history says to work on ---------- */
 // The kind of question, read from its own words. One question can be several kinds; a flashcard is none.
-const TYPES={passage:'passage',data:'figure or table',calc:'calculation',not:'“except / not / least”',design:'experiment design',apply:'scenario',recall:'plain recall'};
+const TYPES={passage:'passage-based',data:'figure or table',calc:'calculation',not:'“except / not / least”',design:'experiment design',apply:'scenario',recall:'plain recall'};
 const DESIGN=/\b(study design|(experimental|research) design|control (group|condition|experiment)|(added|better|best|negative|positive|appropriate) control|confound|(in)?dependent variable|placebo|blind(ed|ing)|random(ly|ized)? (assign|sampl)|correlational|longitudinal|cross-sectional(?! (area|shape))|which (of (the following|these) )?(experiments?|study|studies|designs?)\b|(would|to) (best |most directly )?test\b|researchers? (want|wish)|(internal|external|construct|test-retest) (validity|reliability))/i;
 const SCENE=/\b(a|an|one) ([\w-]+ ){0,2}(person|patient|student|child|infant|man|woman|researcher|scientist|worker|couple|teacher|parent|athlete|driver|employee|participant|hiker|diver)s?\b/i;
 const TYPED=new WeakMap(); // the Today page asks about every question many times
@@ -5600,7 +5605,7 @@ function quizView(){
         !Q.done&&h('button',{class:'x','aria-label':'Cross out choice '+'ABCDEF'[pos],'aria-pressed':!!sk[idx],onclick:()=>strike(idx)},'✕'))))];
   const split=q.passage||q.fig?rest=>cols(top,[ask,rest]):rest=>Q.done?cols([top,ask],rest):cols([top,ask,rest]); // with a passage, the question sits beside it
   return h('div',{class:'card quiz'},
-    h('div',{class:'qhead'},h('span',{},qnum(q),' · ',quizPlace(Q)),
+    h('div',{class:'qhead'},h('span',{},qhid(q,Q.done),' · ',quizPlace(Q)),
       studyBar(Q,q),h('span',{},Q.i>0&&!Q.timed&&h('button',{onclick:()=>go(-1)},'← Back'),' ',(Q.timed||P('clock')==='y')&&h('span',{id:'timer',class:'timer'},Q.timed?fmt(Math.max(0,Math.ceil((Q.deadline-Date.now())/1000)))+' left':fmt(Q.done?secs:Math.floor((Date.now()-Q.t0)/1000))),' ',pauseButton(Q),' ',endButton(Q))),
     split(Q.done?(ui.edit===q.id?editForm(q):!ans(q.id)?cramAfter(q,o,ok,Q):h('div',{class:'after'},
       h('p',{class:'verdict '+(ok?'good':'bad')},ok?(Q.conf==='g'?'Correct, but you guessed':'Correct'):'Incorrect. The answer is '+'ABCDEF'[o.indexOf(q.answer)]+'.'),nextSeen(q.id),
@@ -5720,7 +5725,7 @@ const aiExt=q=>aiCall(q.id,async()=>(await chat('You are a concise MCAT tutor. A
 function cardView(Q,q){
   const shown=Q.done||Q.picked!=null,e=ui.ai[q.id]||{};
   return h('div',{class:'card quiz'},
-    h('div',{class:'qhead'},h('span',{},qnum(q),' · ',quizPlace(Q)),
+    h('div',{class:'qhead'},h('span',{},qhid(q,Q.done),' · ',quizPlace(Q)),
       studyBar(Q,q),h('span',{},Q.i>0&&!Q.timed&&h('button',{onclick:()=>go(-1)},'← Back'),' ',endButton(Q))),
     (shown?cols:(a,b)=>cols([a,b]))([h('span',{class:'tag'},(P('topic')==='y'||Q.picked!=null||Q.done?SEC[q.section]+' · '+q.topic+' · ':'')+(q.ext?'External question':'Flashcard')),
     quizTools(Q,q),

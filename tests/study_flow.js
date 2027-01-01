@@ -11,7 +11,8 @@ const bar=()=>ev(()=>{const e=document.querySelector('.studybar');return {state:
 const answer=async right=>{await ev(r=>{const Q=ui.quiz,q=byId(Q.ids[Q.i]);Q.picked=r?q.answer:(q.answer+1)%q.choices.length;setFeel(Q,3);submit()},right)};
 await seed();
 // order
-const o=await ev(()=>todayQueue().map(id=>phase(ans(id))));
+// new ones without a passage: a passage set stays together on purpose, which would break the even spread
+const o=await ev(()=>{const was={...S.susp};for(const q of SAMPLE)if(q.passage&&!ans(q.id))S.susp[q.id]=true;const l=todayQueue().map(id=>phase(ans(id)));S.susp=was;return l});
 chk('learning and relearning first',o.slice(0,2).sort().join()==='Learning,Relearning',o);
 chk('new ones spread evenly among the reviews',o.slice(2).join()==='New,Young,New,Young,New,Young,New,Young,New',o);
 chk('reviews oldest first',await ev(()=>{const d=todayQueue().filter(id=>phase(ans(id))==='Young').map(id=>ans(id).due);return d.join()===[...d].sort((a,b)=>a-b).join()}));
@@ -59,4 +60,5 @@ await ev(()=>{ui.quiz=null;startSim('CP')});chk('a simulation has no bar',await 
 await seed();await ev(()=>{ui.tab='subjects';render()});await p.click('button[aria-label="Study today in Psychology"]');
 chk('study today from a subject',(await bar()).left.join()==='5,1,1,4');
 chk('a miss comes back 12 cards later, or as set',await ev(()=>{const at=n=>{S=blank();if(n)setting('missgap',n);pendingQ=null;const ids=SAMPLE.filter(q=>!q.card&&!q.passage).slice(0,30).map(q=>q.id);startQuiz(ids,'gap');const q=byId(ui.quiz.ids[0]);ui.quiz.picked=(q.answer+1)%q.choices.length;setFeel(ui.quiz,2);submit();const k=ui.quiz.ids.indexOf(q.id,1);ui.quiz=null;return k};const got=[at(),at(5),at(20)];return JSON.stringify(got)==='[12,5,20]'||got})===true);
+chk('endless: a late miss still waits its turn',await ev(()=>{S=blank();pendingQ=null;ui.quiz=null;startEndless('all');const Q=ui.quiz;if(!Q)return 'no start';Q.i=Q.ids.length-2;const id=Q.ids[Q.i],q=byId(id);Q.picked=(q.answer+1)%q.choices.length;setFeel(Q,2);render();submit();const k=ui.quiz.ids.indexOf(id,ui.quiz.i+1)-ui.quiz.i;ui.quiz=null;return k===12||k})===true);
 console.log(JSON.stringify({fail,errs}));await b.close();process.exit(fail.length||errs.length?1:0)})();

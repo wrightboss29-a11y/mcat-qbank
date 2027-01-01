@@ -25,7 +25,7 @@ chk('in the backup and the history sheet',await ev(()=>{S=blank();const q=SAMPLE
 // shown on the card, before and after, and copied in the order on screen
 await ev(()=>{S=blank();setting('topic','n');window.q=SAMPLE.find(q=>!q.card&&q.passage&&q.ex);S.notes[q.id]='my own note';startQuiz([q.id],'Copy')});
 const top=()=>ev(()=>$('.quiz .qhead').innerText.includes(numOf(window.q)));
-chk('number before answering',await top());chk('no copy before answering',!await p.$('[data-copy]'));
+chk('number before answering, without the subject when that is hidden',await ev(()=>{const [tag,n]=numOf(window.q).split(' '),x=$('.quiz .qhead').innerText;return x.includes(n)&&!x.includes(tag)}));chk('no copy before answering',!await p.$('[data-copy]'));
 await ev(()=>{ui.quiz.picked=(q.answer+1)%q.choices.length;setFeel(ui.quiz,3);submit()});chk('number after answering',await top());
 await p.click('button:text-is("Copy for AI")');await p.waitForSelector('button:text-is("Copied")');
 const text=await ev(()=>navigator.clipboard.readText()),shown=await ev(()=>[...document.querySelectorAll('.choice')].map(x=>x.querySelector('b').textContent+'. '+x.querySelector('span').textContent));
