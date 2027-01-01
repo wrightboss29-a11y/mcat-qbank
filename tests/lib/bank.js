@@ -24,10 +24,10 @@ function patch(text,fixes,byId){
 module.exports={patch};
 if(require.main===module)(async()=>{const[cmd,...a]=process.argv.slice(2),qs=await load();
   if(cmd==='split'){const size=+a[1]||70;fs.mkdirSync(a[0],{recursive:true});
-    const first=new Map(),sets=[];for(const q of [...qs].sort((x,y)=>x.subj<y.subj?-1:x.subj>y.subj?1:0)){const s=q.passage&&first.get(q.passage);if(s)s.push(q);else{const n=[q];sets.push(n);if(q.passage)first.set(q.passage,n)}}
+    const first=new Map(),sets=[];for(const q of qs.filter(q=>!q.id.startsWith('r11')).sort((x,y)=>x.subj<y.subj?-1:x.subj>y.subj?1:0)){const s=q.passage&&first.get(q.passage);if(s)s.push(q);else{const n=[q];sets.push(n);if(q.passage)first.set(q.passage,n)}}
     let b=[],n=0;const out=()=>{if(b.length)fs.writeFileSync(path.join(a[0],'batch-'+String(++n).padStart(2,'0')+'.json'),'[\n'+b.map(x=>JSON.stringify(x)).join(',\n')+'\n]');b=[]};
     for(const s of sets){if(b.length&&b.length+s.length>size)out();s.forEach((q,i)=>b.push({id:q.id,subj:q.subj,topic:q.topic,...(q.passage&&(i?{samePassageAs:s[0].id}:{passage:q.passage})),...(q.fig&&(i&&JSON.stringify(q.fig)===JSON.stringify(s[0].fig)?{sameFigureAs:s[0].id}:{figure:q.fig})),q:q.q,choices:q.choices,answer:q.answer,why:q.why,ex:q.ex}))}out();
-    console.log(qs.length+' questions in '+n+' batches');
+    console.log(sets.flat().length+' questions in '+n+' batches');
   }else if(cmd==='apply'){const fixes=a.flatMap(f=>JSON.parse(fs.readFileSync(f,'utf8'))),r=patch(fs.readFileSync(FILE,'utf8'),fixes,new Map(qs.map(q=>[q.id,q])));
     if(r.bad.length){console.log('Nothing written:\n'+r.bad.join('\n'));process.exit(1)}fs.writeFileSync(FILE,r.text);console.log(r.n+' fields changed in '+fixes.length+' questions');
   }else{console.log('split DIR [size] | apply FILE.json ...');process.exit(1)}

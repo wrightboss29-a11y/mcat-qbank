@@ -3719,7 +3719,13 @@ CP:{'Aromatic':'Aromatic compounds','Aromatics':'Aromatic compounds','Carbonyls'
 const merged=(sec,t)=>MERGE[sec]?.[t]||t;
 for(const q of SAMPLE){q.topic=merged(q.section,q.topic);
   if(q.subj==='PHY'&&!q.passage&&q.choices.filter(c=>/^[\s~≈+\-−–]*(about |approximately )?[\d(√π]/.test(c)).length>=3)q.subj='EQ'} // stand-alone physics questions whose choices are numbers: the ones you solve with an equation
-const bank=()=>[...SAMPLE,...S.custom];
+const everyQ=()=>[...SAMPLE,...S.custom]; // retired ones too: looking up by id, numbering, import checks
+// The 385 added in 1.11.0 (ids r11...) were replaced. One is offered only to someone who has touched it; the rest count nowhere.
+let histOf,histLen,histEnd,histIds;
+const offered=()=>{const H=S.hist;if(H!==histOf||H.length!==histLen||H.at(-1)!==histEnd){histOf=H;histLen=H.length;histEnd=H.at(-1);histIds=new Set(H.map(e=>e[1]))}
+  return({id})=>!id.startsWith('r11')||!!(S.answers[id]||S.notes[id]||S.flags[id]||S.tags[id]||S.susp[id]||S.bury[id]!=null||histIds.has(id))};
+const builtIns=()=>SAMPLE.filter(offered());
+const bank=()=>[...builtIns(),...S.custom];
 const daysLeft=()=>S.exam?Math.round((new Date(S.exam+'T00:00')-new Date().setHours(0,0,0,0))/864e5):null;
 const perDay=()=>S.perDay||NEW_PER_DAY;
 // cards = every answer given that day, repeats and cram included. done stays what the schedule and daily limit count.
@@ -3728,7 +3734,7 @@ function countAnswer(q,ms){const L=S.log[day()]||(S.log[day()]={done:0,ok:0,new:
 const streak=()=>{let d=day(),n=0;if(!doneToday(d))d--;while(doneToday(d)){n++;d--}return n};
 // S.custom is only ever appended to or replaced, so its identity and length tell when the index is stale.
 let idMap,idOf,idLen;
-const byId=id=>{if(idOf!==S.custom||idLen!==S.custom.length){idOf=S.custom;idLen=S.custom.length;idMap=new Map(bank().map(q=>[q.id,q]))}return idMap.get(id)};
+const byId=id=>{if(idOf!==S.custom||idLen!==S.custom.length){idOf=S.custom;idLen=S.custom.length;idMap=new Map(everyQ().map(q=>[q.id,q]))}return idMap.get(id)};
 const ans=id=>S.answers[id];
 // Leaving a box by pressing a button: redrawing at once would take the button away before the click lands.
 let held=false,waiting=false;
@@ -3935,7 +3941,7 @@ const syncText=()=>!macOk?'NOT saved to the disk. Free some space and keep the a
 /* ---------- the full backup and autosave. Every answer is already kept at once; on a timer both full copies are written: the progress file and, beside it, one file holding everything. ---------- */
 const questionOut=q=>JSON.stringify({id:q.id,number:numOf(q),subject:SUBJ[subjOf(q)],section:q.section,topic:q.topic,passage:q.passage,question:q.q,choices:q.choices,answer:q.answer,explanation:q.why,choiceReasons:q.ex,back:q.back});
 let builtIn,builtFor; // the built-in questions never change, so they are written out again only if a number does (a number tag)
-const builtInOut=()=>{const k=SAMPLE.map(numOf).join();if(k!==builtFor){builtFor=k;builtIn=SAMPLE.map(questionOut).join(',\n');bankSent=false}return builtIn};
+const builtInOut=()=>{const list=builtIns(),k=list.map(numOf).join();if(k!==builtFor){builtFor=k;builtIn=list.map(questionOut).join(',\n');bankSent=false}return builtIn};
 // The file is these two parts with the built-in questions between them, so the Mac app is handed that big part only once.
 function fullParts(){
   const t=day(),stages=Object.fromEntries(PHASES.map(x=>[x,0])),due={};let dueNow=0;
@@ -4088,7 +4094,7 @@ function checkData(){
 function problemReport(){
   const size=Math.round(JSON.stringify(S).length/1024);
   return ['MCAT QBank problem report','Version: '+VERSION+(window.mcatApp?' (Mac app)':' (browser)'),'System: '+navigator.userAgent,
-    'Built-in questions: '+SAMPLE.length+', own: '+S.custom.length,'Answered: '+Object.keys(S.answers).length+', history entries: '+S.hist.length+', saved data: '+size+' KB',
+    'Built-in questions: '+builtIns().length+', own: '+S.custom.length,'Answered: '+Object.keys(S.answers).length+', history entries: '+S.hist.length+', saved data: '+size+' KB',
     'Storage: '+(lsOk?'normal':'browser store full')+', sync: '+sync,'Options: '+JSON.stringify(S.opt),
     'Questions reported as wrong: '+(reported().map(id=>id+(S.notes[id]?' ('+S.notes[id].slice(0,200)+')':'')).join(', ')||'none'),
     'Recent errors:',...(errorLog().map(e=>e.at+' v'+e.v+' '+e.msg)),errorLog().length?'':'none','','What went wrong (write here): '].join('\n');
@@ -4251,7 +4257,7 @@ const tagNum=id=>{const t=tagsOf(id).find(t=>/^\d{1,4}$/.test(t));return t==null
 const hash=s=>{let n=2166136261;for(const c of s)n=Math.imul(n^c.charCodeAt(0),16777619);return n>>>0};
 // Built-in questions go first, in their own order, so ones added in a later version never move earlier numbers
 function numberAll(){
-  const mine={},taken=new Set(),over={},list=bank(); // over: where a subject that used up 001-999 has got to
+  const mine={},taken=new Set(),over={},list=everyQ(); // over: where a subject that used up 001-999 has got to
   for(const id in S.tags){const t=tagNum(id),q=t&&byId(id);if(q)mine[(S.nums[id]?.split(' ')[0]||NUMTAG[subjOf(q)])+' '+t]=id}
   if(!Object.keys(mine).length&&list.every(q=>S.nums[q.id]))return; // every save comes through here
   // a question you have not studied or written on gives up a number you then tagged another one with; a studied one keeps it
@@ -5958,7 +5964,7 @@ function importText(t,pack,update){
   if(!Array.isArray(arr))return 'Expected a JSON array of questions or a backup.';
   const items=arr.map(raw=>{const r=pack&&raw&&typeof raw==='object'&&!raw.pack?{...raw,pack}:raw;
     return{r,raw,q:r&&(typeof r.front==='string'||r.ext===true)?cleanCard(r):clean(r),rid:goodId(raw?.id)?raw.id:null}});
-  const have=new Set(bank().map(exactKey)),ids=new Set(bank().map(q=>q.id)),before=[...S.custom],byRef=new Map(),exact=new Map(),stems=new Map(),taken=new Set();
+  const have=new Set(everyQ().map(exactKey)),ids=new Set(everyQ().map(q=>q.id)),before=[...S.custom],byRef=new Map(),exact=new Map(),stems=new Map(),taken=new Set();
   for(const m of before){for(const k of[m.id,m.ref])if(k)byRef.set(fileId(k,m.pack),m);if(!exact.has(exactKey(m)))exact.set(exactKey(m),m);stems.set(m.q,[...stems.get(m.q)||[],m])}
   const inFile=new Set(items.map(x=>x.q&&exactKey(x.q))),mineNow=before.filter(m=>m.was!=null),sameFile=(m,q)=>m.was===fileSays(q)||!q.why&&m.was0===fileSays(q);
   let add=0,dup=0,upd=0,kept=0,lost=0,bad=[];
