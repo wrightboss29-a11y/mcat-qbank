@@ -114,6 +114,7 @@ button:disabled{opacity:.45;cursor:not-allowed}
 .resumebar{display:flex;align-items:center;justify-content:center;gap:12px;padding:6px 12px;border:1px solid var(--accent);border-radius:12px;background:var(--tint);font-size:14px}.resumebar span{min-width:0;overflow-wrap:anywhere}.resumebar button{flex:none;padding:5px 14px}
 .passage{font:400 17px/1.6 var(--serif);border-left:3px solid var(--line);padding-left:14px;white-space:pre-wrap;max-height:max(420px,calc(60vh/var(--z,1)));overflow:auto}
 .stem{font:400 20px/1.6 var(--serif)}
+.rate10{display:grid;grid-template-columns:repeat(5,1fr);gap:6px}.rate10 button{padding:8px 2px}.rate10 b,.rate10 small{display:block}.rate10 small{font-size:12px}
 .noted{padding:12px 0;border-top:1px solid var(--line)}.noted p{margin:6px 0}.notefold{margin:8px 0}.noted textarea,.notefold textarea{margin-top:4px}
 .flags{display:inline-flex;gap:4px}.flag{background:none;padding:3px 9px;opacity:.5}.flag[aria-pressed="true"]{opacity:1;background:var(--tint);border-color:currentColor}
 .f0{color:var(--muted)}.f1{color:#d64545}.f2{color:#d9822b}.f3{color:#3a9a5b}.f4{color:#3b6fd8}td .flag,.item .flag,.flag.bulk:not(:disabled){opacity:1}
@@ -3626,7 +3627,7 @@ addEventListener('unhandledrejection',e=>logError('promise: '+(e.reason&&e.reaso
 const HIST_MAX=15000; // newest reviews kept, about 45 bytes each, so storage stays small
 const BLOCKS_MAX=100; // newest Previous tests kept; each is {at, title, cram, r:[[id, choice or null, right, ms]]}
 const tsDay=t=>{const d=new Date(t);return Math.floor((t-d.getTimezoneOffset()*6e4-rollHour()*36e5)/864e5)};
-const blank=()=>({v:2,epoch:0,ts:0,answers:{},flags:{},notes:{},noteT:{},setT:{},custom:[],exam:'',log:{},exams:[],hist:[],time:{},cars:[],focus:[],susp:{},bury:{},tags:{},opt:{},prefs:{},nums:{},blocks:[]});
+const blank=()=>({v:2,epoch:0,ts:0,answers:{},flags:{},notes:{},noteT:{},setT:{},custom:[],exam:'',log:{},exams:[],hist:[],time:{},cars:[],focus:[],susp:{},bury:{},tags:{},opt:{},prefs:{},nums:{},blocks:[],noteD:{},noteR:{}});
 // Copies only well-typed fields, so a corrupt backup or stored copy cannot crash every page load.
 // Every number kept for a studied question, with what replaces it if it is damaged.
 const NUMS=[['ivl',1],['ease',2.5],['right',0],['wrong',0],['due',0],['ms',0],['t',0],['rl',0],['over',0],['base',1],['baseEase',2.5],['ld',0],['lb',0],['n',1],['e0',2.5],['feel',4],['rep',0],['fs',0],['fd',5],['ps',0],['pd',5],['pt',0]]; // fs, fd: FSRS stability and difficulty; ps, pd, pt: both before the last answer, and the days since the one before
@@ -3650,6 +3651,7 @@ const load=v=>{const b=blank();if(v&&typeof v==='object'&&!Array.isArray(v)){for
     return[id,n]}));
   if(!/^\d{4}-\d\d-\d\d$/.test(b.exam))b.exam='';
   b.notes=pairs(b.notes,x=>typeof x==='string');b.noteT=pairs(b.noteT,Number.isFinite);b.setT=pairs(b.setT,Number.isFinite);b.log=pairs(b.log,obj);b.nums=pairs(b.nums,x=>typeof x==='string'&&x.length<20);b.time=pairs(b.time,Number.isFinite);
+  b.noteD=pairs(b.noteD,Number.isInteger);b.noteR=pairs(b.noteR,r=>obj(r)&&Number.isInteger(r.step)&&Number.isFinite(r.due));
   b.cars=b.cars.filter(x=>obj(x)&&typeof x.d==='string'&&[x.t,x.c,x.n].every(a=>Array.isArray(a)&&a.every(Number.isFinite)));
   b.hist=b.hist.filter(e=>Array.isArray(e)&&e.length>=7&&typeof e[1]==='string'&&Number.isFinite(e[0])&&Number.isFinite(e[3])).slice(-HIST_MAX);
   b.blocks=b.blocks.filter(x=>obj(x)&&Number.isFinite(x.at)&&typeof x.title==='string'&&Array.isArray(x.r)&&x.r.every(e=>Array.isArray(e)&&typeof e[0]==='string')).slice(0,BLOCKS_MAX);
@@ -3770,6 +3772,9 @@ function merge(a,b){
   for(const id in {...o.notes,...n.notes,...m.noteT}){const a=n.notes[id],b=o.notes[id],ta=n.noteT?.[id]||0,tb=o.noteT?.[id]||0;
     if(ta||tb){const v=tb>ta?b:ta>tb?a:a??b;v==null?delete m.notes[id]:m.notes[id]=v;m.noteT[id]=Math.max(ta,tb)}
     else if(a!=null&&b!=null&&a!==b)m.notes[id]=a.includes(b)?a:b.includes(a)?b:a+'\n---\n'+b}
+  // A note keeps the earliest day it was written; a set of notes takes the side that reviewed it last.
+  m.noteD={...o.noteD,...n.noteD};for(const id in o.noteD)if(n.noteD?.[id]!=null)m.noteD[id]=Math.min(o.noteD[id],n.noteD[id]);
+  m.noteR={...o.noteR,...n.noteR};for(const d in o.noteR)if((o.noteR[d].last||0)>(n.noteR?.[d]?.last||0))m.noteR[d]=o.noteR[d];
   // Each setting takes the side that changed it last; with no time on either, a set value is never lost to an empty one.
   m.setT={...o.setT,...n.setT};m.opt={};m.prefs={};
   const pref={...PREFS,off:1,...o.prefs,...n.prefs};
@@ -4173,7 +4178,7 @@ const timeout=ms=>new Promise((_,r)=>setTimeout(r,ms));
 const lossy=(raw,n)=>{
   if(!raw||typeof raw!=='object'||Array.isArray(raw))return true;
   if(Object.entries(blank()).some(([k,b])=>raw[k]!=null&&(typeof raw[k]!==typeof b||Array.isArray(raw[k])!==Array.isArray(b))))return true; // the wrong kind of value is replaced by an empty one
-  return ['answers','notes','flags','tags','log','susp','bury','noteT','setT','time'].some(k=>Object.keys(raw[k]||{}).length>Object.keys(n[k]).length)
+  return ['answers','notes','flags','tags','log','susp','bury','noteT','noteD','noteR','setT','time'].some(k=>Object.keys(raw[k]||{}).length>Object.keys(n[k]).length)
     ||['custom','exams','cars','blocks'].some(k=>(raw[k]||[]).length>n[k].length)||Math.min((raw.hist||[]).length,HIST_MAX)>n.hist.length||(!!raw.exam&&!n.exam)
     ||Object.values(raw.answers||{}).some(a=>a&&NUMS.some(([k])=>a[k]!=null&&!Number.isFinite(a[k])));
 };
@@ -4855,6 +4860,7 @@ const exitTab=()=>ui.full&&ui.full.res.length<FULL.length?'today':ui.tab,leaveQu
 function render(){
   if(ui.quiz&&!wasQ){back={tab:ui.tab,y:window.scrollY};passAt=[]}wasQ=!!ui.quiz;
   applyPrefs();
+  if(loaded)tendNotes();
   if(!ui.quiz&&ui.full)keepFull(); // left part way: keep it so Today can offer the next section
   clearInterval(tick);snapQuiz();if(loaded)snapCars();drawnDay=day();
   // a "click again" that was not followed through does not wait for you on another screen
@@ -4892,7 +4898,7 @@ function header(){
 }
 function nav(){
   const tabs=[['today','Today'],['subjects','Subjects'],['practice','Practice'],['saved','Saved ('+Object.keys(S.flags).length+')'],['notes','Notes ('+noteIds().length+')'],['plan','Plan'],['stats','Stats'],['browse','Browse'],['exams','Exams'],['bank','Bank'],['settings','Settings']];
-  return h('div',{class:'tabs',role:'tablist'},tabs.map(([k,l])=>h('button',{role:'tab','aria-selected':!ui.quiz&&ui.tab===k,onclick:()=>{if(ui.quiz)return park(k);ui.tab=k;ui.msg='';ui.deck=ui.dry=ui.past=null;render()}},l)));
+  return h('div',{class:'tabs',role:'tablist'},tabs.map(([k,l])=>h('button',{role:'tab','aria-selected':!ui.quiz&&ui.tab===k,onclick:()=>{if(ui.quiz)return park(k);ui.tab=k;ui.msg='';ui.deck=ui.dry=ui.past=ui.nr=null;render()}},l)));
 }
 // Today has its own box for this, with Discard
 function resumeBar(){
@@ -5283,6 +5289,7 @@ function todayView(){
     optionsBlock(),
     ui.msg&&h('p',{class:'msg',role:'status'},ui.msg),
     relearnBanner(),
+    (n=>n>0&&h('div',{class:'row','data-notes-due':n},h('span',{},n+(n===1?' day':' days')+' of notes to review'),h('button',{onclick:()=>{ui.tab='notes';ui.msg='';ui.nr=null;render()}},'Review notes')))(notesToReview().length),
     pendingQ&&h('div',{class:'msg',role:'status'},h('p',{},'You have an unfinished session: '+pendingQ.Q.title+', question '+(pendingQ.Q.i+1)+(pendingQ.Q.endless?'':' of '+pendingQ.Q.ids.length)+'.'),
       h('div',{class:'row'},h('button',{class:'primary',onclick:resumeQ},'Resume'),askTwice('dropq','Discard','Click again to discard it',dropQ))),
     pendingF&&!pendingQ&&h('div',{class:'msg',role:'status'},h('p',{},'Full-length exam in progress: '+pendingF.res.length+' of 4 sections done.'),
@@ -5561,12 +5568,73 @@ const picBlock=q=>{if(P('pics')==='n')return null;const l=picsFor(q);return l.le
   h('figcaption',{},h('span',{class:'tag'},i?'The bigger picture':'The concept'),h('b',{},p.t),h('span',{},p.c),h('small',{class:'muted'},credit(p))))}))};
 // Notes: written under any question, and all listed with the question and its answer.
 const noteIds=()=>Object.keys(S.notes).filter(id=>String(S.notes[id]).trim()&&byId(id));
-function setNote(id,v){v.trim()?S.notes[id]=v:delete S.notes[id];S.noteT[id]=Math.max(Date.now(),(S.noteT[id]||0)+1);save()} // never goes back, whatever the other device's clock says
+function setNote(id,v){
+  // the day it was first written files it for review; editing, or clearing and retyping the same day, keeps that day
+  if(id in S.notes)S.noteD[id]??=noteDay(id);
+  else if(v.trim()&&!(S.noteD[id]!=null&&tsDay(S.noteT[id]||0)===day())){const d=S.noteD[id]=day();S.noteR[d]??={step:1,due:d+2}}
+  v.trim()?S.notes[id]=v:delete S.notes[id];S.noteT[id]=Math.max(Date.now(),(S.noteT[id]||0)+1);save()} // never goes back, whatever the other device's clock says
 const noteBox=(q,id='note')=>[h('label',{class:'muted',for:id},'Your note'),h('textarea',{id,rows:2,oninput:e=>setNote(q.id,e.target.value)},S.notes[q.id]||'')];
 // Before answering it stays folded, since a note can give the answer away.
 const noteFold=(Q,q)=>h('details',{class:'notefold',open:Q.noteOpen===q.id,ontoggle:e=>{Q.noteOpen=e.target.open?q.id:null}},
   h('summary',{class:'muted'},S.notes[q.id]?'Your note (may hint at the answer)':'Add a note'),noteBox(q));
 const answerText=q=>q.card?q.back:q.choices[q.answer];
+/* Reviewing your notes: the notes first written on one study day are a set, read that evening and again after growing gaps.
+   S.noteR[day]={step: which review is next, due: its day (0 = finished), last: day last reviewed, rate: 1 to 10}. */
+const NGAP=[2,7,10,14,28],NMULT={4:.5,5:.6,6:.8,8:1.5,9:2,10:3}; // days after each review when you rate it 7
+const noteDay=id=>S.noteD[id]??(S.noteT[id]?tsDay(S.noteT[id]):0); // 0: written before notes had a time
+const noteSets=()=>{const m=new Map();for(const id of noteIds()){const d=noteDay(id);m.has(d)||m.set(d,[]);m.get(d).push(id)}return new Map([...m].sort((a,b)=>a[0]-b[0]))};
+const noteRec=d=>S.noteR[d]||{step:1,due:d+2};
+const longDay=d=>nice(new Date(d*864e5).toISOString().slice(0,10));
+const setName=d=>d?'Notes from '+longDay(d):'Earlier notes';
+// The record after rating the set n out of 10 on day t. 1 to 3: again tomorrow. After the fifth later review it is finished.
+function noteRated(d,r,n,t=day()){const k=!r.last&&t<=d?0:r.step; // 0 is the read on the evening it was written
+  return{step:n<4?k:Math.min(k+1,6),due:n<4?t+1:k===5?0:t+Math.max(1,Math.round(NGAP[Math.min(k,4)]*(NMULT[n]||1))),last:t,rate:n}}
+// When a set is next wanted, or null. An exam ahead gets one last review two days before it and nothing after.
+function noteDue(d,r){const E=S.exam?Date.parse(S.exam)/864e5:0;if(!r.due)return null;
+  if(E<=day()||r.due<E)return r.due;
+  const x=Math.max(E-2,(r.last||d)+1);return r.last>=E-2||x>=E?null:x}
+const notesToReview=()=>[...noteSets()].filter(([d])=>{const x=noteDue(d,noteRec(d));return x!=null&&x<=day()});
+// Every set gets its place once. Sets already more than two days old start one a day, so old notes never all arrive together.
+function tendNotes(){const t=day(),need=[...noteSets()].filter(([d,ids])=>!S.noteR[d]||ids.some(id=>S.noteD[id]==null));
+  if(!need.length)return;
+  const clean=sigOf()===sig,taken=new Set(Object.values(S.noteR).filter(r=>!r.last).map(r=>r.due));
+  for(const[d,ids]of need){for(const id of ids)S.noteD[id]??=d;if(S.noteR[d])continue;let due=d+2;if(due<t)for(due=t;taken.has(due);)due++;taken.add(due);S.noteR[d]={step:1,due}}
+  if(clean)sig=sigOf(); // filing is not work of yours, so on its own it never makes this copy look newer than another
+  save()}
+// Each coming day that has notes due, if every review is rated 7.
+function notePlan(days=42){const t=day(),plan=new Map();
+  for(const[d]of noteSets()){let r=noteRec(d),x;while((x=noteDue(d,r))!=null&&Math.max(x,t)<t+days){const on=Math.max(x,t);plan.set(on,[...plan.get(on)||[],d]);r=noteRated(d,r,7,on)}}
+  return new Map([...plan].sort((a,b)=>a[0]-b[0]))}
+const openNoteSet=d=>{ui.nr=d;ui.msg='';render();window.scrollTo(0,0)};
+function rateNotes(d,n){const r=S.noteR[d]=noteRated(d,noteRec(d),n),x=noteDue(d,r);ui.nr=null;save();
+  ui.msg=setName(d)+': rated '+n+'. '+(x!=null?'Next review '+longDay(x)+'.':r.due?'No more reviews before your exam.':'That was the last review. Keep going from Finished below if you want it every 28 days.');render();window.scrollTo(0,0)}
+function noteReview(d,ids){
+  const r=noteRec(d),size=ids.length+(ids.length===1?' note':' notes');
+  return h('div',{class:'card','data-review':d},
+    h('div',{class:'row'},h('button',{onclick:()=>openNoteSet(null)},'Back'),h('h2',{},setName(d)),h('span',{class:'muted'},size)),
+    h('div',{class:'duo'},ids.map(id=>notedItem(byId(id)))),
+    h('h2',{},'How well did you feel about these? 1 to 10'),
+    h('p',{class:'muted'},'1 to 3: again tomorrow. 4 to 6: sooner. 7: as planned. 8 to 10: much later. Each button shows the next review.'),
+    h('div',{class:'rate10'},[1,2,3,4,5,6,7,8,9,10].map(n=>{const next=noteRated(d,r,n),x=noteDue(d,next),say=x!=null?longDay(x).replace(/^[^,]+, /,''):next.due?'none':'done';
+      return h('button',{'data-rate':n,class:n===7?'primary':'','aria-label':'Rate '+n+', next review '+say,onclick:()=>rateNotes(d,n)},h('b',{},n),h('small',{},say))})));
+}
+// The top of the Notes tab: what to review now, then the days ahead.
+function noteSchedule(sets){
+  const t=day(),plan=notePlan(),row=(d,ids,note,label,run)=>h('div',{class:'item','data-set':d},h('div',{},h('b',{},setName(d)),h('p',{class:'muted'},ids.length+(ids.length===1?' note':' notes')+(note?' · '+note:''))),h('button',{class:label==='Review'?'primary':'',onclick:run},label));
+  const due=notesToReview(),tonight=sets.has(t)&&!S.noteR[t]?.last?[t,sets.get(t)]:null,done=[...sets].filter(([d])=>S.noteR[d]&&!S.noteR[d].due);
+  return [h('h2',{},'Review'),
+    ui.msg&&h('p',{class:'msg',role:'status'},ui.msg),
+    h('div',{},due.map(([d,ids])=>row(d,ids,(x=>x<t?'overdue since '+longDay(x):'due today')(noteDue(d,noteRec(d))),'Review',()=>openNoteSet(d))),
+      tonight&&row(...tonight,'written today, rating is optional','Read',()=>openNoteSet(t))),
+    !due.length&&h('p',{class:'muted'},'No notes due today.'+(plan.size?' Next: '+longDay(plan.keys().next().value)+'.':'')),
+    done.length>0&&h('details',{},h('summary',{class:'muted'},'Finished ('+done.length+')'),done.map(([d,ids])=>row(d,ids,'','Keep going',()=>{S.noteR[d]={...S.noteR[d],due:t+28};ui.msg=setName(d)+': every 28 days, next '+longDay(t+28)+'.';save();render()}))),
+    h('h2',{},'Plan'),
+    h('p',{class:'muted'},'The next 42 days, if you rate every review 7. Other ratings move the dates.'),
+    plan.size?h('div',{class:'scroll tall'},h('table',{'data-plan':1},h('tr',{},['Day','Review','Notes'].map(x=>h('th',{},x))),
+      [...plan].map(([on,ds])=>h('tr',{},h('td',{},on===t?'Today':longDay(on)),h('td',{},ds.map(d=>h('div',{},setName(d)))),h('td',{},ds.map(d=>h('div',{},sets.get(d).length)))))))
+      :h('p',{class:'muted'},'Nothing scheduled.'),
+    h('h2',{},'All notes')];
+}
 const notedItem=q=>h('div',{class:'noted','data-note':q.id},
   h('span',{class:'tag'},qnum(q),' · ',SUBJ[subjOf(q)]+' · '+q.topic),
   q.passage&&h('details',{},h('summary',{class:'muted'},'Passage'),passageView(q)),
@@ -5578,10 +5646,12 @@ const notedItem=q=>h('div',{class:'noted','data-note':q.id},
   h('div',{class:'row'},h('button',{onclick:()=>startQuiz([q.id],'Notes',false,{peek:true})},'Practice this'),copyButton(q)));
 function notesView(){
   const N=ui.nv||(ui.nv={kw:'',subj:'',n:30});
-  const all=noteIds();
+  const all=noteIds(),sets=noteSets();
+  if(ui.nr!=null&&sets.has(ui.nr))return noteReview(ui.nr,sets.get(ui.nr));
   if(!all.length)return h('div',{class:'card'},h('p',{},'No notes yet. Open any question and write under “Your note”; it will be listed here with the question and its answer.'));
   const match=searchFilter(N.kw),rows=all.map(byId).filter(q=>(!N.subj||subjOf(q)===N.subj)&&match(q)).sort(BSORT.subject);
   return h('div',{class:'card'},
+    noteSchedule(sets),
     h('input',{id:'nk','aria-label':'Search notes',placeholder:'Search your notes and their questions',value:N.kw,style:'width:100%',...liveInput(v=>{if(v===N.kw)return false;N.kw=v;N.n=30})}),
     h('div',{class:'row'},h('label',{class:'muted',for:'nsubj'},'Subject ',h('select',{id:'nsubj',onchange:e=>{N.subj=e.target.value;N.n=30;render()}},h('option',{value:''},'Any subject'),Object.entries(SUBJ).map(([k,l])=>h('option',{value:k,selected:N.subj===k},l)))),
       (l=>h('button',{class:'primary',disabled:!l.length,onclick:()=>startQuiz(shuffle(l),'Notes')},'Practice these '+l.length))(rows.filter(q=>!S.susp[q.id]).map(q=>q.id))),
@@ -5835,7 +5905,7 @@ function bankView(){
     backupRows(),
     h('p',{class:'msg',id:'msg',role:'status'},ui.msg),undoAdd(),
     ui.askRestore&&h('div',{class:'row'},h('button',{class:'primary',onclick:async()=>{const{t}=ui.askRestore;ui.askRestore=null;await seeOther();ui.msg=importText(t);if(ui.imp===t)ui.imp='';render()}},'Replace my progress with '+(ui.askRestore.name==='The pasted text'?'the pasted backup':ui.askRestore.name)),h('button',{onclick:()=>{ui.askRestore=null;ui.msg='Nothing was changed.';render()}},'Cancel'),h('span',{class:'muted'},'A copy of your current progress is kept first.')),
-    h('button',{onclick:async e=>{if(e.detail>1)return;if(!ui.confirmReset){ui.confirmReset=true;render();return}await seeOther();autosave();keep('safety','before reset');S={...blank(),custom:S.custom,exam:S.exam,opt:S.opt,prefs:S.prefs,notes:S.notes,noteT:S.noteT,exams:S.exams,cars:S.cars,focus:S.focus,perDay:S.perDay,setT:S.setT,nums:S.nums,
+    h('button',{onclick:async e=>{if(e.detail>1)return;if(!ui.confirmReset){ui.confirmReset=true;render();return}await seeOther();autosave();keep('safety','before reset');S={...blank(),custom:S.custom,exam:S.exam,opt:S.opt,prefs:S.prefs,notes:S.notes,noteT:S.noteT,noteD:S.noteD,noteR:S.noteR,exams:S.exams,cars:S.cars,focus:S.focus,perDay:S.perDay,setT:S.setT,nums:S.nums,
       // your own tags and suspensions stay; the ones the app made from misses go with the misses
       susp:Object.fromEntries(Object.entries(S.susp).filter(([id])=>!S.tags[id]?.includes('leech'))),tags:Object.fromEntries(Object.entries(S.tags).map(([id,t])=>[id,t.filter(x=>x!=='leech')]).filter(([,t])=>t.length)),epoch:Math.max(Date.now(),(S.epoch||0)+1)};pendingQ=null; // a full-length exam you were part way through is left to finish
       ui.confirmReset=false;save(true);autosave();render()}},ui.confirmReset?'Click again to erase answers, history, study time and flags (everything you typed stays)':'Reset progress')]));
