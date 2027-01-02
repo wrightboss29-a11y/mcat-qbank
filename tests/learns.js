@@ -63,7 +63,7 @@ const up=await ev(()=>{S=blank();ui.sr='30';ui.ssj='';const g=pool('Genetics'),o
   for(let i=0;i<5;i++)o.slice(0,8).forEach(q=>put(q,1,true));g.slice(0,30).forEach(q=>put(q,1,true)); // Circuits only faded: nothing since
   S.hist.sort((a,b)=>a[0]-b[0]);Object.assign(ui,{tab:'stats',sv:'overview'});render();return [...document.querySelectorAll('[data-up]')].map(x=>x.dataset.up+' '+x.innerText.replace(/\s+/g,' '))});
 chk('Circuits was weak and is not now',await ev(()=>names(spots(S.hist,14*86400).weak).includes('topic:Circuits')&&!names(spots(S.hist).weak).includes('topic:Circuits')));
-chk('got stronger needs enough answers since',up.some(x=>x.startsWith('topic:Optics Optics Was: missed 10 in 10. Last 14 days: missed 0 in 10 of 40'))&&!up.some(x=>x.startsWith('topic:Circuits')),up);
+chk('got stronger needs enough answers since',up.some(x=>x.startsWith('topic:Optics Optics Was: missed 10 in 10. Your last 40 answers (14 days): you miss 0 in 10'))&&!up.some(x=>x.startsWith('topic:Circuits')),up);
 for(const w of[320,390,1100]){await p.setViewportSize({width:w,height:800});for(const s of['overview','reviews','habits']){const o=await ev(s=>{ui.sv=s;render();return document.documentElement.scrollWidth-innerWidth},s);chk('no sideways scroll '+w+' '+s,o<=1,o)}}
 const ms=await ev(()=>{const id=SAMPLE.map(q=>q.id);S.hist=[];for(let i=0;i<HIST_MAX;i++)S.hist.push([Math.round(Date.now()/1e3)-(HIST_MAX-i)*900,id[i%id.length],i%3?1:0,400,'s',5,0,3]);const t=performance.now();spots(S.hist);return performance.now()-t});
 chk('a full history is scored quickly: '+Math.round(ms)+' ms',ms<300);

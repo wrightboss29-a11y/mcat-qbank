@@ -5452,7 +5452,7 @@ function statsView(){
       (sure||marked>=3)&&h('h3',{},'How you miss'),
       sure&&row('You miss '+Math.round(sure.rate*10)+' in 10 answers you were sure of',sure.n+' sure answers · '+trend(e=>e[4]==='s'),live().filter(q=>mineQ(q)&&ans(q.id)?.over>0&&ans(q.id).last==='w'),'sure but wrong'),
       marked>=3&&row('Your most common reason for a miss: '+top[0],top[1].n+' of '+marked+' misses you gave a reason for',live().filter(q=>mineQ(q)&&ans(q.id)?.cause===top[0]),top[0]),
-      up.length>0&&[h('h3',{},'Got stronger'),up.map(([o,n])=>h('div',{class:'item','data-up':o.dim+':'+o.key},h('div',{},h('p',{},spotTitle(o)),h('p',{class:'muted'},'Was: '+was(o)+'. Last 14 days: missed '+Math.round(n.rate*10)+' in 10 of '+n.n+' answers.'))))])]};
+      up.length>0&&[h('h3',{},'Got stronger'),up.map(([o,n])=>h('div',{class:'item','data-up':o.dim+':'+o.key},h('div',{},h('p',{},spotTitle(o)),h('p',{class:'muted'},'Was: '+was(o)+'. Your last '+n.n+' answers (14 days): you miss '+Math.round(n.rate*10)+' in 10.'))))])]};
   const accuracy=()=>{
     if(!now.length)return none('No graded answers in '+period+' yet.');
     const S1=by(now,ofQ(q=>sj?q.topic:subjOf(q))),S0=by(past,ofQ(q=>sj?q.topic:subjOf(q))),name=k=>sj?k:SUBJ[k],pickQ=k=>live().filter(q=>sj?subjOf(q)===sj&&q.topic===k:subjOf(q)===k);
