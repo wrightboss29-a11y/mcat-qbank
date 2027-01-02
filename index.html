@@ -5023,18 +5023,20 @@ function statsView(){
       return x==null||y==null?'too few answers to compare':x<y-.04?'getting better':x>y+.04?'getting worse':'no change'};
     const row=(title,says,pool,name)=>h('div',{class:'item'},h('div',{},h('p',{},title),h('p',{class:'muted'},says)),
       pool.length>0&&h('div',{class:'row'},h('button',{'aria-label':'Practice '+name,onclick:()=>practiceSet(pool,name)},'Practice')));
-    const spot=o=>{const t=inSpot(o),name=spotName(o),title='You miss '+Math.round(o.rate*10)+' in 10 '+(o.dim==='cat'?'questions in '+name:name+' questions');
-      return row(title,o.n+' answers · '+trend(e=>{const q=byId(e[1]);return !!q&&t(q)}),live().filter(q=>!q.card&&!q.ext&&mineQ(q)&&t(q)),name)};
+    const spot=o=>{const t=inSpot(o),name=spotName(o),miss='You miss '+Math.round(o.rate*10)+' in 10',title=o.soft?spotTitle(o)+': often right but '+o.soft:miss+' '+(o.dim==='cat'?'questions in '+name:name+' questions');
+      return row(title,(o.soft?miss+' · ':'')+o.n+' answers · '+trend(e=>{const q=byId(e[1]);return !!q&&t(q)}),live().filter(q=>!q.card&&!q.ext&&mineQ(q)&&t(q)),name)};
     const groups_=[['Topics',['topic'],3],['Kinds of question',['type','lvl'],3],['Subjects and categories',sj?['cat']:['subj','cat'],2]].map(([t,d,n])=>[t,s.weak.filter(o=>d.includes(o.dim)).slice(0,n)]).filter(g=>g[1].length);
+    const up=gotStronger(sj?H:S.hist).filter(([o])=>!sj||o.dim!=='subj').slice(0,5),was=o=>o.soft?'often right but '+o.soft:'missed '+Math.round(o.rate*10)+' in 10';
     const sure=s.sure&&s.sure.n>=ENOUGH&&s.sure.rate>=.15?s.sure:null;
     const why={};for(const q of all){const a=ans(q.id);if(a?.cause&&a.wrong){const o=why[a.cause]||(why[a.cause]={w:0,n:0});o.n++;o.w+=.5**(Math.max(0,today-(a.ld??today))/30)}}
     const top=Object.entries(why).sort((x,y)=>y[1].w-x[1].w)[0],marked=Object.values(why).reduce((t,o)=>t+o.n,0);
     return [h('h2',{},'Weak spots'),h('div',{'data-weak':1},
-      groups_.length||sure?h('p',{class:'muted'},'From all your answers, newest counting most. Better or worse compares the last '+days+' days with the '+days+' before.'):none('Weak spots show up after '+ENOUGH+' answers in a topic or kind of question.'),
+      groups_.length||sure?h('p',{class:'muted'},'From all your answers, newest counting most. Right answers that were guessed, rated low or slow count partly against a spot, and sure wrong ones count extra. Better or worse compares the last '+days+' days with the '+days+' before.'):none('Weak spots show up after '+ENOUGH+' answers in a topic or kind of question.'),
       groups_.map(([t,l])=>[h('h3',{},t),l.map(spot)]),
       (sure||marked>=3)&&h('h3',{},'How you miss'),
       sure&&row('You miss '+Math.round(sure.rate*10)+' in 10 answers you were sure of',sure.n+' sure answers · '+trend(e=>e[4]==='s'),live().filter(q=>mineQ(q)&&ans(q.id)?.over>0&&ans(q.id).last==='w'),'sure but wrong'),
-      marked>=3&&row('Your most common reason for a miss: '+top[0],top[1].n+' of '+marked+' misses you gave a reason for',live().filter(q=>mineQ(q)&&ans(q.id)?.cause===top[0]),top[0]))]};
+      marked>=3&&row('Your most common reason for a miss: '+top[0],top[1].n+' of '+marked+' misses you gave a reason for',live().filter(q=>mineQ(q)&&ans(q.id)?.cause===top[0]),top[0]),
+      up.length>0&&[h('h3',{},'Got stronger'),up.map(([o,n])=>h('div',{class:'item','data-up':o.dim+':'+o.key},h('div',{},h('p',{},spotTitle(o)),h('p',{class:'muted'},'Was: '+was(o)+'. Last 14 days: missed '+Math.round(n.rate*10)+' in 10 of '+n.n+' answers.'))))])]};
   const accuracy=()=>{
     if(!now.length)return none('No graded answers in '+period+' yet.');
     const S1=by(now,ofQ(q=>sj?q.topic:subjOf(q))),S0=by(past,ofQ(q=>sj?q.topic:subjOf(q))),name=k=>sj?k:SUBJ[k],pickQ=k=>live().filter(q=>sj?subjOf(q)===sj&&q.topic===k:subjOf(q)===k);
@@ -5210,20 +5212,34 @@ const SPOTS={subj:q=>[subjOf(q)],topic:q=>[q.topic],cat:q=>[catOf(q)],lvl:q=>[LV
 const inSpot=o=>q=>SPOTS[o.dim](q).includes(o.key);
 const spotName=o=>o.dim==='type'?TYPES[o.key]:o.dim==='lvl'?LVL[o.key].toLowerCase():o.dim==='subj'?SUBJ[o.key]:o.dim==='cat'?catLabel(o.key):o.key;
 /* Miss rates from the answers. One counts half as much for every 30 days of age. The score that ranks them is pulled toward the overall rate, as if
-   SHRINK more answers at that rate had been given, and nothing is called weak before ENOUGH answers. 'sure' is the answers marked sure. */
+   SHRINK more answers at that rate had been given, and nothing is called weak before ENOUGH answers. 'sure' is the answers marked sure.
+   For the ranking only (rate stays true misses): a right answer guessed or rated 1-2 is half a miss, one over 1.5x the time target a quarter,
+   and a sure wrong one weighs 1.5. soft says when that shaky share is the bigger part. */
 const HALF=30*86400,SHRINK=6,ENOUGH=6;
 let spotMemo={};
-function spots(hist){
-  const l=hist.at(-1),key=hist.length+'|'+l?.[0]+'|'+l?.[1]+'|'+day();
-  if(spotMemo.hist===hist&&spotMemo.key===key)return spotMemo.v; // one page asks many times
-  const now=Date.now()/1e3,G=new Map(),kinds=new Map();let W=0,M=0;
-  const add=(dim,k,w,miss)=>{let o=G.get(dim+':'+k);if(!o)G.set(dim+':'+k,o={dim,key:k,n:0,w:0,m:0});o.n++;o.w+=w;o.m+=miss*w};
-  for(const e of hist){const q=!e[8]&&byId(e[1]);if(!q)continue;const w=.5**(Math.max(0,now-e[0])/HALF),miss=e[2]?0:1;W+=w;M+=miss*w;
+function spots(hist,ago=0){ // ago: as things stood that many seconds back
+  const l=hist.at(-1),key=hist.length+'|'+l?.[0]+'|'+l?.[1]+'|'+day()+'|'+TARGET_S;
+  if(!ago&&spotMemo.hist===hist&&spotMemo.key===key)return spotMemo.v; // one page asks many times
+  const now=Date.now()/1e3-ago,G=new Map(),kinds=new Map();let R=0,RW=0;
+  const add=(dim,k,w,miss,boost,unsure,slow)=>{let o=G.get(dim+':'+k);if(!o)G.set(dim+':'+k,o={dim,key:k,n:0,w:0,m:0,r:0,rw:0,unsure:0,slow:0});
+    o.n++;o.w+=w;o.m+=miss*w;o.rw+=w*boost;o.r+=(miss*boost+unsure+slow)*w;o.unsure+=unsure*w;o.slow+=slow*w};
+  for(const e of hist){const q=!e[8]&&!(ago&&e[0]>now)&&byId(e[1]);if(!q)continue;const w=.5**(Math.max(0,now-e[0])/HALF),miss=e[2]?0:1,boost=miss&&e[4]==='s'?1.5:1;
+    let unsure=!miss&&(e[4]==='g'||e[7]===1||e[7]===2)?.5:0,slow=!miss&&e[3]>TARGET_S*15?.25:0;if(unsure)slow=0; // e[3] is in tenths of a second
+    R+=(miss*boost+unsure+slow)*w;RW+=w*boost;
     let of_=kinds.get(q);if(!of_)kinds.set(q,of_=Object.entries(SPOTS).flatMap(([d,f])=>f(q).filter(Boolean).map(k=>[d,k])));
-    for(const[d,k]of of_)add(d,k,w,miss);if(e[4]==='s')add('sure','s',w,miss)}
-  const all=W?M/W:0,list=[...G.values()].map(o=>({...o,rate:o.m/o.w,score:(o.m+SHRINK*all)/(o.w+SHRINK)})).sort((a,b)=>b.score-a.score);
+    for(const[d,k]of of_)add(d,k,w,miss,boost,unsure,slow);if(e[4]==='s')add('sure','s',w,miss,boost,unsure,slow)}
+  const all=RW?R/RW:0,list=[...G.values()].map(o=>({...o,rate:o.m/o.w,score:(o.r+SHRINK*all)/(o.rw+SHRINK),
+    soft:o.unsure+o.slow>o.r-o.unsure-o.slow?(o.unsure>=o.slow?'not sure':'slow'):''})).sort((a,b)=>b.score-a.score);
   const v={list,sure:list.find(o=>o.dim==='sure'),weak:list.filter(o=>o.dim!=='sure'&&o.n>=ENOUGH&&o.score>=.2&&o.score>=all-1e-9)};
-  spotMemo={hist,key,v};return v;
+  if(!ago)spotMemo={hist,key,v};return v;
+}
+const spotTitle=o=>{const n=spotName(o)+(o.dim==='type'||o.dim==='lvl'?' questions':'');return n[0].toUpperCase()+n.slice(1)};
+const spotWhy=o=>o.soft?'Often right but '+o.soft+' (you miss '+Math.round(o.rate*10)+' in 10)':'You miss '+Math.round(o.rate*10)+' in 10';
+// Weak on the answers up to two weeks ago and not now, with at least 4 answers since, so silence is never counted as progress.
+function gotStronger(hist){
+  const ago=14*86400,id=o=>o.dim+':'+o.key,map=l=>new Map(l.map(o=>[id(o),o]));
+  const now=spots(hist),cur=map(now.list),weak=map(now.weak),since=map(spots(hist.filter(e=>e[0]>Date.now()/1e3-ago)).list);
+  return spots(hist,ago).weak.filter(o=>since.get(id(o))?.n>=4&&!weak.has(id(o))&&cur.get(id(o)).score<o.score).map(o=>[o,since.get(id(o))]);
 }
 // The one switch for all of it (Settings, Study). Off: study and the drills work as they did in 1.9.0.
 const learning=()=>P('lean')==='on';
@@ -5281,6 +5297,13 @@ function optionsBlock(){
     h('label',{class:'muted',for:'o-fuzz'},h('input',{id:'o-fuzz',type:'checkbox',checked:O.fuzz,onchange:e=>set('fuzz',e.target.checked)}),' Vary review gaps slightly so questions learned together do not always return together'),
     h('p',{class:'muted'},'Higher retention means more reviews. A subject can have its own retention and daily limits: press the gear beside its name. Changes apply to the next answer you give.'));
 }
+// The weak topics and kinds study leans on, worst first, each with what there is to practice.
+function spotList(){
+  if(!learning())return null;
+  const pool=live().filter(q=>!q.card&&!q.ext),l=weakTargets().sort((a,b)=>b.score-a.score).map(o=>[o,pool.filter(inSpot(o))]).filter(([,p])=>p.length).slice(0,3);
+  return l.length>0&&h('div',{'data-spots':1},l.map(([o,p])=>h('div',{class:'item'},h('div',{},h('p',{},spotTitle(o)),h('p',{class:'muted'},spotWhy(o))),
+    h('button',{'aria-label':'Practice '+spotName(o),onclick:()=>practiceSet(p,spotName(o))},'Practice'))));
+}
 function todayView(){
   const ws=weakSet(),due=dueIds(),q=todayQueue(),c=counts(),mine=Object.keys(SUBJ).filter(k=>deck(k).new!=null);
   const wk=[...Array(7)].map((_,i)=>{const d=day()+i+1,n=bank().filter(x=>!S.susp[x.id]&&ans(x.id)&&ans(x.id).due===d).length;
@@ -5303,6 +5326,7 @@ function todayView(){
       :due.length?h('p',{},'Review limit reached for today. '+due.length+' still due. Raise the limit in Study options, or leave them for tomorrow.')
       :h('p',{},finalWeek()?'Nothing due and nothing to redo. Rest.':'Nothing due and no new questions left for today. Use Practice for extra questions or add more in Bank.'),
     ws.ids.length>0&&h('button',{onclick:()=>startQuiz(ws.ids,'Weak topics')},(learning()?'Drill weak spots: ':'Drill weak topics: ')+ws.weak.join(', ')+' ('+ws.ids.length+')'),
+    spotList(),
     (ov=>ov.length>0&&h('button',{onclick:()=>startQuiz(ov,'Sure but wrong')},'Drill confident mistakes ('+ov.length+')'))(live().filter(x=>ans(x.id)?.over>0&&ans(x.id).last==='w'&&ans(x.id).due<day()+300).map(x=>x.id)),
     (c=>c[0]+c[1]>=10&&c[0]/(c[0]+c[1])<.8&&h('p',{class:'muted'},'Calibration: only '+Math.round(100*c[0]/(c[0]+c[1]))+'% of your Sure answers were right. Slow down and check your reasoning before you mark Sure.'))(bank().reduce((t,x)=>{const v=ans(x.id)?.conf?.s;return v?[t[0]+v[0],t[1]+v[1]]:t},[0,0])),
     h('div',{class:'row'},

@@ -5,7 +5,7 @@ const {chromium}=require('playwright');const URL=require('./lib/serve');
 const open=async(ctx,init)=>{const p=await ctx.newPage();p.on('pageerror',e=>errs.push(String(e)));if(init)await init(p);await p.goto(URL);await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);await p.waitForFunction(()=>document.querySelector('#app').children.length>0);await p.waitForTimeout(150);return p};
 const fill=p=>p.evaluate(()=>{const q=SAMPLE.filter(x=>!x.card);for(let i=0;i<60;i++)grade(q[i],i%4!==0,3000,'gus'[i%3]);S.notes[q[1].id]='my note';S.flags[q[2].id]=true;addTag(q[3].id,'mine');S.susp[q[4].id]=true;S.bury[q[5].id]=day()+1;S.opt={ret:.85};S.exam='2027-01-15';S.perDay=15;
   S.exams.push({id:'e1',name:'PE1',date:'2026-12-12',s:{CP:125,CARS:124,BB:126,PS:127},total:502});S.cars.push({d:'2026-12-20',t:[60,70,80],c:[5,4,6],n:[6,6,6]});S.time[day()]=900;
-  importText(JSON.stringify([{section:'BB',topic:'Mine',q:'My own question?',choices:['a','b','c','d'],answer:1,why:'w'},{front:'f',back:'b'}]));save()});
+  importText(JSON.stringify([{section:'BB',topic:'Mine',q:'My own question?',choices:['a','b','c','d'],answer:1,why:'w'},{front:'f',back:'b'}]));save();render()}); // a screen is always drawn after a change, which is when old notes are filed for review
 const state=p=>p.evaluate(()=>{const o={...S};delete o.ts;delete o.time;return JSON.stringify(o)});
 const fresh=()=>b.newContext();
 // 1. everything survives a reload, including fields a newer version might add
