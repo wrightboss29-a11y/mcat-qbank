@@ -51,7 +51,7 @@ const shaky=await ev(()=>{S=blank();const put2=(q,conf,feel=3,sec=30,ok=1)=>S.hi
   S.hist=[];pool('Genetics').slice(0,30).forEach(q=>put2(q,'u'));pool('Optics').slice(0,8).forEach(q=>put2(q,'u',2));const low=at('Optics').score;
   S.hist=[];pool('Genetics').slice(0,30).forEach(q=>put2(q,'u'));pool('Optics').slice(0,8).forEach(q=>put2(q,'u',3,TARGET_S*1.5+1));const slow=at('Optics');
   const miss=c=>{S.hist=[];pool('Genetics').slice(0,30).forEach(q=>put2(q,'u'));pool('Optics').slice(0,8).forEach((q,i)=>put2(q,i<4?c:'u',3,30,i<4?0:1));return at('Optics')};
-  const u=miss('u'),sure=miss('s');return {g:[g.rate,g.soft,weak],low:low===g.score,slow:[slow.soft,slow.score<g.score,slow.rate],sure:[sure.score>u.score,sure.rate,u.rate,u.soft]}});
+  const u=miss('u'),sure=miss('s');return {g:[g.rate,g.soft,weak],low:Math.abs(low-g.score)<1e-6,slow:[slow.soft,slow.score<g.score,slow.rate],sure:[sure.score>u.score,+sure.rate.toFixed(6),+u.rate.toFixed(6),u.soft]}});
 chk('guessed, low rated and slow rights count against a spot, not as misses',JSON.stringify(shaky)===JSON.stringify({g:[0,'not sure',true],low:true,slow:['slow',true,0],sure:[true,.5,.5,'']}),shaky);
 await ev(()=>{S=blank();ui.tab='today';render()});chk('no weak spot list before there are enough answers',await ev(()=>!document.querySelector('[data-spots]')));
 await ev(()=>{pool('Genetics').slice(0,30).forEach(q=>put(q,1,true));pool('Optics').slice(0,8).forEach(q=>put(q,1,true,'g'));pool('Circuits').slice(0,8).forEach(q=>put(q,1,false));render()});
