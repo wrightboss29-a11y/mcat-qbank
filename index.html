@@ -4557,7 +4557,8 @@ function settingsView(){
       old.length?[h('p',{class:'muted'},'Copies taken before each update:'),old.slice(0,5).map(b=>h('div',{class:'row'},h('button',{onclick:e=>{if(e.detail>1)return;if(ui.confirmBak!==b.k){ui.confirmBak=b.k;return render()}ui.confirmBak=null;seeOther().then(()=>{ui.msg=importText(b.json);render()})}},
         ui.confirmBak===b.k?'Click again to replace current progress':b.why.replace('before update to ','Before version ')+' · '+b.d+' · '+b.n+' answers')))]:h('p',{class:'muted'},'A copy is taken automatically before each new version runs.')),
     h('details',{class:'card'},h('summary',{},'Picture credits ('+Object.keys(PICS).length+')'),h('p',{class:'muted'},'Pictures in explanations come from Wikimedia Commons and keep their own licences. They were only made smaller.'),h('ul',{},Object.values(PICS).map(p=>h('li',{},p.t+'. ',h('span',{class:'muted'},credit(p)))))),
-    card('What is new in '+VERSION,h('ul',{},['1.12.1: a question you miss now waits until tomorrow, and the daily review limit never pushes it back. Settings, Study, can turn same-day retries back on.',
+    card('What is new in '+VERSION,h('ul',{},['1.12.1: Practice lets you pick any mix of subjects (Biology and Biochemistry apart) and of difficulties.',
+      '1.12.1: a question you miss now waits until tomorrow, and the daily review limit never pushes it back. Settings, Study, can turn same-day retries back on.',
       '1.12.0: the 385 questions added last time are replaced by 385 on topics the first 1,615 miss or only touch lightly. Any of the old ones you had already answered or written on stay.',
       '1.12.0: the Notes tab plans reviews of your notes, day by day. Rate each review out of 10 and the next one moves closer or further.',
       '1.12.0: weak spots also count answers you were not sure of, Today lists your top three, and Stats shows what got stronger.',
@@ -5783,7 +5784,7 @@ function planView(){
     E==='2027-01-29'&&h('p',{class:'muted'},'With Jan 29, the first blocks keep their dates and the later ones can slip a few days.'),
     cols(rows.map(([a,b,t,d,go])=>{const st=(b||a)<T?'done':a<=T?'now':'next';
       return h('div',{class:'item'},h('p',{},h('b',{},nice(a)+(b?' to '+nice(b):'')+' · '+t),' ',h('span',{class:'tag'},st==='now'?'Today':st==='done'?'Past':'Coming up')),h('p',{class:'muted'},d),
-        go&&h('button',{onclick:()=>{ui.tab=go.tab;if(go.sec){ui.pf.sec=go.sec;ui.pf.pass=!!go.pass;ui.pf.topic='ALL'}ui.msg='';render()}},go.tab==='practice'?'Open Practice':go.tab==='exams'?'Open Exams':'Open Today'))}),
+        go&&h('button',{onclick:()=>{ui.tab=go.tab;if(go.sec){ui.pf.sec=go.sec;ui.pf.pass=!!go.pass;ui.pf.topic='ALL';ui.pf.subjs=[]}ui.msg='';render()}},go.tab==='practice'?'Open Practice':go.tab==='exams'?'Open Exams':'Open Today'))}),
     [focusBlock(),carsBlock(),ankiBlock(),sheetBlock()]));
 }
 function focusBlock(){
@@ -5949,19 +5950,20 @@ function bulk(ids,op,arg){
 }
 function practiceView(){
   const past=ui.past&&S.blocks.find(b=>b.at===ui.past);if(past)return pastView(past);
-  const P=ui.pf,all=bank(),cats=[...new Set(all.map(catOf).filter(Boolean))].sort((a,b)=>parseInt(a)-parseInt(b)||a.localeCompare(b)),topics=[...new Set(all.filter(q=>(P.sec==='ALL'||q.section===P.sec)&&(!P.subj||subjOf(q)===P.subj)).map(q=>q.topic))].sort();
+  const P=ui.pf,subjs=P.subjs||(P.subjs=[]),lvls=P.lvls||(P.lvls=[]),all=bank(),cats=[...new Set(all.map(catOf).filter(Boolean))].sort((a,b)=>parseInt(a)-parseInt(b)||a.localeCompare(b)),topics=[...new Set(all.filter(q=>(P.sec==='ALL'||q.section===P.sec)&&(!subjs.length||subjs.includes(subjOf(q)))).map(q=>q.topic))].sort();
   if(P.topic!=='ALL'&&!topics.includes(P.topic))P.topic='ALL';
   if(P.tag&&!allTags().includes(P.tag))P.tag='';
   const stt={all:()=>true,unseen:q=>!ans(q.id),missed:q=>ans(q.id)?.last==='w',due:q=>ans(q.id)&&ans(q.id).due<=day(),over:q=>(ans(q.id)?.over||0)>0,lucky:q=>ans(q.id)?.reason==='n',right:q=>ans(q.id)?.last==='r',saved:q=>!!S.flags[q.id]};
-  const pool=all.filter(q=>(P.sec==='ALL'||q.section===P.sec)&&(P.topic==='ALL'||q.topic===P.topic)&&stt[P.status](q)&&(!P.cause||ans(q.id)?.cause===P.cause)&&(!P.cat||catOf(q)===P.cat)&&(!P.subj||subjOf(q)===P.subj)&&(!P.lvl||q.lvl===P.lvl)&&(!P.pass||q.passage)&&!S.susp[q.id]&&!ans(q.id)?.fin&&!buried(q.id)&&(!P.tag||tagsOf(q.id).includes(P.tag))&&!(P.timed&&q.card)&&(!P.kw||(q.q+' '+q.topic+' '+q.choices.join(' ')).toLowerCase().includes(P.kw.toLowerCase())));
-  const opt=(v,l,cur)=>h('option',{value:v,selected:cur===v},l);
+  const pool=all.filter(q=>(P.sec==='ALL'||q.section===P.sec)&&(P.topic==='ALL'||q.topic===P.topic)&&stt[P.status](q)&&(!P.cause||ans(q.id)?.cause===P.cause)&&(!P.cat||catOf(q)===P.cat)&&(!subjs.length||subjs.includes(subjOf(q)))&&(!lvls.length||lvls.includes(q.lvl))&&(!P.pass||q.passage)&&!S.susp[q.id]&&!ans(q.id)?.fin&&!buried(q.id)&&(!P.tag||tagsOf(q.id).includes(P.tag))&&!(P.timed&&q.card)&&(!P.kw||(q.q+' '+q.topic+' '+q.choices.join(' ')).toLowerCase().includes(P.kw.toLowerCase())));
+  const opt=(v,l,cur)=>h('option',{value:v,selected:cur===v},l),chip=(on,label,run)=>h('button',{class:'chip','aria-pressed':on,onclick:()=>{run();render()}},label),flip=(list,v)=>list.includes(v)?list.splice(list.indexOf(v),1):list.push(v);
   return h('div',{class:'card'},cols([
-    h('div',{class:'row'},['ALL',...Object.keys(SEC)].map(k=>h('button',{class:'chip','aria-pressed':P.sec===k,onclick:()=>{P.sec=k;render()}},k==='ALL'?'All sections':SEC[k]))),
+    h('div',{class:'row',role:'group','aria-label':'Subjects'},chip(!subjs.length&&P.sec==='ALL','All subjects',()=>{P.sec='ALL';subjs.length=0}),
+      P.sec!=='ALL'&&chip(true,SEC[P.sec],()=>{P.sec='ALL'}), // set by a link from Plan
+      Object.entries(SUBJ).map(([k,l])=>chip(subjs.includes(k),l,()=>{P.sec='ALL';flip(subjs,k)}))),
+    h('div',{class:'row',role:'group','aria-label':'Difficulty'},h('span',{class:'muted'},'Difficulty'),chip(!lvls.length,'Any',()=>{lvls.length=0}),[1,2,3].map(n=>chip(lvls.includes(n),LVL[n],()=>flip(lvls,n)))),
     h('div',{class:'row'},
       h('label',{class:'muted',for:'pt'},'Topic ',h('select',{id:'pt',onchange:e=>{P.topic=e.target.value;render()}},opt('ALL','All topics',P.topic),topics.map(t=>opt(t,t,P.topic)))),
       h('label',{class:'muted',for:'ps'},'Show ',h('select',{id:'ps',onchange:e=>{P.status=e.target.value;render()}},opt('all','All',P.status),opt('unseen','Unseen',P.status),opt('missed','Missed last time',P.status),opt('due','Due for review',P.status),opt('over','Sure but wrong',P.status),opt('lucky','Right for the wrong reason',P.status),opt('right','Right last time',P.status),opt('saved','Saved for later',P.status))),
-      h('label',{class:'muted',for:'psubj'},'Subject ',h('select',{id:'psubj',onchange:e=>{P.subj=e.target.value;render()}},opt('','Any subject',P.subj||''),Object.entries(SUBJ).map(([k,l])=>opt(k,l+' ('+all.filter(q=>subjOf(q)===k).length+')',P.subj||'')))),
-      h('label',{class:'muted',for:'plvl'},'Difficulty ',h('select',{id:'plvl',onchange:e=>{P.lvl=+e.target.value;render()}},[0,1,2,3].map(n=>h('option',{value:n,selected:(P.lvl||0)===n},n?LVL[n]:'Any')))),
       h('label',{class:'muted',for:'pcat'},'Category ',h('select',{id:'pcat',onchange:e=>{P.cat=e.target.value;render()}},opt('','Any category',P.cat||''),cats.map(c=>opt(c,catLabel(c),P.cat||'')))),
       h('label',{class:'muted',for:'pc'},'Missed because ',h('select',{id:'pc',onchange:e=>{P.cause=e.target.value;render()}},opt('','Any reason',P.cause||''),CAUSES.map(c=>opt(c,c,P.cause||'')))),
       allTags().length>0&&h('label',{class:'muted',for:'ptag'},'Tag ',h('select',{id:'ptag',onchange:e=>{P.tag=e.target.value;render()}},opt('','Any tag',P.tag||''),allTags().map(t=>opt(t,t,P.tag||'')))),

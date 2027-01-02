@@ -2,7 +2,7 @@ const {chromium}=require('playwright');
 (async()=>{const b=await chromium.launch();const p=await b.newPage({viewport:{width:390,height:800}});const errs=[];p.on('pageerror',e=>errs.push(String(e)));
 await p.goto('file://'+require('path').join(__dirname,'..','index.html'));await p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);
 await p.click('role=tab[name^="Practice"]');
-await p.selectOption('#psubj','OC');await p.selectOption('#plvl','3');
+for(const[g,l]of await p.evaluate(()=>[['Subjects',SUBJ.OC],['Difficulty',LVL[3]]]))await p.click(`[aria-label="${g}"] button:text-is("${l}")`);
 const m=await p.evaluate(()=>document.body.innerText.match(/\d+ questions match/)[0]);
 const only=await p.evaluate(()=>bank().filter(q=>subjOf(q)==='OC'&&q.lvl===3).length);
 await p.click('text=Start practice');
