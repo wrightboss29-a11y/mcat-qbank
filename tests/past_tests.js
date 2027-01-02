@@ -5,7 +5,7 @@ await p.goto(url);const ready=()=>p.waitForFunction(()=>typeof loaded!=='undefin
 const chk=(n,c,x)=>{if(!c)fail.push(n+(x===undefined?'':': '+JSON.stringify(x)))},ev=(f,a)=>p.evaluate(f,a);
 // answer the card in front: true right, false wrong
 const answer=right=>ev(r=>{const Q=ui.quiz,q=byId(Q.ids[Q.i]);Q.picked=r?q.answer:(q.answer+1)%q.choices.length;setFeel(Q,3);submit()},right);
-await ev(()=>{S=blank();S.custom=[{id:'own-1',q:'Own question one',choices:['aa','bb','cc','dd'],answer:0,why:'Because.',section:'PS',topic:'T',subj:'PSY'}];setting('again',0);save();ui.tab='practice';render()});
+await ev(()=>{S=blank();S.custom=[{id:'own-1',q:'Own question one',choices:['aa','bb','cc','dd'],answer:0,why:'Because.',section:'PS',topic:'T',subj:'PSY'}];setting('retry',0);save();ui.tab='practice';render()});
 const plain=()=>ev(()=>SAMPLE.filter(q=>!q.passage&&!q.card).slice(0,3).map(q=>q.id));
 // a finished practice block
 const ids=['own-1',...(await plain()).slice(0,2)];
@@ -46,7 +46,7 @@ chk('edited question',/edited this question/.test(await text())&&/Answer: only/.
 await ev(()=>{S.custom=[];delete S.answers['own-1'];render()});
 chk('deleted question',/no longer in your bank/.test(await text()),await text());
 chk('nothing to retry once the only miss is gone',await p.locator('button:has-text("Retry missed")').count()===0);
-await ev(()=>{ui.quiz=null;ui.past=null;setting('again',0);const l=SAMPLE.filter(q=>!q.passage&&!q.card).slice(5,7).map(q=>q.id);startQuiz(l,'Practice')});await answer(false);await ev(()=>next());await answer(true);await ev(()=>{next();leaveQuiz();ui.tab='practice';render()});
+await ev(()=>{ui.quiz=null;ui.past=null;setting('retry',0);const l=SAMPLE.filter(q=>!q.passage&&!q.card).slice(5,7).map(q=>q.id);startQuiz(l,'Practice')});await answer(false);await ev(()=>next());await answer(true);await ev(()=>{next();leaveQuiz();ui.tab='practice';render()});
 await p.locator('[data-past] button:has-text("Retry missed (1)")').first().click();chk('retry missed starts the miss',await ev(()=>ui.quiz?.ids.length===1&&ui.quiz.title==='Retry missed'));
 await ev(()=>{ui.quiz=null;ui.tab='practice';render()});
 // reload, the full backup on another computer, merging two copies, the cap and a damaged entry
@@ -69,6 +69,6 @@ chk('a mature card has a solid green badge saying so',badge.word==='Mature'&&bad
 await ev(()=>{S=blank();ui.quiz=null;const l=SAMPLE.filter(q=>!q.passage&&!q.card).slice(20,24).map(q=>q.id);startQuiz(l,'Timed block',true)});await answer(true);await ev(()=>{park('today');dropQ()});
 chk('a discarded timed block is scored out of all of it',await ev(()=>S.blocks[0].r.length===4&&S.blocks[0].r.filter(e=>e[2]).length===1),await ev(()=>JSON.stringify(S.blocks[0])));
 chk('retry leaves suspended and finished questions alone',await ev(()=>{const r=S.blocks[0].r;S.susp[r[1][0]]=true;S.answers[r[2][0]]={fin:true,ivl:1,right:1,wrong:0,ms:0,due:day()+36500};ui.tab='practice';render();return document.querySelector('[data-past]').innerText.includes('Retry missed (1)')}));
-chk('a retry after today\'s cards stays out of Previous tests',await ev(()=>{S=blank();const q=SAMPLE.find(x=>!x.passage&&!x.card);startQuiz([q.id],'Today',false,{deck:{keys:null}});ui.quiz.picked=(q.answer+1)%4;ui.quiz.conf='s';setting('again',0);submit();next();
+chk('a retry after today\'s cards stays out of Previous tests',await ev(()=>{S=blank();const q=SAMPLE.find(x=>!x.passage&&!x.card);startQuiz([q.id],'Today',false,{deck:{keys:null}});ui.quiz.picked=(q.answer+1)%4;ui.quiz.conf='s';setting('retry',0);submit();next();
   const btn=[...document.querySelectorAll('button')].find(x=>x.textContent.startsWith('Retry missed'));if(!btn)return false;btn.click();ui.quiz.picked=q.answer;ui.quiz.conf='s';submit();next();return S.blocks.length===0}));
 await b.close();console.log(JSON.stringify({fail,errs}));process.exit(fail.length||errs.length?1:0)})();

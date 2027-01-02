@@ -25,7 +25,8 @@ await p.evaluate(()=>{S.custom=[];S.flags={};S.answers={};S.susp={};save(true)})
 chk('importing the built-ins adds nothing',await ev(()=>importText(JSON.stringify(SAMPLE)).startsWith('Added 0')));
 chk('delete, back, undo leaves other history alone',await ev(()=>{importText(JSON.stringify([{q:'Mine?',choices:['a','b'],answer:0}]));const a=SAMPLE[0].id,c=S.custom.at(-1).id;
   startQuiz([a,c,SAMPLE[1].id],'t');ui.quiz.picked=byId(a).answer;ui.quiz.conf='s';submit();next();ui.quiz.picked=1;ui.quiz.conf='s';submit();del(c);go(-1);undo();go(1);return !!ans(a)&&ui.quiz.ids.every(byId)}));
-chk('later endless rounds are graded',await ev(()=>{ui.quiz=null;startEndless('SOC');const first=ui.quiz.ids[0];let seen=0;
+chk('later endless rounds are graded',await ev(()=>{ui.quiz=null;S.prefs={...S.prefs,retry:2}; // today's miss only returns with same-day retries on
+  startEndless('SOC');const first=ui.quiz.ids[0];let seen=0;
   for(let i=0;i<300&&seen<3;i++){const Q=ui.quiz,q=byId(Q.ids[Q.i]),miss=q.id===first&&!seen;if(q.id===first&&Q.re[first]==null)seen++;if(q.card){Q.picked=1;cardAnswer('g')}else{Q.picked=miss?(q.answer+1)%4:q.answer;Q.conf='s';submit();next()}}
   ui.quiz=null;return ans(first).right>=2&&ans(first).last==='r'}));
 // past the storage limit: two windows, and resuming where you were

@@ -2,8 +2,8 @@
 const {chromium}=require('playwright'),url=require('./lib/serve');
 (async()=>{const b=await chromium.launch(),c=await b.newContext({viewport:{width:1100,height:800}}),p=await c.newPage(),errs=[],fail=[];const chk=(n,v)=>{if(!v)fail.push(n)};p.on('pageerror',e=>errs.push(String(e)));p.on('console',m=>m.type()==='log'&&process.stdout.write(m.text()+'\n'));
 const ready=()=>p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);await p.goto(url);await ready();const ev=(f,a)=>p.evaluate(f,a);
-chk('defaults behave as before',await ev(()=>MAX_IVL===180&&TARGET_S===95&&P('again')===2&&P('rate')==='y'&&P('start')==='today'&&!offSubj().length));
-chk('a bad stored value counts as the default',await ev(()=>{S.prefs={size:'huge',again:'2',goal:-1};const r=P('size')==='m'&&P('again')===2&&P('goal')===0;S.prefs={};return r}));
+chk('defaults behave as before',await ev(()=>MAX_IVL===180&&TARGET_S===95&&P('retry')===0&&P('rate')==='y'&&P('start')==='today'&&!offSubj().length));
+chk('a bad stored value counts as the default',await ev(()=>{S.prefs={size:'huge',retry:'2',goal:-1};const r=P('size')==='m'&&P('retry')===0&&P('goal')===0;S.prefs={};return r}));
 // every control on the page changes its own setting
 await ev(()=>{ui.tab='settings';render()});
 for(const k of await ev(()=>Object.keys(PREFS))){const n=await ev(k=>PREFS[k][2].length,k),i=await ev(k=>PREFS[k][2].findIndex(c=>c[0]===PREFS[k][3]),k),j=(i+1)%n;
@@ -21,13 +21,13 @@ await p.setViewportSize({width:1100,height:800});await ev(()=>flush());await p.w
 chk('kept after restart, opens on Stats',await ev(()=>P('size')==='xl'&&ui.tab==='stats'&&document.querySelector('#app').style.zoom==='1.3'));
 await ev(()=>{for(const k of['size','accent','font','start'])setting(k,PREFS[k][3])});
 // answering
-await ev(()=>{S.answers={};S.hist=[];S.log={};for(const [k,v] of [['rate','n'],['shuffle','n'],['clock','n'],['topic','n'],['pics','n'],['each','fold'],['again',0],['target',150]])setting(k,v);ui.tab='today';startQuiz([Object.keys(PIC_OF).find(i=>byId(i)?.ex),SAMPLE[1].id],'x')});
+await ev(()=>{S.answers={};S.hist=[];S.log={};for(const [k,v] of [['rate','n'],['shuffle','n'],['clock','n'],['topic','n'],['pics','n'],['each','fold'],['retry',0],['target',150]])setting(k,v);ui.tab='today';startQuiz([Object.keys(PIC_OF).find(i=>byId(i)?.ex),SAMPLE[1].id],'x')});
 chk('no rating, clock, or topic',await ev(()=>!document.querySelector('[data-feel]')&&!document.querySelector('#timer')&&!document.querySelector('.tag')&&TARGET_S===150));
 chk('choices in written order',await ev(()=>[...document.querySelectorAll('.choice span')].map(e=>e.textContent).join('|')===byId(ui.quiz.ids[0]).choices.join('|')));
 await ev(()=>{const q=byId(ui.quiz.ids[0]);ui.quiz.picked=(q.answer+1)%4;render()});await p.keyboard.press('1');chk('a number picks again when not rating',await ev(()=>ui.quiz.picked===0));
 await ev(()=>{const q=byId(ui.quiz.ids[0]);ui.quiz.picked=(q.answer+1)%4;render();document.activeElement.blur()});await p.keyboard.press('Enter');
 chk('submits without a rating, no repeat, no pictures, reasons folded',await ev(()=>ui.quiz.done&&ui.quiz.ids.length===2&&!document.querySelector('.pics')&&document.querySelector('details.exs')&&!document.querySelector('details.exs').open&&S.hist.length===1&&S.hist[0][4]===''));
-await ev(()=>{setting('again',3);ui.quiz=null;for(const k of['rate','shuffle','clock','topic','pics','each','target'])setting(k,PREFS[k][3]);S.answers={};startQuiz([SAMPLE[1].id],'x');for(let i=0;i<8&&ui.quiz.i<ui.quiz.ids.length;i++){const q=byId(ui.quiz.ids[ui.quiz.i]);ui.quiz.picked=(q.answer+1)%4;setFeel(ui.quiz,2);submit();next()}});
+await ev(()=>{setting('retry',3);ui.quiz=null;for(const k of['rate','shuffle','clock','topic','pics','each','target'])setting(k,PREFS[k][3]);S.answers={};startQuiz([SAMPLE[1].id],'x');for(let i=0;i<8&&ui.quiz.i<ui.quiz.ids.length;i++){const q=byId(ui.quiz.ids[ui.quiz.i]);ui.quiz.picked=(q.answer+1)%4;setFeel(ui.quiz,2);submit();next()}});
 chk('comes back up to 3 times',await ev(()=>ui.quiz.ids.length===4));
 // study
 chk('unticked subjects never read as all seen',await ev(()=>{S=blank();setting('off',Object.keys(SUBJ));const a=pace();setting('off',[]);return /take new questions/.test(a)&&/unseen/.test(pace())}));

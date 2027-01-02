@@ -3972,8 +3972,8 @@ const PREFS={
   each:['Answering','Why each choice is right or wrong',[['open','Shown'],['fold','Folded away']],'open'],
   target:['Answering','Time target per question',[[75,'1:15'],[95,'1:35 (exam pace)'],[120,'2:00'],[150,'2:30']],95,'Also sets how long a timed set lasts'],
   lean:['Study','Learn my weak spots',[['on','On'],['off','Off']],'on','New questions and drills lean toward what you miss. Your Plan focus comes first'],
-  again:['Study','A missed question comes back in the same session',[[0,'Never'],[1,'Once'],[2,'Up to twice'],[3,'Up to 3 times']],2],
-  missgap:['Study','A missed question comes back after',[[5,'5 cards'],[8,'8 cards'],[12,'12 cards'],[15,'15 cards'],[20,'20 cards']],12,'How many cards later a miss is asked again the same day. With fewer left, it comes at the end. It is still due tomorrow too.'],
+  retry:['Study','A missed question comes back the same day',[[0,'No, tomorrow'],[1,'Once'],[2,'Up to twice'],[3,'Up to 3 times']],0],
+  missgap:['Study','A missed question comes back after',[[5,'5 cards'],[8,'8 cards'],[12,'12 cards'],[15,'15 cards'],[20,'20 cards']],12,'Only if same-day retries are on: how many cards later a miss is asked again. With fewer left, it comes at the end. It is still due tomorrow too.'],
   maxivl:['Study','Longest gap between reviews',[[30,'30 days'],[45,'45 days'],[60,'60 days'],[90,'90 days'],[180,'180 days'],[365,'1 year']],180,'Takes effect the next time you answer each question'],
   mix:['Study','New questions',[['mix','Mixed with reviews (default)'],['after','After reviews'],['before','Before reviews']],'mix','When you study today’s cards. Learning and relearning always come first.'],
   quick:['Study','Questions in a quick set',[[5,'5'],[10,'10'],[20,'20'],[30,'30'],[59,'59']],10],
@@ -3995,7 +3995,7 @@ const HELP={
   'p-topic':'No hides the subject and topic until you have answered, so they give no hint.',
   'p-pics':'Shows the pictures under the explanation after you answer.',
   'p-each':'After you answer, the reason for every choice is on screen, or folded under a line you can open.',
-  'p-again':'How many times a question you miss is asked again before the session ends.',
+  'p-retry':'How many times a question you miss is asked again before the session ends.',
   'p-quick':'How many questions the Quick random button gives.',
   'p-goal':'A number of answers to aim for each day. Today shows how far you are.',
   'p-perday':'How many questions you have never seen are added each day, over all subjects that share the number.',
@@ -4024,7 +4024,7 @@ const pickSets=(pool,n,rank)=>{const u={};for(const q of pool)(u[q.passage||q.id
 // Whole passage sets do not always add up to the wanted length: try again and keep the longest.
 const fullSet=(pool,n,rank)=>{let best=[];for(let i=0;i<60&&best.length<n;i++){const t=pickSets(pool,n,rank);if(t.length>best.length)best=t}return best};
 const shuffle=a=>{a=[...a];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a};
-const VERSION='1.12.0';
+const VERSION='1.12.1';
 // The last errors, kept on this device so a problem report can show what went wrong.
 // Light, dark or follow the computer. Kept per device, like the screen it is for.
 const THEMEKEY='mcatqb_theme';
@@ -4557,7 +4557,8 @@ function settingsView(){
       old.length?[h('p',{class:'muted'},'Copies taken before each update:'),old.slice(0,5).map(b=>h('div',{class:'row'},h('button',{onclick:e=>{if(e.detail>1)return;if(ui.confirmBak!==b.k){ui.confirmBak=b.k;return render()}ui.confirmBak=null;seeOther().then(()=>{ui.msg=importText(b.json);render()})}},
         ui.confirmBak===b.k?'Click again to replace current progress':b.why.replace('before update to ','Before version ')+' · '+b.d+' · '+b.n+' answers')))]:h('p',{class:'muted'},'A copy is taken automatically before each new version runs.')),
     h('details',{class:'card'},h('summary',{},'Picture credits ('+Object.keys(PICS).length+')'),h('p',{class:'muted'},'Pictures in explanations come from Wikimedia Commons and keep their own licences. They were only made smaller.'),h('ul',{},Object.values(PICS).map(p=>h('li',{},p.t+'. ',h('span',{class:'muted'},credit(p)))))),
-    card('What is new in '+VERSION,h('ul',{},['1.12.0: the 385 questions added last time are replaced by 385 on topics the first 1,615 miss or only touch lightly. Any of the old ones you had already answered or written on stay.',
+    card('What is new in '+VERSION,h('ul',{},['1.12.1: a question you miss now waits until tomorrow, and the daily review limit never pushes it back. Settings, Study, can turn same-day retries back on.',
+      '1.12.0: the 385 questions added last time are replaced by 385 on topics the first 1,615 miss or only touch lightly. Any of the old ones you had already answered or written on stay.',
       '1.12.0: the Notes tab plans reviews of your notes, day by day. Rate each review out of 10 and the next one moves closer or further.',
       '1.12.0: weak spots also count answers you were not sure of, Today lists your top three, and Stats shows what got stronger.',
       '1.11.0: 385 more questions, 2,000 in all. None of the new ones are psychology or sociology.',
@@ -4694,7 +4695,9 @@ const numOf=q=>{if(!S.nums[q.id])numberAll();const l=S.nums[q.id]||'',t=tagNum(q
   return Object.keys(S.tags).some(o=>o!==q.id&&S.nums[o]&&S.nums[o].split(' ')[0]+' '+tagNum(o)===l)?l+'b':l}; // he tagged another question with this number
 const qnum=q=>h('b',{class:'qnum'},numOf(q));
 const qhid=(q,done)=>P('topic')!=='y'&&!done?h('b',{class:'qnum'},numOf(q).split(' ')[1]):qnum(q); // the short tag names the subject
-const relearnIds=()=>live().filter(q=>ans(q.id)&&ans(q.id).rl&&tsDay(ans(q.id).rl-6e5)===day()).map(q=>q.id);
+// With 'retry' at 0 a miss waits for tomorrow: nothing offers it again today.
+const relearnIds=()=>!P('retry')?[]:live().filter(q=>ans(q.id)&&ans(q.id).rl&&tsDay(ans(q.id).rl-6e5)===day()).map(q=>q.id);
+const missNow=a=>a?.last==='w'&&(P('retry')>0||a.due<=day()); // a miss worth putting first now
 const relearnReady=()=>relearnIds().filter(id=>ans(id).rl<=Date.now()).length;
 // Where a question stands. Mature needs a long gap and several reviews: one confident answer can already give a gap of a month.
 const PHASES=['New','Learning','Relearning','Young','Mature','Finished'];
@@ -4772,9 +4775,10 @@ function grade(q,ok,ms,conf,feel,pick,first){ // pick: the choice taken; first: 
   if(S.hist.length>HIST_MAX)S.hist.splice(0,S.hist.length-HIST_MAX);
   save(); return a;
 }
-const dueIds=()=>live().filter(q=>ans(q.id)&&ans(q.id).due<=day()).sort((a,b)=>ans(a.id).due-ans(b.id).due).map(q=>q.id);
+const dueIds=()=>live().filter(q=>ans(q.id)&&ans(q.id).due<=day()).sort((a,b)=>missed(b)-missed(a)||ans(a.id).due-ans(b.id).due).map(q=>q.id); // misses first
+const missed=q=>ans(q.id).last==='w'?1:0;
 const finalWeek=()=>{const d=daysLeft();return d!=null&&d>=0&&d<=7}; // taper: the last 7 days before the exam
-const redoIds=()=>live().filter(x=>ans(x.id)?.last==='w').sort((a,b)=>ans(b.id).wrong-ans(a.id).wrong).map(x=>x.id);
+const redoIds=()=>live().filter(x=>missNow(ans(x.id))).sort((a,b)=>ans(b.id).wrong-ans(a.id).wrong).map(x=>x.id);
 // New-question order: random, by AAMC category, or the order the bank lists them.
 const newOrder=a=>{const o=OPT().order;return o==='bank'?[...a]:o==='category'?[...a].sort((x,y)=>(catOf(x)||'~').localeCompare(catOf(y)||'~',undefined,{numeric:true})):shuffle(a)};
 // New questions a day over all subjects: the shared number, plus the numbers some subjects have of their own.
@@ -4793,7 +4797,7 @@ function todayCards(keys){
   for(const k in did){used['new:'+k]=did[k].new;used['rev:'+k]=did[k].rev}
   const room={rev:Math.max(0,OPT().maxRev+more('rev','all')-used['rev:all']),new:Math.max(0,perDay()+more('new','all')-used['new:all'])};
   const mine=q=>!keys||keys.includes(subjOf(q)),left={};
-  const due=dueIds().filter(id=>{const q=byId(id);if(!mine(q))return false;const k=subjOf(q),own=D[k].rev!=null;left[k]??=own?D[k].rev+more('rev',k)-did[k].rev:0;return own?left[k]-->0:room.rev-->0});
+  const due=dueIds().filter(id=>{const q=byId(id);if(!mine(q))return false;const k=subjOf(q),own=D[k].rev!=null;left[k]??=own?D[k].rev+more('rev',k)-did[k].rev:0;return (own?left[k]-->0:room.rev-->0)||missed(q)}); // a miss is never pushed back by the daily limit, but it takes a place in it
   if(finalWeek())return {due,fresh:[],used};
   // weak-area focus: about 60% of new questions come from the Plan picks, or from the weak spots
   const lean=leanTo(),take=(pool,n)=>{const f=pool.filter(lean),r=pool.filter(q=>!lean(q)),m=Math.ceil(n*.6),got=[...f.slice(0,m),...r,...f.slice(m)].slice(0,n);return S.focus.length?got:pool.filter(q=>got.includes(q))}; // weak spots pick which, and keep the chosen order
@@ -4907,7 +4911,7 @@ function submit(){
   if(Q.relearn){const a=ans(q.id);if(a){if(ok)delete a.rl;else a.rl=Date.now()+10*6e4;save()}}
   delete Q.first?.[q.id]; // a later round starts afresh
   const entry={id:q.id,ok,was,re:!first,conf:Q.conf,feel:Q.feel,picked:Q.picked,ms:Q.ms};Q.res.push(entry);clearTimeout(mT);mirror(latest); // the session is stored at once, so its answer must be too
-  if(!ok&&!Q.timed&&(Q.re[q.id]||0)<P('again')){requeue(Q,q.id);entry.rq=true}
+  if(!ok&&!Q.timed&&(Q.re[q.id]||0)<P('retry')){requeue(Q,q.id);entry.rq=true}
   if(Q.timed)return go(1); // timed blocks show no explanation until the end
   Q.done=true; render();
   const v=$('.after .verdict'),x=v?.closest('.pane');if(x&&v.getBoundingClientRect().bottom>Math.min(innerHeight,x.getBoundingClientRect().bottom)-160)v.scrollIntoView({block:'center'}); // under a long question the result would be out of sight
@@ -4925,7 +4929,7 @@ function undo(){
 // Once everything in scope has been asked, a new round starts.
 const scopeKeys=s=>FOLDERS.find(f=>f[0]===s)?.[1]||[s]; // a saved session names a subject, a folder or 'all'
 function moreEndless(Q){
-  const all=live().filter(q=>Q.endless==='all'||scopeKeys(Q.endless).includes(subjOf(q)));if(!all.length)return;
+  const all=live().filter(q=>(Q.endless==='all'||scopeKeys(Q.endless).includes(subjOf(q)))&&!(ans(q.id)?.last==='w'&&!missNow(ans(q.id))));if(!all.length)return; // today's misses wait for tomorrow
   let pool=all.filter(q=>!Q.seen[q.id]);
   if(!pool.length){Q.round++;Q.seen={};for(const id of Q.ids.slice(-10))Q.seen[id]=1;pool=all.filter(q=>!Q.seen[q.id]);if(!pool.length)pool=all} // not the last ten again
   const add=groupPassages(pickSets(pool,20,g=>Math.min(...g.map(subjRank))).map(q=>q.id));
@@ -5673,9 +5677,9 @@ function leanTo(){
 // The weak spot drill: unseen, missed and due questions, those in a weak topic first.
 function weakSet(){
   if(!learning()){const weak=byAccuracy(q=>q.topic).slice(0,3);
-    return {weak,ids:shuffle(live().filter(q=>weak.includes(q.topic)&&(!ans(q.id)||ans(q.id).last==='w'||ans(q.id).due<=day()))).slice(0,10).map(q=>q.id)}}
+    return {weak,ids:shuffle(live().filter(q=>weak.includes(q.topic)&&(!ans(q.id)||missNow(ans(q.id))||ans(q.id).due<=day()))).slice(0,10).map(q=>q.id)}}
   const t=weakTargets(),hits=q=>t.reduce((n,o)=>n+(inSpot(o)(q)?o.dim==='topic'?2:1:0),0);
-  const pool=live().filter(q=>{const a=ans(q.id);return !q.card&&!q.ext&&(!a||a.last==='w'||a.due<=day())&&hits(q)});
+  const pool=live().filter(q=>{const a=ans(q.id);return !q.card&&!q.ext&&(!a||missNow(a)||a.due<=day())&&hits(q)});
   return {weak:t.map(spotName),ids:shuffle(pool).sort((a,b)=>hits(b)-hits(a)).slice(0,10).map(q=>q.id)};
 }
 // Weak categories: the ones the weak spot scores pick (with learning off, by accuracy), plus the categories of logged practice-exam misses and the Plan focus picks.
@@ -5683,7 +5687,7 @@ function weakCats(){
   const ex={},low=learning()?spots(S.hist).weak.filter(o=>o.dim==='cat').map(o=>o.key):byAccuracy(catOf);
   for(const q of S.custom)if(q.ext&&q.exam&&CATS[q.cat])ex[q.cat]=(ex[q.cat]||0)+1;
   const cats=[...new Set([...Object.entries(ex).sort((a,b)=>b[1]-a[1]).map(([k])=>k),...(S.focus||[]),...low])].filter(c=>CATS[c]).slice(0,4);
-  const rank=q=>{const a=ans(q.id);return !a?1:a.last==='w'?0:a.due<=day()?2:3};
+  const rank=q=>{const a=ans(q.id);return !a?1:missNow(a)?0:a.due<=day()?2:3};
   const ids=shuffle(live().filter(q=>!q.card&&!q.ext&&cats.includes(catOf(q)))).sort((a,b)=>rank(a)-rank(b)).slice(0,15).map(q=>q.id);
   return {cats,ids,src:[Object.keys(ex).length&&'exam misses',(S.focus||[]).length&&'your focus picks',low.length&&'your accuracy'].filter(Boolean)};
 }
@@ -5854,7 +5858,7 @@ function customStudy(){
   return h('div',{class:'cs'},h('h2',{},'Custom study'),
     h('div',{class:'row'},h('span',{class:'muted'},'Review ahead:'),sel('a'),h('button',{disabled:!A.length,onclick:()=>startQuiz(A.slice(0,40),'Review ahead')},'Start ('+A.length+' due soon)')),
     h('div',{class:'row'},h('span',{class:'muted'},'Forgotten in the last'),sel('f'),h('button',{disabled:!F.length,onclick:()=>startQuiz(F.slice(0,40),'Forgotten recently')},'Start ('+F.length+' missed)')),
-    h('div',{class:'row'},h('span',{class:'muted'},'Missed earlier today, ten minutes or more ago:'),h('button',{disabled:!R.length,onclick:()=>startQuiz(R,'Missed, try again',false,{relearn:true,cram:true})},'Try again now ('+R.length+')')));
+    P('retry')>0&&h('div',{class:'row'},h('span',{class:'muted'},'Missed earlier today, ten minutes or more ago:'),h('button',{disabled:!R.length,onclick:()=>startQuiz(R,'Missed, try again',false,{relearn:true,cram:true})},'Try again now ('+R.length+')')));
 }
 /* ---------- Browse: Anki-style card browser with bulk actions ---------- */
 const BSTATES={all:()=>true,new:q=>!ans(q.id),due:q=>ans(q.id)&&ans(q.id).due<=day()&&!S.susp[q.id]&&!buried(q.id),missed:q=>ans(q.id)?.last==='w',suspended:q=>S.susp[q.id],buried:q=>buried(q.id),learning:q=>inLearn(ans(q.id)),young:q=>phase(ans(q.id))==='Young',mature:q=>phase(ans(q.id))==='Mature',finished:q=>!!ans(q.id)?.fin,flagged:q=>S.flags[q.id],leech:q=>S.tags[q.id]?.includes('leech')||leech(ans(q.id)),tagged:q=>tagsOf(q.id).length>0,reported:q=>tagsOf(q.id).includes(REPORT),mine:q=>isMine(q)};
@@ -6112,7 +6116,7 @@ function savedView(){
 }
 
 // Study one subject as a unit: missed questions first, then new ones, then those due, then the rest.
-const subjRank=q=>{const a=ans(q.id);return a?.last==='w'?0:!a?1:a.due<=day()?2:3};
+const subjRank=q=>{const a=ans(q.id);return missNow(a)?0:!a?1:a.due<=day()?2:3};
 const practiceSet=(list,title)=>startQuiz(pickSets(list,10,g=>Math.min(...g.map(subjRank))).map(q=>q.id),title);
 function progress(list){
   let seen=0,right=0,wrong=0;const due=[],missed=[];
@@ -6702,7 +6706,7 @@ function cardAnswer(r){
   if(first&&!Q.cram)grade(q,ok,Q.ms,undefined,r);else save();
   if(Q.relearn){const a=ans(q.id);if(a){if(ok)delete a.rl;else a.rl=Date.now()+10*6e4;save()}}
   Q.res.push({id:q.id,ok,was,re:!first,picked:1,ms:Q.ms});
-  if(!ok&&(Q.re[q.id]||0)<P('again'))requeue(Q,q.id);
+  if(!ok&&(Q.re[q.id]||0)<P('retry'))requeue(Q,q.id);
   go(1);
 }
 const aiExt=q=>aiCall(q.id,async()=>(await chat('You are a concise MCAT tutor. A student missed a practice question in another question bank.\nSource: '+q.q+'\nAnswer key: '+q.key+(q.stem?'\nQuestion text: '+q.stem:'')+'\nStudent’s takeaway: '+(q.back||'(none)')+'\nIn under 120 words of plain text: explain the underlying concept and why that key is likely correct, then give one short memory hook. If you cannot know what the question asked, say what you are assuming.')).trim());

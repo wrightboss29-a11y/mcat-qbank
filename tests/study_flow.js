@@ -4,7 +4,7 @@ const {chromium}=require('playwright'),url=require('./lib/serve');
 await p.goto(url);const ready=()=>p.waitForFunction(()=>typeof loaded!=='undefined'&&loaded);await ready();
 const chk=(n,c,x)=>{if(!c)fail.push(n+(x===undefined?'':': '+JSON.stringify(x)))},ev=(f,a)=>p.evaluate(f,a);
 // 6 reviews (one of them relearning, one learning) and new ones, in psychology only
-const seed=()=>ev(()=>{S=blank();ui.quiz=null;ui.tab='today';setting('perDay',5);const l=SAMPLE.filter(q=>subjOf(q)==='PSY'&&!q.passage&&!q.card).slice(0,6);
+const seed=()=>ev(()=>{S=blank();ui.quiz=null;ui.tab='today';setting('perDay',5);setting('retry',2);const l=SAMPLE.filter(q=>subjOf(q)==='PSY'&&!q.passage&&!q.card).slice(0,6);
   l.forEach((q,i)=>S.answers[q.id]={ivl:i<2?1:5,ease:2.5,right:i===0?0:2,wrong:i<2?1:0,ms:0,due:day()-6+i,ld:day()-7,last:i<2?'w':'r'});
   setting('off',Object.keys(SUBJ).filter(k=>k!=='PSY'));save();render()});
 const bar=()=>ev(()=>{const e=document.querySelector('.studybar');return {state:e.querySelector('[data-state]').dataset.state,left:[...e.querySelectorAll('[data-left]')].map(x=>+x.textContent.split(' ')[1]),now:e.querySelector('.now')?.dataset.left||null}});
@@ -52,13 +52,13 @@ chk('gone on the next study day',await ev(()=>{const was=todayCards().fresh.leng
 // reviews past the limit, and a subject with its own limit
 chk('20 more reviews, respecting an own limit',await ev(()=>{S=blank();ui.quiz=null;setting('off',Object.keys(SUBJ).filter(k=>k!=='PSY'));setting('PSY.new',1);setting('PSY.rev',5);for(const q of SAMPLE.filter(q=>subjOf(q)==='PSY').slice(0,40))S.answers[q.id]={ivl:5,ease:2.5,right:1,wrong:0,ms:0,due:day()-1,last:'r'};
   const a=todayCards(['PSY']).due.length,k=moreFor(['PSY'],'rev');studyMore(k,'rev',20);const b=todayCards(['PSY']).due.length,n=moreFor(['PSY'],'new');studyMore(n,'new',10);return a===5&&k==='PSY'&&b===25&&todayCards(['PSY']).fresh.length===11&&moreFor(['CARS'],'new')===undefined}));
-chk('more after studying past the limit still gives ten',await ev(()=>{S=blank();setting('perDay',5);for(const q of SAMPLE.filter(q=>subjOf(q)==='BIO').slice(0,30))grade(q,true,900,'u');studyMore(moreFor(['BIO'],'new'),'new',10);return todayCards(['BIO']).fresh.length===10}));
+chk('more after studying past the limit still gives ten',await ev(()=>{S=blank();setting('perDay',5);setting('retry',2);for(const q of SAMPLE.filter(q=>subjOf(q)==='BIO').slice(0,30))grade(q,true,900,'u');studyMore(moreFor(['BIO'],'new'),'new',10);return todayCards(['BIO']).fresh.length===10}));
 // other sessions: the state only
 await seed();await ev(()=>startQuiz([SAMPLE[0].id],'Practice'));x=await bar();chk('practice shows the state, no counts',x.state==='New'&&!x.left.length,x);
 await ev(()=>{ui.quiz=null;startSim('CP')});chk('a simulation has no bar',await ev(()=>!document.querySelector('.studybar')));
 // the Subjects page studies today's cards
 await seed();await ev(()=>{ui.tab='subjects';render()});await p.click('button[aria-label="Study today in Psychology"]');
 chk('study today from a subject',(await bar()).left.join()==='5,1,1,4');
-chk('a miss comes back 12 cards later, or as set',await ev(()=>{const at=n=>{S=blank();if(n)setting('missgap',n);pendingQ=null;const ids=SAMPLE.filter(q=>!q.card&&!q.passage).slice(0,30).map(q=>q.id);startQuiz(ids,'gap');const q=byId(ui.quiz.ids[0]);ui.quiz.picked=(q.answer+1)%q.choices.length;setFeel(ui.quiz,2);submit();const k=ui.quiz.ids.indexOf(q.id,1);ui.quiz=null;return k};const got=[at(),at(5),at(20)];return JSON.stringify(got)==='[12,5,20]'||got})===true);
-chk('endless: a late miss still waits its turn',await ev(()=>{S=blank();pendingQ=null;ui.quiz=null;startEndless('all');const Q=ui.quiz;if(!Q)return 'no start';Q.i=Q.ids.length-2;const id=Q.ids[Q.i],q=byId(id);Q.picked=(q.answer+1)%q.choices.length;setFeel(Q,2);render();submit();const k=ui.quiz.ids.indexOf(id,ui.quiz.i+1)-ui.quiz.i;ui.quiz=null;return k===12||k})===true);
+chk('a miss comes back 12 cards later, or as set',await ev(()=>{const at=n=>{S=blank();setting('retry',2);if(n)setting('missgap',n);pendingQ=null;const ids=SAMPLE.filter(q=>!q.card&&!q.passage).slice(0,30).map(q=>q.id);startQuiz(ids,'gap');const q=byId(ui.quiz.ids[0]);ui.quiz.picked=(q.answer+1)%q.choices.length;setFeel(ui.quiz,2);submit();const k=ui.quiz.ids.indexOf(q.id,1);ui.quiz=null;return k};const got=[at(),at(5),at(20)];return JSON.stringify(got)==='[12,5,20]'||got})===true);
+chk('endless: a late miss still waits its turn',await ev(()=>{S=blank();setting('retry',2);pendingQ=null;ui.quiz=null;startEndless('all');const Q=ui.quiz;if(!Q)return 'no start';Q.i=Q.ids.length-2;const id=Q.ids[Q.i],q=byId(id);Q.picked=(q.answer+1)%q.choices.length;setFeel(Q,2);render();submit();const k=ui.quiz.ids.indexOf(id,ui.quiz.i+1)-ui.quiz.i;ui.quiz=null;return k===12||k})===true);
 console.log(JSON.stringify({fail,errs}));await b.close();process.exit(fail.length||errs.length?1:0)})();

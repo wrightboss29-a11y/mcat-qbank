@@ -46,7 +46,16 @@ chk('custom study starts a quiz',await ev(()=>!!ui.quiz&&/Review ahead/.test(ui.
 // 8. cram changes nothing
 R.cram=await ev(()=>{const id=SAMPLE[40].id;delete S.answers[id];const h0=S.hist.length;startQuiz([id],'Cram',false,{cram:true});ui.quiz.picked=0;ui.quiz.conf='s';submit();const r=[!!ans(id),S.hist.length-h0,ui.quiz.res.length,ui.quiz.done];ui.quiz=null;return r});
 chk('cram leaves schedule alone',R.cram[0]===false&&R.cram[1]===0&&R.cram[2]===1&&R.cram[3]===true);
-// 9. missed-later queue
+// 9. a miss waits until tomorrow by default
+chk('a miss waits until tomorrow',await ev(()=>{const id=SAMPLE[43].id,q=byId(id);delete S.answers[id];startQuiz([id],'x');const Q=ui.quiz;Q.picked=(q.answer+1)%4;Q.conf='s';submit();const n=Q.ids.length;ui.quiz=null;render();
+  return n===1&&ans(id).due===day()+1&&!relearnIds().length&&!document.querySelector('[data-relearn]')&&subjRank(q)!==0}));
+chk('a miss is not pushed back by the review limit',await ev(()=>{const keep=S;S=blank();S.opt={maxRev:1};const[a,b,c]=SAMPLE.filter(q=>!q.card&&!q.passage).slice(50,53).map(q=>q.id);
+  const put=(id,due,last)=>S.answers[id]={ivl:1,ease:2.5,right:1,wrong:1,ms:0,due,ld:day()-3,last};put(a,day()-9,'r');put(b,day(),'w');put(c,day(),'w');const d=todayCards(null).due;S=keep;return d.length===2&&d.includes(b)&&d.includes(c)}));
+chk('today\'s miss stays out of the final week and endless',await ev(()=>{const keep=S;S=blank();const id=SAMPLE.filter(q=>!q.card&&!q.passage&&subjOf(q)==='BIO')[3].id;grade(byId(id),false,1000,'s');
+  S.exam=new Date(Date.now()+3*864e5).toISOString().slice(0,10);const w=todayQueue(null).includes(id);S.exam='';for(const q of bank())if(q.id!==id)S.answers[q.id]={ivl:30,ease:2.5,right:3,wrong:0,ms:0,due:day()+30,last:'r'};
+  let e=false;for(let i=0;i<40&&!e;i++){const Q={endless:'BIO',seen:{},round:1,ids:[],re:{}};moreEndless(Q);e=Q.ids.includes(id)}S=keep;return !w&&!e}));
+// same-day retries, for those who turn them on: missed-later queue
+await ev(()=>{S.prefs={...S.prefs,retry:2}});
 R.rl=await ev(()=>{const id=SAMPLE[41].id;delete S.answers[id];for(const q of bank())if(ans(q.id))delete ans(q.id).rl;grade(byId(id),false,1000,'s');const t=ans(id).rl-Date.now();ui.tab='today';ui.quiz=null;render();
   const wait=document.querySelector('[data-relearn]').innerText;ans(id).rl=Date.now()-1;render();const ready=document.querySelector('[data-relearn]').innerText;return [t>5.9e5&&t<=6e5,/will be ready/.test(wait),/ready to try again/.test(ready),relearnReady()]});
 chk('rl set to ten minutes',R.rl[0]);chk('banner waits',R.rl[1]);chk('banner ready',R.rl[2]&&R.rl[3]===1);

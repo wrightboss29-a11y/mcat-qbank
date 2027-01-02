@@ -17,7 +17,7 @@ const srv=http.createServer((req,res)=>{
     for(const [id,c] of [['bb01','s'],['bb02','u'],['bb03','g']]){S.answers={};startQuiz([id],'T');const Q=ui.quiz;Q.picked=byId(id).answer;Q.conf=c;submit();const a=ans(id);r[c]=[a.ivl,a.ease]}
     S.answers={};startQuiz(['bb01'],'T');let Q=ui.quiz;Q.picked=(byId('bb01').answer+1)%4;Q.conf='s';submit();const a=ans('bb01');r.sm=[a.ivl,a.ease,a.over];return r});
   // 2. a miss requeues up to twice; relearning leaves the schedule alone; summary counts first attempts
-  out.re=await p.evaluate(()=>{S.answers={};startQuiz(['bb01','bb02'],'T');let Q=ui.quiz;const q=()=>byId(Q.ids[Q.i]);
+  out.re=await p.evaluate(()=>{S.answers={};S.prefs={...S.prefs,retry:2};startQuiz(['bb01','bb02'],'T');let Q=ui.quiz;const q=()=>byId(Q.ids[Q.i]);
     Q.picked=(q().answer+1)%4;Q.conf='u';submit();const len1=Q.ids.length,due1=ans('bb01').due;next();
     Q.picked=q().answer;Q.conf='s';submit();next();                    // bb02 correct
     Q.picked=(q().answer+1)%4;Q.conf='u';submit();const len2=Q.ids.length;next();   // bb01 again, wrong again

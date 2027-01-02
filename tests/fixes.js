@@ -22,7 +22,7 @@ const r=await ev(()=>{const R={},Q=SAMPLE.filter(q=>!q.card),id=i=>Q[i].id;
   // tags: removing by the words typed
   addTag(id(5),'Red Flag');bulk([id(5)],'untag','red flag');R.untag=!tagsOf(id(5)).length;
   // yesterday's misses are not offered as "missed today"
-  grade(Q[6],false,1);ans(id(6)).rl-=864e5;R.oldMiss=!relearnIds().includes(id(6));
+  S.prefs={...S.prefs,retry:2};grade(Q[6],false,1);ans(id(6)).rl-=864e5;R.oldMiss=!relearnIds().includes(id(6));
   // Anki export escapes characters HTML would swallow
   const lt=Q.find(q=>q.q.includes('ΔH < 0'));grade(lt,false,1);R.anki=ankiExport('all').text.includes('ΔH &lt; 0')&&exportMissed().includes('&lt;');
   // blank question refused; exam date sanitised; stale session refused
